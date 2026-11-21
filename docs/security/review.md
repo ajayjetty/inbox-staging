@@ -63,6 +63,8 @@ Each row is an address that answers without a staff sign-in. A test (`tests/secu
 | `PUT /api/v1/articles/:id` | The same | Key that may write | The same | See F20 |
 | `GET /c/:key` | A visitor following a link | The account's public chat key; the visitor is a random cookie only this page reads; the page runs no script and every message is escaped | Shares the chat read limit | Fine. A message with markup in it is shown as text (tested) |
 | `POST /c/:key` | The same visitor, sending a message | The same. A form on another site cannot use the visitor's cookie, so it can only start a new chat, as anyone can | The chat limits: 15 per caller per 10 minutes, 300 per account per day, 800 characters | Fine |
+| `GET /healthz` | A load balancer or a container's health check | None. It answers `{"ok":true}` or `{"ok":false}` and nothing else | None | Fine. It tells a stranger only that a server is here, which the open port already does |
+| `GET /metrics` | A monitoring tool | The key in `INBOX_METRICS_TOKEN`, compared in constant time. With no key set the address answers 404, the same as a wrong key | None | Fine. Counts of requests by route pattern and a few whole-install totals; no account, name or message |
 
 Static files (`/`, `/app.js`, `/widget.js`, `/help.html`, `/demo-site.html` and the rest of `public/`) are served to anyone. They hold no data. Hidden files are not served.
 

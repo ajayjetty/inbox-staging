@@ -2,6 +2,9 @@
 import express, { type Express } from "express";
 import { registerPublicApi } from "./publicApi";
 import { ENV } from "./env";
+import { timingSafeEqual } from "node:crypto";
+import { databaseOk, systemCounts } from "./health";
+import { countRequest, metricsText } from "./metrics";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerApi } from "./api";
@@ -16,6 +19,29 @@ export function buildApp(extra?: (app: Express) => void): Express {
   // The caller's address is used for limits and for "allowed networks". Behind a proxy it must be read from the
   // header the proxy sets, and only as many hops back as there are proxies. See ENV.trustProxy.
   app.set("trust proxy", ENV.trustProxy || false);
+  // One line and one count per request, when it has been answered: method, the route's pattern, status, time taken.
+  // Never the address as typed (it can hold a token), the caller's address, a header or a body.
+  app.use((req, res, next) => {
+    const began = process.hrtime.bigint();
+    res.on("finish", () => {
+      const ms = Number(process.hrtime.bigint() - began) / 1e6;
+      const route = typeof req.route?.path === "string" ? `${req.baseUrl ?? ""}${req.route.path}` : res.statusCode === 404 ? "unmatched" : res.statusCode >= 400 ? "refused" : "static";
+      countRequest(req.method, route, res.statusCode, ms);
+      if (ENV.logFormat === "json" && route !== "/healthz") console.log({ event: "request", method: req.method, route, status: res.statusCode, ms: Math.round(ms) });
+    });
+    next();
+  });
+  // Is the server up and can it reach its database? For a load balancer or a container's health check. Says nothing else.
+  app.get("/healthz", async (_req, res) => {
+    const ok = await databaseOk();
+    res.status(ok ? 200 : 503).set("Cache-Control", "no-store").json({ ok });
+  });
+  // Numbers for a monitoring tool. Only with the key from INBOX_METRICS_TOKEN; with none set, there is no such address.
+  app.get("/metrics", async (req, res) => {
+    const want = ENV.metricsToken, given = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ""))?.[1] ?? "";
+    if (!want || given.length !== want.length || !timingSafeEqual(Buffer.from(given), Buffer.from(want))) return res.status(404).json({ error: "No such address." });
+    res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8").set("Cache-Control", "no-store").send(metricsText(await systemCounts()));
+  });
   app.use((req, res, next) => {
     res.set("X-Content-Type-Options", "nosniff");
     res.set("Referrer-Policy", "same-origin");

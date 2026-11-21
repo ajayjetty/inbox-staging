@@ -213,7 +213,7 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 175. [code] Database migrations that build a new database and upgrade an old one. Proof: test both.
 - [ ] 176. [code] Backup and restore scripts. Proof: a restore test.
 - [ ] 177. [test] Load test with made-up traffic; the measured numbers are written down as measured. Proof: `docs/perf/`.
-- [ ] 178. [code] Health and metrics addresses, and structured logs with no personal data. Proof: test.
+- [x] 178. [code] Health and metrics addresses, and structured logs with no personal data. Proof: test.
 - [ ] 179. [code] Screen text in more than one language, and answers in the customer's language. Proof: test with two languages.
 - [ ] 180. [test] Accessibility walk of every screen against a published check list. Proof: `docs/accessibility.md` with findings.
 - [ ] 181. [code] Phone-sized layout for the inbox. Proof: manual walk at a narrow width.

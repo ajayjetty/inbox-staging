@@ -19,6 +19,10 @@ const e = (k: string): string => (process.env[k] ?? "").trim();
 
 export const ENV = {
   get port(): number { return Number(e("PORT")) || 4100; },
+  /** "json" for one JSON object per log line. Anything else: plain lines. Both are scrubbed of personal data. */
+  get logFormat(): string { return e("INBOX_LOG"); },
+  /** The key a monitoring tool sends to read /metrics. With none set, /metrics does not exist. */
+  get metricsToken(): string { return e("INBOX_METRICS_TOKEN"); },
   /** The address to listen on. This machine only by default; a container sets 0.0.0.0. */
   get host(): string { return e("INBOX_HOST") || "127.0.0.1"; },
   /**

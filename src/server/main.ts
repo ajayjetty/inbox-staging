@@ -9,6 +9,9 @@ if (demo) {
   process.env.INBOX_DATA_DIR ??= "";
 }
 
+// From here on, nothing the server prints can carry an email address, a phone number or a card number.
+const { installLogScrubber, printPlain } = await import("./log");
+installLogScrubber(ENV.logFormat);
 const { openDb } = await import("./db");
 const { buildApp } = await import("./app");
 const { DEMO, seedDemo } = await import("./seed");
@@ -37,8 +40,9 @@ if (demo) {
 const plugged = await (await import("./plugins")).loadPlugins();
 if (plugged.length) lines.push(`  Plug-ins        ${plugged.join(", ")}`, "");
 const server = buildApp().listen(ENV.port, ENV.host, () => {
-  console.log(lines.length ? lines.join("\n") : `Inbox is listening on http://localhost:${ENV.port}`);
-  console.log(`  Process id ${process.pid} (stop with: kill ${process.pid})`);
+  // The start-up lines hold nothing personal except the demo's made-up sign-ins, so they are printed as they are.
+  printPlain(lines.length ? lines.join("\n") : `Inbox is listening on http://${ENV.host === "0.0.0.0" ? "localhost" : ENV.host}:${ENV.port}`);
+  printPlain(`  Process id ${process.pid} (stop with: kill ${process.pid})`);
 });
 // Once a minute: reply-time warnings, missed targets and escalation. It alerts staff; it never sends to a customer.
 const { runAllTimers } = await import("./targets");
