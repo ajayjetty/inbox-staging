@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 79 tests, no key, no network, 2 workers at most
+npm test            # 95 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run scan        # secrets, real-looking contact details, banned words
 ```
@@ -20,6 +20,7 @@ Stop the demo with Ctrl+C.
 
 - Step 1: `docs/STATE-OF-THE-ART.md` (sourced, with the gap list and the library section), `ROADMAP.md` (Dec 2026 to Nov 2027), `TASKS.md` (200 tasks).
 - December tasks 1 to 24: all ticked. See "Proven" for what the proof is.
+- January tasks 25 to 31 and 34: ticket status with rules, assignment with mine and unassigned views, priority and due date, tags, internal notes, saved replies with fill-in fields, search, reopen on reply.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -31,6 +32,7 @@ Stop the demo with Ctrl+C.
 - The same message cannot go twice, including four presses at once (`tests/send-once.test.ts`).
 - Opt-outs: stop words, plain requests, strict read (`tests/opt-out.test.ts`).
 - Drafts, take over, audit trail, enquiry form, staff alerts (`tests/desk.test.ts`).
+- Tickets: every status move, assignment inside the account only, tags, notes that can never be sent or seen by a visitor, saved replies, search that stays inside the account (`tests/tickets.test.ts`; tag and search also walked in a browser).
 - Rate limits, stand-in model with no network, model call shape against a fake server, made-up demo data (`tests/limits-and-model.test.ts`).
 - Each of the three send rules was broken on purpose once and the tests failed, then restored.
 - A clean clone of the private repo installs, starts and passes its tests.
@@ -45,8 +47,9 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- January, task 25: ticket status (open, waiting on customer, waiting on us, solved, closed) with rules for each move. Then 26 to 42 in order.
-- Before that, cheap wins from `KNOWN_ISSUES.md`: a button to mark a customer opted out and to opt back in (12), a setting screen for `web_chat_mode` (11), an alert bell (19), refresh of an open thread (20).
+- January, task 32: customer page (every conversation with one person across channels). Then 33, 35 to 42 in order.
+- Small gaps left by the tasks just done (see `KNOWN_ISSUES.md` 22): a due date control on the screen, a screen to write saved replies.
+- Cheap wins still open from `KNOWN_ISSUES.md`: a button to mark a customer opted out and to opt back in (12), a setting screen for `web_chat_mode` (11), an alert bell (19), refresh of an open thread (20).
 
 ## Notes for whoever continues
 

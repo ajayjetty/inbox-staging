@@ -49,6 +49,7 @@ One file. Copy `.env.example` to `.env`.
 | Website chat, email in, text in, enquiry form | `src/server/inbound.ts` |
 | Answering and drafting | `src/server/answerer.ts`, `src/server/knowledge.ts`, `src/server/model.ts` |
 | What a person does on the desk | `src/server/desk.ts`, `src/server/api.ts` |
+| Tickets: status, assignment, priority, tags, internal notes, saved replies, search | `src/server/tickets.ts` |
 | Audit trail | `src/server/audit.ts` |
 | Inbox screen and website chat script | `public/` |
 
@@ -60,7 +61,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-79 tests, no key needed, no network. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+95 tests, no key needed, no network. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 

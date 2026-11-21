@@ -49,18 +49,32 @@ for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", (
   ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList })[b.dataset.tab]().catch((e) => alert(e.message));
 });
 
+const STATUS = { open: "Open", waiting_us: "Waiting on us", waiting_customer: "Waiting on customer", solved: "Solved", closed: "Closed" };
+let team = [], savedReplies = [];
+function filterQuery() {
+  const p = new URLSearchParams();
+  for (const [k, id] of [["q", "#f-q"], ["view", "#f-view"], ["status", "#f-status"], ["tag", "#f-tag"]]) { const v = $(id).value.trim(); if (v && v !== "all") p.set(k, v); }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+let filterTimer = null;
+$("#filters").addEventListener("submit", (e) => e.preventDefault());
+$("#filters").addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => loadList(true).catch(() => {}), 250); });
+
 async function loadList(quiet) {
-  const { conversations } = await api("/api/desk/conversations");
+  if (!team.length) { team = (await api("/api/desk/team")).team; savedReplies = (await api("/api/desk/saved-replies")).replies; }
+  const { conversations } = await api(`/api/desk/conversations${filterQuery()}`);
   const list = $("#list");
   list.replaceChildren(...conversations.map((c) => el("li", { class: `${c.unread ? "unread " : ""}${c.id === openId ? "on" : ""}`, tabindex: "0", role: "button",
     onclick: () => openConversation(c.id), onkeydown: (e) => { if (e.key === "Enter") openConversation(c.id); } },
     el("div", { class: "who" }, el("span", { text: c.who }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
       c.needsPerson && el("span", { class: "tag warn", text: "Needs a person" }),
       c.waitingDraft && el("span", { class: "tag ok", text: "Draft waiting" }),
-      c.takenOver && el("span", { class: "tag", text: "Taken over" })),
+      c.takenOver && el("span", { class: "tag", text: "Taken over" }),
+      (c.priority === "high" || c.priority === "urgent") && el("span", { class: `tag ${c.priority}`, text: c.priority === "urgent" ? "Urgent" : "High" })),
     el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
-    el("div", { class: "muted small", text: when(c.at) }))));
-  if (!conversations.length) list.append(el("li", { class: "muted", text: "No conversations yet." }));
+    el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}` }))));
+  if (!conversations.length) list.append(el("li", { class: "muted", text: filterQuery() ? "Nothing matches." : "No conversations yet." }));
   if (!quiet && openId == null && conversations[0]) await openConversation(conversations[0].id);
 }
 
@@ -69,7 +83,9 @@ async function openConversation(id, keepNotice) {
   if (!keepNotice) notice = null;
   // Do not redraw over words a person is typing.
   openId = id;
-  const { conversation: c, messages, drafts, optedOut } = await api(`/api/desk/conversations/${id}`);
+  const { conversation: c, messages, drafts, optedOut, tags, notes } = await api(`/api/desk/conversations/${id}`);
+  const again = async () => { await openConversation(id); };
+  const post = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why || "That did not work."); await again(); };
   const who = c.visitor_name || c.visitor_email || c.visitor_phone || "A visitor";
   const draft = drafts[0];
   const box = el("textarea", { id: "reply", "aria-label": "Reply", placeholder: "Write a reply. It is sent only when you press Send." });
@@ -91,23 +107,43 @@ async function openConversation(id, keepNotice) {
       el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : "Your draft.") : "Your reply" }),
       draft && draft.source_title && el("span", { class: "tag ok", text: `From the article: ${draft.source_title}` }),
       draft && draft.made_by === "model" && !draft.source_title && el("span", { class: "tag warn", text: "No article covered this. Check the wording." })),
+    savedReplies.length > 0 && el("div", { class: "row tools" }, el("select", { "aria-label": "Saved replies", onchange: async (e) => {
+      const rid = Number(e.target.value); e.target.value = "";
+      if (!rid) return;
+      const out = await api(`/api/desk/saved-replies/${rid}/fill`, { conversationId: id });
+      if (out.ok === false) return alert(out.why);
+      box.value = out.text; box.focus();
+      if (out.missing.length) alert(`Fill in before sending: ${out.missing.join(", ")}`);
+    } }, el("option", { value: "", text: "Insert a saved reply" }), savedReplies.map((r) => el("option", { value: r.id, text: r.title })))),
     box,
     el("div", { class: "row", style: "margin-top:8px" }, send,
       draft && el("button", { class: "danger", text: "Discard draft", onclick: async () => { await api(`/api/desk/drafts/${draft.id}/discard`, {}); await openConversation(id); await loadList(true); } }),
       !draft && c.channel !== "web" && el("button", { text: "Ask the AI for a draft", onclick: async () => { await api(`/api/desk/conversations/${id}/draft`, {}); await openConversation(id); await loadList(true); } }),
       el("span", { class: "spacer" }),
       el("span", { class: "muted small", text: c.channel === "email" ? `Goes by email to ${c.visitor_email || "?"}` : c.channel === "text" ? `Goes by text to ${c.visitor_phone || "?"}` : "Goes into the visitor's chat window" })));
-  const msgs = el("div", { class: "msgs" }, messages.map((m) => el("div", { class: `msg ${m.sender}` },
+  const items = [...messages, ...notes.map((n) => ({ ...n, sender: "note" }))].sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
+  const msgs = el("div", { class: "msgs" }, items.map((m) => m.sender === "note"
+    ? el("div", { class: "msg note" }, el("span", { class: "meta", text: `Internal note by ${m.author} · ${when(m.created_at)} · never sent to the customer` }), m.body)
+    : el("div", { class: `msg ${m.sender}` },
     SENDER[m.sender] && el("span", { class: "meta", text: `${SENDER[m.sender]} · ${when(m.created_at)}` }),
     m.body,
     m.source_passage && el("span", { class: "src", text: "Answered from the knowledge base." }),
     m.note && el("span", { class: "src", text: m.note }))));
+  const sel = (label, options, value, onchange) => el("select", { "aria-label": label, onchange: (e) => onchange(e.target.value) }, options.map(([v, text]) => el("option", { value: v, text, selected: String(v) === String(value) })));
+  const tagBox = el("input", { placeholder: "Add a tag", "aria-label": "Add a tag", size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
+  const bar = el("div", { class: "ticket-bar" },
+    sel("Status", Object.entries(STATUS), c.status, (v) => post("status", { status: v })),
+    sel("Assigned to", [["", "Unassigned"], ...team.map((u) => [u.id, u.name])], c.assigned_to ?? "", (v) => post("assign", { userId: v ? Number(v) : null })),
+    sel("Priority", [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]], c.priority, (v) => post("priority", { priority: v, dueAt: c.due_at })),
+    tags.map((t) => el("span", { class: "tag" }, t, el("button", { "aria-label": `Remove tag ${t}`, text: "\u00d7", onclick: () => post("tags", { tag: t, add: false }) }))),
+    tagBox, el("span", { class: "spacer" }),
+    el("button", { text: "Add internal note", onclick: () => { const body = prompt("Internal note (the customer never sees it):"); if (body && body.trim()) post("notes", { body }); } }));
   $("#thread").replaceChildren(
     el("div", { class: "thread-head" }, el("h2", { text: who }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
       c.subject && el("span", { class: "muted", text: c.subject }), el("span", { class: "spacer" }),
       c.channel === "web" && el("button", { text: c.taken_over_by ? "Hand back to the AI" : "Take over from the AI", onclick: async () => { await api(`/api/desk/conversations/${id}/takeover`, { take: !c.taken_over_by }); await openConversation(id); await loadList(true); } }),
-      el("button", { text: c.status === "closed" ? "Reopen" : "Close", onclick: async () => { await api(`/api/desk/conversations/${id}/status`, { status: c.status === "closed" ? "open" : "closed" }); await openConversation(id); await loadList(true); } })),
-    msgs, composer);
+      el("span", { class: "muted small", text: `Ticket ${c.id}` })),
+    bar, msgs, composer);
   msgs.scrollTop = msgs.scrollHeight;
   if (!keepNotice) loadList(true).catch(() => {});
 }

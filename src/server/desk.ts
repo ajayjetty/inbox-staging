@@ -64,7 +64,7 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
       const done = await q.query(`UPDATE drafts SET status = 'sent', settled_at = now() WHERE id = $1 AND status = 'waiting' RETURNING id`, [draftId]);
       if (!done.rows.length) return;
       await addMessage(q, c as { id: number; account_id: number }, "person", body);
-      await q.query(`UPDATE conversations SET needs_person = false, status = 'waiting' WHERE id = $1`, [c.id]);
+      await q.query(`UPDATE conversations SET needs_person = false, status = 'waiting_customer' WHERE id = $1`, [c.id]);
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting'`, [c.id]);
     });
   }
@@ -108,11 +108,3 @@ export async function takeOver(staff: Staff, conversationId: number, take: boole
   });
 }
 
-export async function setStatus(staff: Staff, conversationId: number, status: "open" | "waiting" | "closed"): Promise<boolean> {
-  return withAccount(staff.accountId, async (q) => {
-    const c = (await q.query(`UPDATE conversations SET status = $2 WHERE id = $1 RETURNING id`, [conversationId, status])).rows[0];
-    if (!c) return false;
-    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "status_changed", conversationId, { status });
-    return true;
-  });
-}

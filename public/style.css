@@ -44,3 +44,12 @@ table { border-collapse:collapse; width:100%; background:var(--panel); font-size
 .article, .sent { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; max-width:720px; white-space:pre-wrap; }
 .article h3 { display:flex; gap:8px; align-items:center; } pre.code { background:var(--bubble); padding:10px; border-radius:8px; overflow:auto; font-size:13px; }
 @media (max-width: 760px) { #desk:not([hidden]) { height:auto; } #desk > main.split { overflow:visible; } .split { grid-template-columns:1fr; } aside { max-height:38vh; border-right:0; border-bottom:1px solid var(--line); } #thread { min-height:60vh; } .msg { max-width:90%; } }
+
+select { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:5px 8px; background:var(--panel); }
+.filters { padding:10px 12px; border-bottom:1px solid var(--line); display:grid; gap:8px; position:sticky; top:0; background:var(--panel); z-index:1; }
+.filters .row { flex-wrap:nowrap; } .filters select, .filters input { min-width:0; flex:1; padding:5px 8px; }
+.ticket-bar { padding:8px 18px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; }
+.ticket-bar input { width:auto; padding:5px 8px; } .ticket-bar .tag button { border:0; background:none; padding:0 0 0 4px; cursor:pointer; color:inherit; }
+.tag.high { background:var(--warn-bg); color:var(--warn); } .tag.urgent { background:var(--bad); color:#fff; }
+.msg.note { align-self:stretch; max-width:100%; background:var(--warn-bg); color:var(--ink); border:1px dashed var(--warn); }
+.composer .tools { margin-bottom:8px; }

@@ -33,16 +33,16 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## January 2027: The working desk (25 to 42)
 
-- [ ] 25. [code] Ticket status: open, waiting on customer, waiting on us, solved, closed, with rules for each move. Proof: state test.
-- [ ] 26. [code] Assign a conversation to a person; "mine", "unassigned" and "all" views. Proof: test and manual walk.
-- [ ] 27. [code] Priority and due date on a ticket. Proof: test.
-- [ ] 28. [code] Tags, with add, remove and filter. Proof: test.
-- [ ] 29. [code] Internal notes that are never sent to the customer. Proof: test that a note cannot pass the send door.
-- [ ] 30. [code] Saved replies with fill-in fields (customer name, ticket number). Proof: test for each field and for a missing value.
-- [ ] 31. [code] Search across conversations by words, customer, tag and status. Proof: test on demo data.
+- [x] 25. [code] Ticket status: open, waiting on customer, waiting on us, solved, closed, with rules for each move. Proof: state test.
+- [x] 26. [code] Assign a conversation to a person; "mine", "unassigned" and "all" views. Proof: test and manual walk.
+- [x] 27. [code] Priority and due date on a ticket. Proof: test.
+- [x] 28. [code] Tags, with add, remove and filter. Proof: test.
+- [x] 29. [code] Internal notes that are never sent to the customer. Proof: test that a note cannot pass the send door.
+- [x] 30. [code] Saved replies with fill-in fields (customer name, ticket number). Proof: test for each field and for a missing value.
+- [x] 31. [code] Search across conversations by words, customer, tag and status. Proof: test on demo data.
 - [ ] 32. [code] Customer page: every conversation with one person across channels. Proof: test that the same email or phone joins to one person.
 - [ ] 33. [code] Merge two customers and merge two tickets, with an undo. Proof: test.
-- [ ] 34. [code] Reopen on reply: a solved ticket reopens when the customer writes again. Proof: test.
+- [x] 34. [code] Reopen on reply: a solved ticket reopens when the customer writes again. Proof: test.
 - [ ] 35. [code] Collision warning: two people in the same ticket see each other; two yeses cannot send two replies. Proof: test.
 - [ ] 36. [code] Keyboard use for the whole queue. Proof: manual walk with no mouse.
 - [ ] 37. [code] Snooze a ticket until a time. Proof: fake-clock test.

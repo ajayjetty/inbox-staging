@@ -2,9 +2,9 @@
 import type { Express, Request, Response } from "express";
 import { audit, auditFor } from "./audit";
 import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } from "./auth";
-import { listFor } from "./conversations";
 import { sys, withAccount } from "./db";
-import { approveAndSend, discardDraft, readConversation, replyAsPerson, setStatus, takeOver } from "./desk";
+import { approveAndSend, discardDraft, readConversation, replyAsPerson, takeOver } from "./desk";
+import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, searchConversations, setPriority, setStatus, tag, teamOf, ticketExtras } from "./tickets";
 import { makeDraft } from "./answerer";
 import { inboxAddressFor } from "./emailAddress";
 import { ENV } from "./env";
@@ -47,20 +47,28 @@ export function registerApi(app: Express): void {
   });
 
   app.use("/api/desk", needStaff);
-  app.get("/api/desk/conversations", wrap(async (req, res) => res.json({ conversations: await listFor(req.staff.accountId) })));
+  app.get("/api/desk/conversations", wrap(async (req, res) => {
+    const s = (k: string) => (typeof req.query[k] === "string" ? (req.query[k] as string) : undefined);
+    const view = s("view");
+    res.json({ conversations: await searchConversations(req.staff, { view: view === "mine" || view === "unassigned" ? view : "all", status: s("status"), tag: s("tag"), q: s("q"), priority: s("priority") }) });
+  }));
+  app.get("/api/desk/team", wrap(async (req, res) => res.json({ me: req.staff.userId, team: await teamOf(req.staff.accountId) })));
   app.get("/api/desk/conversations/:id", wrap(async (req, res) => {
     const got = await readConversation(req.staff, idOf(req));
     if (!got) return res.status(404).json({ error: "There is no such conversation." });
-    res.json(got);
+    res.json({ ...got, ...(await ticketExtras(req.staff, idOf(req))) });
   }));
   app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? "")))));
   app.post("/api/desk/conversations/:id/draft", wrap(async (req, res) => res.json({ draftId: await makeDraft({ id: req.staff.accountId, name: req.staff.accountName }, idOf(req)) })));
   app.post("/api/desk/conversations/:id/takeover", wrap(async (req, res) => res.json({ ok: await takeOver(req.staff, idOf(req), req.body?.take !== false) })));
-  app.post("/api/desk/conversations/:id/status", wrap(async (req, res) => {
-    const s = String(req.body?.status ?? "");
-    if (s !== "open" && s !== "waiting" && s !== "closed") return res.status(400).json({ error: "Unknown status." });
-    res.json({ ok: await setStatus(req.staff, idOf(req), s) });
-  }));
+  app.post("/api/desk/conversations/:id/status", wrap(async (req, res) => res.json(await setStatus(req.staff, idOf(req), String(req.body?.status ?? "")))));
+  app.post("/api/desk/conversations/:id/assign", wrap(async (req, res) => res.json(await assign(req.staff, idOf(req), req.body?.userId == null ? null : Number(req.body.userId)))));
+  app.post("/api/desk/conversations/:id/priority", wrap(async (req, res) => res.json(await setPriority(req.staff, idOf(req), String(req.body?.priority ?? ""), req.body?.dueAt))));
+  app.post("/api/desk/conversations/:id/tags", wrap(async (req, res) => res.json(await tag(req.staff, idOf(req), req.body?.tag, req.body?.add !== false))));
+  app.post("/api/desk/conversations/:id/notes", wrap(async (req, res) => res.json(await addNote(req.staff, idOf(req), String(req.body?.body ?? "")))));
+  app.get("/api/desk/saved-replies", wrap(async (req, res) => res.json({ replies: await listSavedReplies(req.staff) })));
+  app.post("/api/desk/saved-replies", wrap(async (req, res) => res.json(await saveSavedReply(req.staff, String(req.body?.title ?? ""), String(req.body?.body ?? "")))));
+  app.post("/api/desk/saved-replies/:id/fill", wrap(async (req, res) => res.json(await fillSavedReply(req.staff, idOf(req), Number(req.body?.conversationId)))));
   app.post("/api/desk/drafts/:id/send", wrap(async (req, res) => res.json(await approveAndSend(req.staff, idOf(req), typeof req.body?.body === "string" ? req.body.body : undefined))));
   app.post("/api/desk/drafts/:id/discard", wrap(async (req, res) => res.json({ ok: await discardDraft(req.staff, idOf(req)) })));
 

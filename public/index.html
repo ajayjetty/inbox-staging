@@ -37,6 +37,14 @@
 
   <main id="tab-conversations" class="split">
     <aside>
+      <form id="filters" class="filters" role="search">
+        <input id="f-q" type="search" placeholder="Search messages and customers" aria-label="Search">
+        <div class="row">
+          <select id="f-view" aria-label="Whose tickets"><option value="all">All</option><option value="mine">Mine</option><option value="unassigned">Unassigned</option></select>
+          <select id="f-status" aria-label="Status"><option value="">Any status</option><option value="active">Not solved</option><option value="open">Open</option><option value="waiting_us">Waiting on us</option><option value="waiting_customer">Waiting on customer</option><option value="solved">Solved</option><option value="closed">Closed</option></select>
+          <input id="f-tag" placeholder="Tag" aria-label="Tag" size="8">
+        </div>
+      </form>
       <ul id="list" aria-label="Conversations"></ul>
     </aside>
     <section id="thread" aria-live="polite">

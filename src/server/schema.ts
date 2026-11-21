@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -46,7 +46,10 @@ CREATE TABLE IF NOT EXISTS conversations (
   customer_id int REFERENCES customers(id),
   visitor_name text, visitor_email text, visitor_phone text,
   subject text,
-  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','waiting','closed')),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','waiting_us','waiting_customer','solved','closed')),
+  assigned_to int REFERENCES users(id),
+  priority text NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high','urgent')),
+  due_at timestamptz,
   taken_over_by int REFERENCES users(id),
   needs_person boolean NOT NULL DEFAULT false,
   ai_paused boolean NOT NULL DEFAULT false,
@@ -127,6 +130,29 @@ CREATE TABLE IF NOT EXISTS alerts (
   carrier text NOT NULL DEFAULT 'in-app',
   seen boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS conversation_tags (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  tag text NOT NULL,
+  UNIQUE (conversation_id, tag)
+);
+CREATE TABLE IF NOT EXISTS notes (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  user_id int NOT NULL REFERENCES users(id),
+  author text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS saved_replies (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  title text NOT NULL,
+  body text NOT NULL,
+  UNIQUE (account_id, title)
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

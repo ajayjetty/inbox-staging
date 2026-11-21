@@ -24,6 +24,17 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 16 | Open the **Audit trail** tab | Every step above, newest first: message in, draft made, yes given, sent, send refused, opted out, taken over |
 | 17 | Sign out. Sign in as the second demo person | One conversation only (Noor Haddad). None of the first shop's conversations, articles, sent mail or audit rows |
 
+## Tickets (added with the January tasks)
+
+| # | Do this | You should see |
+|---|---|---|
+| 18 | Open any conversation. Change the first dropdown to "Solved" | The list line under the customer's name says "Solved" |
+| 19 | Change the second dropdown to "Leo", then choose "Mine" in the list filter | The ticket leaves your list. Choose "All" and it is back, marked "Leo" |
+| 20 | Type a tag in "Add a tag" and press Enter | The tag appears on the ticket and in the list line. The small cross removes it |
+| 21 | Press **Add internal note**, type something, confirm | A dashed note in the thread that says it is never sent to the customer |
+| 22 | Choose "Insert a saved reply" above the reply box | The reply box fills with the customer's first name and the ticket number. Nothing is sent until you press Send |
+| 23 | Type "helmet" in the search box | Only the conversation that mentions a helmet stays in the list |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8 and 9. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13 and 15 to 17 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20 and 23. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21 and 22 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

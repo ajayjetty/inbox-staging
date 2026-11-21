@@ -31,8 +31,8 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 
 ## Missing against other desks (see the gap list in `docs/STATE-OF-THE-ART.md`)
 
-22. Tickets: only open, waiting, closed. No assignment, priority, tags, notes, saved replies or search (January).
-23. One person per account, one role. No teams, routing, hours or reply-time targets (March).
+22. Tickets have status, assignment, priority, due date, tags, internal notes, saved replies and search. Still missing from January: the customer page across channels, merge, collision warning, keyboard use, snooze, summaries, junk marking (tasks 32, 33, 35 to 39). The due date has no control on the screen yet (API only). There is no screen to write a saved reply (API only); two come with the demo. Search is a plain substring match, slow on a large desk.
+23. Every person on an account can do everything; there are no roles. No teams, routing, hours or reply-time targets (March). People are made by the demo seed only.
 24. No public help page (task 53). No article import (tasks 44, 45).
 25. No actions in other systems and no form filling (June).
 26. No analytics (July).

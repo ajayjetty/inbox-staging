@@ -60,7 +60,7 @@ export async function boot() {
   const rowsB = async <T = any>(sql: string, params: unknown[] = []): Promise<T[]> => (await withAccount(accountB, (q) => q.query<T>(sql, params))).rows;
   const auditA = async (action: string) => rowsA(`SELECT * FROM audit WHERE action = $1 ORDER BY id`, [action]);
   const waitingDraft = async (conversationId: number) => (await rowsA(`SELECT * FROM drafts WHERE conversation_id = $1 AND status = 'waiting' ORDER BY id DESC LIMIT 1`, [conversationId]))[0];
-  const userA = (await sys((q) => q.query<{ id: number }>(`SELECT id FROM users WHERE account_id = $1`, [accountA]))).rows[0].id;
+  const userA = (await sys((q) => q.query<{ id: number }>(`SELECT id FROM users WHERE account_id = $1 ORDER BY id`, [accountA]))).rows[0].id;
   const stop = async () => { await new Promise((r) => server.close(() => r(null))); };
   return { base, accountA, accountB, cookieA, cookieB, call, pub, mailIn, textIn, rowsA, rowsB, auditA, waitingDraft, addressA, userA, DEMO, stop, limiters };
 }

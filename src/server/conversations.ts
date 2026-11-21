@@ -33,7 +33,8 @@ export async function addMessage(q: Q, c: Row, sender: Sender, body: string,
   const row = (await q.query<{ id: number }>(
     `INSERT INTO messages (account_id, conversation_id, sender, body, source_article_id, source_passage, note) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
     [c.account_id, c.id, sender, text, src.articleId ?? null, src.passage ?? null, src.note ?? null])).rows[0];
-  await q.query(`UPDATE conversations SET last_message_at = now()${sender === "customer" ? ", status = 'open'" : ""} WHERE id = $1`, [c.id]);
+  // A customer writing again brings a ticket back to us, whatever state it was in (reopen on reply).
+  await q.query(`UPDATE conversations SET last_message_at = now()${sender === "customer" ? ", status = CASE WHEN status = 'open' THEN 'open' ELSE 'waiting_us' END" : ""} WHERE id = $1`, [c.id]);
   return row?.id ?? null;
 }
 

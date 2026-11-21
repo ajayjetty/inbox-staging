@@ -10,7 +10,8 @@ import { inboxAddressFor } from "./emailAddress";
 import { saveArticle } from "./knowledge";
 
 export const DEMO = {
-  a: { name: "Harbor Bikes", chatKey: "demo-harbor-bikes", textLine: "+12025550100", user: { name: "Maya", email: "maya@harborbikes.example", password: "demo-harbor-bikes" } },
+  a: { name: "Harbor Bikes", chatKey: "demo-harbor-bikes", textLine: "+12025550100", user: { name: "Maya", email: "maya@harborbikes.example", password: "demo-harbor-bikes" },
+    second: { name: "Leo", email: "leo@harborbikes.example", password: "demo-harbor-bikes-2" } },
   b: { name: "Quill Stationery", chatKey: "demo-quill-stationery", textLine: "+12025550101", user: { name: "Sam", email: "sam@quill.example", password: "demo-quill-stationery" } },
 } as const;
 
@@ -36,6 +37,11 @@ export async function seedDemo(): Promise<{ accountA: number; accountB: number }
     await sys((q) => q.query(`INSERT INTO users (account_id, email, name, password_hash) VALUES ($1,$2,$3,$4)`, [id, d.user.email, d.user.name, hashPassword(d.user.password)]));
     ids.push(id);
   }
+  // A second person on the first account, so assignment has someone to assign to.
+  await sys((q) => q.query(`INSERT INTO users (account_id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,'agent')`, [ids[0], DEMO.a.second.email, DEMO.a.second.name, hashPassword(DEMO.a.second.password)]));
+  await sys((q) => q.query(`INSERT INTO saved_replies (account_id, title, body) VALUES ($1,$2,$3), ($1,$4,$5)`, [ids[0],
+    "Thanks, looking into it", "Hi {{first_name}},\n\nThanks for getting in touch. I am looking into this now and will come back to you today. Your reference is ticket {{ticket_number}}.\n\n{{agent_name}}, {{business_name}}",
+    "Ready to collect", "Hi {{first_name}},\n\nYour bike is ready to collect. We are open Tuesday to Saturday, 10am to 6pm.\n\n{{agent_name}}, {{business_name}}"]));
   const [a, b] = ids;
   for (const art of ARTICLES_A) await saveArticle(a, art);
   for (const art of ARTICLES_B) await saveArticle(b, art);
