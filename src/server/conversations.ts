@@ -6,7 +6,8 @@ import { withAccount, type Q, type Row } from "./db";
 import { phoneKey } from "./phone";
 
 export type Sender = "customer" | "ai" | "person" | "system";
-export type Channel = "web" | "email" | "text";
+/** "web", "email" and "text" are built in. A channel plug-in adds its own name. */
+export type Channel = string;
 
 /** A key a public page may name a visitor by: URL-safe, 8 to 64 characters. */
 export function isVisitorKey(k: unknown): k is string {
@@ -84,7 +85,7 @@ export async function conversationById(q: Q, id: number): Promise<Row | null> {
 }
 
 export async function messagesOf(q: Q, conversationId: number, afterId = 0): Promise<Row[]> {
-  return (await q.query(`SELECT m.id, m.sender, m.body, m.source_article_id, m.source_passage, m.note, m.created_at, m.full_body, m.html_safe, m.cc,
+  return (await q.query(`SELECT m.id, m.sender, m.body, m.source_article_id, m.source_passage, m.note, m.created_at, m.full_body, m.html_safe, m.cc, m.delivery, m.delivery_note, m.media,
     (SELECT coalesce(json_agg(json_build_object('id', a.id, 'filename', a.filename, 'mime', a.mime, 'size', a.size) ORDER BY a.id), '[]'::json) FROM attachments a WHERE a.message_id = m.id) AS files
     FROM messages m WHERE m.conversation_id = $1 AND m.id > $2 ORDER BY m.id`, [conversationId, afterId])).rows;
 }

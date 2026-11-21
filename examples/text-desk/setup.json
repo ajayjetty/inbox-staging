@@ -1,0 +1,29 @@
+{
+  "about": "A service business that answers appointment questions by text. Load it with: INBOX_DATA_DIR=./data npx tsx scripts/apply-setup.mts examples/text-desk/setup.json <account email>",
+  "settings": {
+    "timezone": "America/Chicago",
+    "hours": { "mon": [["08:00", "17:00"]], "tue": [["08:00", "17:00"]], "wed": [["08:00", "17:00"]], "thu": [["08:00", "17:00"]], "fri": [["08:00", "17:00"]], "sat": [["09:00", "12:00"]] },
+    "firstReplyMinutes": 30,
+    "escalateAfterMinutes": 60,
+    "quietStart": "20:00",
+    "quietEnd": "08:00",
+    "undoSeconds": 10
+  },
+  "aiRules": {
+    "tone": "Short and plain. This is a text message.",
+    "neverSay": ["guarantee", "we will be there at"],
+    "alwaysPerson": ["emergency", "gas", "flood", "complaint", "refund"]
+  },
+  "teams": [{ "name": "Dispatch", "assignMethod": "least_busy", "members": "all" }],
+  "rules": [
+    { "name": "Urgent words", "conditions": { "words": ["leak", "no heat", "no hot water", "urgent", "asap"] }, "actions": { "team": "Dispatch", "priority": "urgent", "addTag": "urgent" } },
+    { "name": "Booking words", "conditions": { "words": ["book", "appointment", "reschedule", "cancel my appointment", "what time"] }, "actions": { "team": "Dispatch", "addTag": "booking" } },
+    { "name": "Texts go to Dispatch", "conditions": { "channel": "text" }, "actions": { "team": "Dispatch" } }
+  ],
+  "articles": [
+    { "title": "Booking a visit", "body": "To book a visit (an appointment), text us the day that suits you and your address. We confirm the time by text.\n\nWe book visits Monday to Friday, 8am to 5pm, and Saturday mornings." },
+    { "title": "Moving or cancelling a visit", "body": "You can move or cancel a visit (your appointment) free of charge up to the evening before. Text us your name and the day of your visit.\n\nIf you cancel on the day, a call-out fee of 40 dollars applies." },
+    { "title": "What a visit costs", "body": "How much a visit costs: a call-out is 60 dollars and includes the first half hour. After that it is 45 dollars per half hour, plus parts.\n\nWe tell you the price of any part before we fit it." },
+    { "title": "Areas we cover", "body": "We cover the city and the towns within 20 miles of it." }
+  ]
+}

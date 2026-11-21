@@ -68,6 +68,17 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 44 | Setup, Your signature: write one, Save. Send an email reply | The signature is at the end of the mail in Sent |
 | 45 | Setup, Acknowledgement: write a text, leave the approval unticked, Save. Simulate a new email | Nothing in Sent. Tick the approval, Save, simulate another new email: the acknowledgement is in Sent, once |
 
+## Text and messaging (added with the May tasks)
+
+| # | Do this | You should see |
+|---|---|---|
+| 46 | Open a text ticket and type in the reply box | A count under the box: characters and parts. Paste an emoji: the count says it makes each part shorter |
+| 47 | Setup, Texting rules: set quiet hours that include the present time, Save. Send a text reply | "It is quiet hours for this customer until ..." and the "Send at" box filled in with that time |
+| 48 | `node scripts/simulate.mjs text "please stop texting me"`, then `node scripts/simulate.mjs text "START"` | After the first: "asked not to be texted", and the number is under "Asked not to be contacted" on the Customers tab. After the second: "asked to be contacted again", and it has left that list |
+| 49 | Open a customer who texted | "Agreed to be contacted: Text ...: They wrote to us first on this channel", with their words and the time |
+| 50 | On that customer press **Mark as opted out** and give a reason | A reply to them is refused. There is no button to undo it |
+| 51 | Setup, Text and messaging channels | A row for Text and a row for WhatsApp, each with the address to give the provider |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), and steps 41 and 42 (on a mail posted by script). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40 and 43 to 45 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48 and 50 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

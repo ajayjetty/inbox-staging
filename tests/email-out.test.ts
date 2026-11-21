@@ -308,7 +308,8 @@ describe("attachments out (task 79)", () => {
     expect((await post(`/api/desk/conversations/${id}/reply`, { body: "Run this.", files: [{ name: "setup.exe", contentBase64: b64("MZ") }] })).refused).toMatch(/setup\.exe cannot be attached because that kind of file can run as a program/);
     await t.textIn({ From: "+12025550144", Body: "Do you ship parts?" });
     const text = (await t.rowsA(`SELECT id FROM conversations WHERE visitor_key = '+12025550144'`))[0].id;
-    expect((await post(`/api/desk/conversations/${text}/reply`, { body: "See file.", files: [{ name: "a.txt", contentBase64: b64("x") }] })).refused).toMatch(/only an email/i);
+    // A text can carry a small picture and nothing else.
+    expect((await post(`/api/desk/conversations/${text}/reply`, { body: "See file.", files: [{ name: "a.txt", mime: "text/plain", contentBase64: b64("x") }] })).refused).toMatch(/a\.txt cannot go with this message\. Only JPEG, PNG or GIF pictures/);
     expect(calls).toEqual([]);
   });
 });

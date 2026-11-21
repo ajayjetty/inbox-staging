@@ -8,12 +8,15 @@
 import { ENV } from "./env";
 import { withAccount } from "./db";
 import { decrypt } from "./secrets";
+import { channelByName, type ChannelPlugin } from "./channels";
 
 export type OutFile = { filename: string; mime: string; content: Buffer };
 export type Outgoing = {
   accountId: number; channel: string; to: string; subject?: string; body: string; fromName: string; fromLine?: string | null;
   /** Email only: copies, thread and unsubscribe headers, files. */
   cc?: string[]; headers?: Record<string, string>; attachments?: OutFile[];
+  /** Messaging channels only: public addresses of pictures to send with the message. */
+  mediaUrls?: string[];
 };
 export type CarrierResult = { ok: boolean; id?: string; error?: string; refusal?: boolean };
 export type Carrier = { name: string; send(m: Outgoing): Promise<CarrierResult> };
@@ -65,20 +68,16 @@ function smtpCarrier(box: Record<string, any>): Carrier {
   };
 }
 
-const liveText: Carrier = {
-  name: "twilio",
-  async send(m) {
-    if (!m.fromLine) return { ok: false, error: "this account has no text line set", refusal: true };
-    const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${ENV.twilioAccountSid}/Messages.json`, {
-      method: "POST", signal: AbortSignal.timeout(30_000),
-      headers: { authorization: `Basic ${Buffer.from(`${ENV.twilioAccountSid}:${ENV.twilioAuthToken}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ To: m.to, From: m.fromLine, Body: m.body }).toString(),
-    });
-    const data = (await resp.json().catch(() => ({}))) as { sid?: string; message?: string };
-    if (resp.ok) return { ok: true, id: data.sid };
-    return { ok: false, error: data.message || `HTTP ${resp.status}`, refusal: resp.status >= 400 && resp.status < 500 };
-  },
-};
+/** A channel plug-in as a carrier. The catcher still stands in unless live sending is on and the plug-in's keys are set. */
+function pluginCarrier(p: ChannelPlugin): Carrier {
+  return {
+    name: p.name === "text" ? "twilio" : p.name,
+    async send(m) {
+      if (!m.fromLine) return { ok: false, error: `this account has no ${p.label} line set`, refusal: true };
+      return p.send({ to: m.to, from: m.fromLine, body: m.body, mediaUrls: m.mediaUrls, statusUrl: `${ENV.publicUrl.replace(/\/$/, "")}/api/inbound/channel/${p.name}` });
+    },
+  };
+}
 
 let forTests: Carrier | null = null;
 /** Tests can put a fake carrier in (to count calls, or to fail). Pass null to take it out. */
@@ -89,8 +88,8 @@ export function carrierFor(channel: string): Carrier {
   if (forTests) return forTests;
   if (!ENV.liveSend) return catcher;
   if (channel === "email") return ENV.resendKey && ENV.fromEmail ? liveEmail : catcher;
-  if (channel === "text") return ENV.twilioAccountSid && ENV.twilioAuthToken ? liveText : catcher;
-  return catcher;
+  const plugin = channelByName(channel);
+  return plugin?.configured() ? pluginCarrier(plugin) : catcher;
 }
 
 /** The carrier for one account's message. An account with its own connected mailbox sends email through it. */

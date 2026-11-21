@@ -37,11 +37,11 @@ export async function consentsFor(staff: Staff, address: string) {
 export const isStartWord = (body: string): boolean => /^\s*(start|unstop|subscribe|opt[\s-]?in|resume)\s*[.!]?\s*$/i.test(body);
 
 /** A customer opts back in by texting START. The opt-out is lifted and a new consent is written with their word. */
-export async function optBackIn(q: Q, accountId: number, phone: string, words: string, conversationId: number | null): Promise<boolean> {
+export async function optBackIn(q: Q, accountId: number, phone: string, words: string, conversationId: number | null, channel = "text"): Promise<boolean> {
   const line = phoneKey(phone);
   const was = (await q.query(`UPDATE customers SET opt_out_text = false WHERE phone = $1 AND opt_out_text RETURNING id`, [line])).rows.length > 0;
-  await recordConsent(q, accountId, "text", line, "They texted a word that asks to be texted again", words, "customer");
-  if (was) await auditIn(q, accountId, { kind: "customer" }, "opted_back_in", conversationId, { channel: "text" });
+  await recordConsent(q, accountId, channel, line, "They texted a word that asks to be texted again", words, "customer");
+  if (was) await auditIn(q, accountId, { kind: "customer" }, "opted_back_in", conversationId, { channel });
   return was;
 }
 

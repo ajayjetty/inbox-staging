@@ -18,10 +18,11 @@ async function api(path, body) {
   return data;
 }
 const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const CHANNEL = { web: "Website chat", email: "Email", text: "Text" };
+const CHANNEL = new Proxy({ web: "Website chat", email: "Email", text: "Text", whatsapp: "WhatsApp" }, { get: (o, k) => o[k] || (typeof k === "string" ? k.charAt(0).toUpperCase() + k.slice(1) : k) });
+const DELIVERY = { sent: "Sent", delivered: "Delivered", read: "Read", failed: "Not delivered" };
 const SENDER = { customer: "Customer", ai: "AI answer", person: "Team", system: "" };
 
-let me = null, openId = null, timer = null, openStatus = null;
+let me = null, openId = null, timer = null, openStatus = null, quietPrefill = null;
 
 function showSignIn() { $("#desk").hidden = true; $("#signin").hidden = false; clearInterval(timer); }
 async function start() {
@@ -103,16 +104,25 @@ async function openConversation(id, keepNotice) {
   const box = el("textarea", { id: "reply", "aria-label": "Reply", placeholder: "Write a reply. It is sent only when you press Send." });
   box.value = notice && notice.keep ? notice.keep : draft ? draft.body : "";
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send.click(); } });
+  box.addEventListener("input", () => showSize());
   let sendAnyway = false, noteMode = false;
   const lastCc = ([...messages].reverse().find((m) => m.sender === "customer") || {}).cc || [];
   const ccBoxes = lastCc.map((a) => { const b = el("input", { type: "checkbox", value: a }); b.checked = true; return { b, row: el("label", { class: "row", style: "margin:0 8px 0 0;font-weight:400" }, b, ` ${a}`) }; });
   const fileInput = el("input", { type: "file", multiple: true, "aria-label": "Attach files", style: "width:auto" });
   const laterInput = el("input", { type: "datetime-local", "aria-label": "Send at", style: "width:auto" });
+  if (quietPrefill) { laterInput.value = quietPrefill; quietPrefill = null; }
+  const sizeNote = el("span", { class: "muted", role: "status" });
+  let sizeTimer = null;
+  const showSize = () => { clearTimeout(sizeTimer); sizeTimer = setTimeout(async () => {
+    if (c.channel !== "text" || !box.value.trim()) { sizeNote.textContent = ""; return; }
+    const z = await api("/api/desk/text-size", { text: box.value }).catch(() => null); if (!z) return;
+    sizeNote.textContent = `${z.characters} characters, ${z.parts} part${z.parts === 1 ? "" : "s"}${z.unusual.length ? `. "${z.unusual.join(" ")}" makes each part shorter` : ""}${z.parts > 10 ? ". Too long to send" : ""}`;
+  }, 300); };
   const emailExtras = async () => {
-    if (c.channel !== "email") return {};
+    if (c.channel === "web") return {};
     const files = [];
     for (const f of fileInput.files) { const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); files.push({ name: f.name, mime: f.type, contentBase64: btoa(bin) }); }
-    return { cc: ccBoxes.filter((x) => x.b.checked).map((x) => x.b.value), ...(files.length ? { files } : {}), ...(laterInput.value ? { sendAt: new Date(laterInput.value).toISOString() } : {}) };
+    return { ...(c.channel === "email" ? { cc: ccBoxes.filter((x) => x.b.checked).map((x) => x.b.value) } : {}), ...(files.length ? { files } : {}), ...(laterInput.value ? { sendAt: new Date(laterInput.value).toISOString() } : {}) };
   };
   const noteBox = el("textarea", { id: "note", "aria-label": "Internal note", placeholder: "Internal note. The customer never sees it." });
   const saveNote = async () => { const body = noteBox.value.trim(); if (!body) return; await post("notes", { body }); };
@@ -131,7 +141,8 @@ async function openConversation(id, keepNotice) {
       if (out.scheduledFor) { notice = { ok: true, text: `It will be sent ${when(out.scheduledFor)}. Nothing has left yet.`, undoSend: out.draftId }; await openConversation(id, true); await loadList(true); return; }
       if (out.collision) { notice = { ok: false, text: out.refused, keep: body, anyway: true }; await openConversation(id, true); return; }
       notice = out.sent ? { ok: true, text: (out.droppedCopies && out.droppedCopies.length ? `Not copied (opted out or bounced): ${out.droppedCopies.join(", ")}. ` : "") + (c.channel === "web" ? "Sent to the visitor's chat." : `Sent by ${out.carrier === "catcher" ? "the local catcher (see the Sent tab; nothing left this machine)" : out.carrier}.`) }
-        : { ok: !!out.already, text: out.refused || "Nothing was sent." };
+        : { ok: !!out.already, text: out.quietUntil ? `It is quiet hours for this customer until ${when(out.quietUntil)}. Set "Send at" to that time and press Send again.` : out.refused || "Nothing was sent." };
+      if (out.quietUntil) { const d = new Date(new Date(out.quietUntil).getTime() + 60000); notice.keep = body; quietPrefill = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
     } catch (err) { notice = { ok: false, text: err.message }; }
     await openConversation(id, true); await loadList(true);
   } });
@@ -156,15 +167,16 @@ async function openConversation(id, keepNotice) {
     } }, el("option", { value: "", text: "Insert a saved reply" }), savedReplies.map((r) => el("option", { value: r.id, text: r.title })))),
     noteRow,
     box,
-    c.channel === "email" && el("div", { class: "row small", style: "margin-top:8px" },
-      lastCc.length > 0 && el("span", {}, "Copy: ", ccBoxes.map((x) => x.row)),
-      el("label", { class: "row", style: "margin:0;font-weight:400" }, "Attach ", fileInput),
-      el("label", { class: "row", style: "margin:0;font-weight:400" }, "Send at ", laterInput)),
+    c.channel !== "web" && el("div", { class: "row small", style: "margin-top:8px" },
+      c.channel === "email" && lastCc.length > 0 && el("span", {}, "Copy: ", ccBoxes.map((x) => x.row)),
+      el("label", { class: "row", style: "margin:0;font-weight:400" }, c.channel === "email" ? "Attach " : "Pictures ", fileInput),
+      el("label", { class: "row", style: "margin:0;font-weight:400" }, "Send at ", laterInput),
+      c.channel === "text" && sizeNote),
     el("div", { class: "row", style: "margin-top:8px" }, send,
       draft && el("button", { class: "danger", text: "Discard draft", onclick: async () => { await api(`/api/desk/drafts/${draft.id}/discard`, {}); await openConversation(id); await loadList(true); } }),
       !draft && c.channel !== "web" && el("button", { text: "Ask the AI for a draft", onclick: async () => { await api(`/api/desk/conversations/${id}/draft`, {}); await openConversation(id); await loadList(true); } }),
       el("span", { class: "spacer" }),
-      el("span", { class: "muted small", text: c.channel === "email" ? `Goes by email to ${c.visitor_email || "?"}` : c.channel === "text" ? `Goes by text to ${c.visitor_phone || "?"}` : "Goes into the visitor's chat window" })));
+      el("span", { class: "muted small", text: c.channel === "email" ? `Goes by email to ${c.visitor_email || "?"}` : c.channel === "web" ? "Goes into the visitor's chat window" : `Goes by ${CHANNEL[c.channel]} to ${c.visitor_phone || c.visitor_key}` })));
   const items = [...messages, ...notes.map((n) => ({ ...n, sender: "note" }))].sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
   const msgs = el("div", { class: "msgs" }, items.map((m) => m.sender === "note"
     ? el("div", { class: "msg note" }, el("span", { class: "meta", text: `Internal note by ${m.author} · ${when(m.created_at)} · never sent to the customer` }), m.body)
@@ -180,6 +192,8 @@ async function openConversation(id, keepNotice) {
     } }),
     m.note && el("span", { class: "src", text: m.note }),
     m.cc && m.cc.length > 0 && el("span", { class: "src", text: `Copied: ${m.cc.join(", ")}` }),
+    m.sender === "person" && m.delivery && c.channel !== "web" && c.channel !== "email" && el("span", { class: "src", text: `${DELIVERY[m.delivery] || m.delivery}${m.delivery_note ? ` (${m.delivery_note})` : ""}` }),
+    m.media && m.media.length > 0 && el("span", { class: "src" }, "Pictures held by the carrier: ", m.media.map((p, i) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer", style: "margin-right:10px", text: `Picture ${i + 1}` }))),
     m.files && m.files.length > 0 && el("span", { class: "src" }, "Files: ", m.files.map((f) => el("a", { href: `/api/desk/attachments/${f.id}`, style: "margin-right:10px", text: `${f.filename} (${Math.max(1, Math.round(f.size / 1024))} KB)` }))),
     (m.html_safe || m.full_body) && el("span", { class: "src" },
       m.html_safe && el("button", { class: "linkish small", text: "Show with formatting", onclick: (e) => {
@@ -303,6 +317,8 @@ $("#article-form").addEventListener("submit", async (e) => {
 
 async function loadCustomers() {
   const { customers } = await api("/api/desk/customers");
+  const { optOuts } = await api("/api/desk/opt-outs");
+  $("#opt-outs").replaceChildren(...(optOuts.length ? optOuts.map((o) => el("div", { class: "row" }, el("span", { text: `${o.name || o.email || o.phone}: ${[o.opt_out_email && `no email (${o.email})`, o.opt_out_text && `no texts (${o.phone})`].filter(Boolean).join(", ")}` }))) : [el("p", { class: "muted", text: "Nobody has asked not to be contacted." })]));
   $("#customers tbody").replaceChildren(...customers.map((c) => el("tr", { tabindex: "0", onclick: () => showCustomer(c.id), onkeydown: (e) => { if (e.key === "Enter") showCustomer(c.id); } },
     el("td", { text: c.name || "" }), el("td", { text: c.email || "" }), el("td", { text: c.phone || "" }), el("td", { text: c.conversations }),
     el("td", { text: [c.opt_out_email && "email", c.opt_out_text && "text"].filter(Boolean).join(", ") }))));
@@ -313,13 +329,22 @@ async function showCustomer(id) {
   await loadCustomers();
   const p = await api(`/api/desk/customers/${id}`);
   const c = p.customer;
+  const consents = [];
+  for (const addr of [c.phone, c.email, ...p.also.flatMap((x) => [x.phone, x.email])].filter(Boolean)) consents.push(...(await api(`/api/desk/consents?address=${encodeURIComponent(addr)}`)).consents);
   $("#customer-page").replaceChildren(el("div", { class: "article" },
     el("h3", {}, el("span", { text: c.name || c.email || c.phone || "A customer" }), el("span", { class: "tag", text: `Customer ${c.id}` })),
     el("div", { class: "muted", text: [c.email, c.phone, ...p.also.flatMap((a) => [a.email, a.phone])].filter(Boolean).join(" · ") }),
     (p.optOuts.email.length > 0 || p.optOuts.text.length > 0) && el("div", { class: "notice", text: `Asked not to be contacted: ${[...p.optOuts.email, ...p.optOuts.text].join(", ")}` }),
     el("table", {}, el("tbody", {}, p.conversations.map((v) => el("tr", { style: "cursor:pointer", tabindex: "0", onclick: () => goConversation(v.id), onkeydown: (e) => { if (e.key === "Enter") goConversation(v.id); } },
       el("td", { text: `Ticket ${v.id}` }), el("td", { text: CHANNEL[v.channel] }), el("td", { text: STATUS[v.status] || v.status }), el("td", { text: `${v.messages} messages` }), el("td", { text: v.last.slice(0, 80) }), el("td", { text: when(v.at) }))))),
+    consents.length > 0 && el("div", { class: "muted small", style: "margin-top:8px" }, "Agreed to be contacted: ", consents.map((k) => el("div", { text: `${CHANNEL[k.channel]} ${k.address}: ${k.how}${k.words ? ` ("${k.words.slice(0, 60)}")` : ""}, ${when(k.given_at)}${k.revoked_at ? `. Ended ${when(k.revoked_at)}: ${k.revoked_how}` : ""}` }))),
     el("div", { class: "row", style: "margin-top:10px" },
+      (c.phone || c.email) && el("button", { class: "danger", text: "Mark as opted out", onclick: async () => {
+        const channel = c.phone && (!c.email || confirm("OK for texts, Cancel for email")) ? "text" : "email";
+        const note = prompt(`How do you know they want no more ${channel === "text" ? "texts" : "emails"}? (for example: asked on the phone on Tuesday)`);
+        if (!note) return;
+        const out = await api(`/api/desk/customers/${id}/opt-out`, { channel, note }); if (!out.ok) alert(out.why); await showCustomer(id);
+      } }),
       el("button", { text: "Merge another customer into this one", onclick: async () => {
         const from = Number(prompt("Customer number to merge into this one (their conversations move here; you can undo it):"));
         if (!from) return;
@@ -462,6 +487,20 @@ async function loadSetup() {
       el("button", { text: "Check now", onclick: async () => { const out = await api(`/api/desk/mailboxes/${b.id}/check`, {}); alert(out.ok ? `Fetched ${out.fetched}, filed ${out.filed}.` : `It did not work: ${out.why}`); await loadSetup(); } }))),
     el("div", { class: "row", style: "margin-top:10px" }, bAddr, bUser, bPass), el("div", { class: "row", style: "margin-top:8px" }, bImap, bImapPort, bSmtp, bSmtpPort),
     el("button", { style: "margin-top:8px", text: "Save mailbox", onclick: async () => { const out = await api("/api/desk/mailboxes", { address: bAddr.value, username: bUser.value || bAddr.value, password: bPass.value, imapHost: bImap.value, imapPort: bImapPort.value, smtpHost: bSmtp.value, smtpPort: bSmtpPort.value }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
+  const chans = (await api("/api/desk/channels")).channels;
+  const qs = el("input", { type: "time", "aria-label": "Quiet hours start" }), qe = el("input", { type: "time", "aria-label": "Quiet hours end" }); qs.value = ds.quietStart || ""; qe.value = ds.quietEnd || "";
+  const stopArea = el("textarea", { rows: "2", "aria-label": "Stop confirmation text", placeholder: "You will get no more texts from us. Reply START to hear from us again." });
+  const stopYes = el("input", { type: "checkbox" }), textSaid = el("span", { class: "muted", role: "status" });
+  const textBox = el("div", { class: "card wide" },
+    el("label", {}, "Quiet hours, in the customer's own time (texts are held between these times)", el("div", { class: "row" }, qs, "to", qe)),
+    el("label", {}, "The one confirmation a person gets after asking you to stop (optional)", stopArea),
+    el("label", { class: "row" }, stopYes, " I approve these exact words to be sent once in answer to a stop request"),
+    el("div", { class: "row" }, el("button", { text: "Save texting rules", onclick: async () => {
+      const cur = await api("/api/desk/settings");
+      await api("/api/desk/settings", { ...cur, quietStart: qs.value, quietEnd: qe.value });
+      const out = stopArea.value.trim() || stopYes.checked ? await api("/api/desk/stop-confirmation", { text: stopArea.value, approve: stopYes.checked }) : { approved: false };
+      textSaid.textContent = `Saved. ${out.approved ? "The confirmation will be sent." : "No confirmation will be sent."}`;
+    } }), textSaid));
   $("#setup").replaceChildren(
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
@@ -477,8 +516,11 @@ async function loadSetup() {
     el("h3", { text: "Connect a mailbox" }), el("p", { class: "muted", text: "Your own email account, read over IMAP and sent through over SMTP. The password is stored encrypted and never shown again. Real sending also needs INBOX_LIVE_SEND=yes." }), boxBox,
     el("h3", { text: "Email" }), el("p", { class: "muted", text: "Forward your support address to this signed address. Mail to it lands here as a conversation with a draft." }),
     el("pre", { class: "code", text: me.forwardingAddress }),
-    el("h3", { text: "Text" }), el("p", { class: "muted", text: "Texts to this line land here. A stop request is honoured at once." }),
-    el("pre", { class: "code", text: me.textLine || "No text line set" }),
+    el("h3", { text: "Text and messaging channels" }), el("p", { class: "muted", text: "Messages to these lines land here. A stop request is honoured at once. Point each provider at its address below." }),
+    el("table", {}, el("tbody", {}, chans.map((ch) => el("tr", {}, el("td", { text: ch.label }), el("td", { text: ch.line || "No line set" }), el("td", {}, el("code", { text: `${origin}${ch.address}` })),
+      el("td", { text: ch.liveKeysSet ? "Keys set" : "No keys: approved messages go to the catcher" }), el("td", { text: ch.replyWindowHours ? `Replies only within ${ch.replyWindowHours} hours` : "" }),
+      el("td", {}, ch.name !== "text" && el("button", { text: "Set line", onclick: async () => { const line = prompt(`This account's ${ch.label} number or handle:`, ch.line || ""); if (!line) return; const out = await api(`/api/desk/channels/${ch.name}/line`, { line }); if (!out.ok) alert(out.why); await loadSetup(); } })))))),
+    el("h3", { text: "Texting rules" }), textBox,
     el("h3", { text: "Model" }), el("pre", { class: "code", text: me.model }),
     el("h3", { text: "Sending" }), el("pre", { class: "code", text: me.sending }));
 }

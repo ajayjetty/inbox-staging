@@ -21,6 +21,7 @@ import { ENV } from "./env";
 import { optedOut, OPT_OUTS_NOT_READ } from "./optOuts";
 import { signToken } from "./secrets";
 import { phoneKey } from "./phone";
+import { channelByName } from "./channels";
 import { hasConsent, MAX_TEXT_SEGMENTS, quietUntil, segmentsOf } from "./texting";
 import { claimSend, settleSend, skippedOutcome, type Channel } from "./sendLedger";
 import { withAccount } from "./db";
@@ -146,21 +147,35 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
     // The one message allowed to a person who has opted out is the single confirmation of that opt-out. The
     // send-once claim below keeps it to one per stop request.
     const confirming = o.approval.by === "standing" && o.approval.what === "stop_confirmation";
-    if (!confirming && (o.channel === "email" ? stopped.hasEmail(to) : stopped.hasLine(to))) return refuse("Nothing was sent: this person has asked not to be contacted.");
-    if (o.channel === "text") {
-      const line = phoneKey(to);
-      const size = segmentsOf(body);
-      if (size.parts > MAX_TEXT_SEGMENTS) return refuse(`Nothing was sent: this text would be cut into ${size.parts} parts. The most is ${MAX_TEXT_SEGMENTS}. Shorten it or send an email.`);
+    const byPhone = channelByName(o.channel)?.addressKind === "phone";
+    if (!confirming && (o.channel === "email" ? stopped.hasEmail(to) : byPhone ? stopped.hasLine(to) : false)) return refuse("Nothing was sent: this person has asked not to be contacted.");
+    const plugin = channelByName(o.channel);
+    if (plugin) {
+      // A messaging channel: text, or a channel plug-in. The same checks for all of them.
+      const address = plugin.addressKind === "phone" ? phoneKey(to) : lower(to);
+      if (o.channel === "text") {
+        const size = segmentsOf(body);
+        if (size.parts > MAX_TEXT_SEGMENTS) return refuse(`Nothing was sent: this text would be cut into ${size.parts} parts. The most is ${MAX_TEXT_SEGMENTS}. Shorten it or send an email.`);
+      }
       if (!confirming) {
         const facts = await withAccount(accountId, async (q) => ({
-          agreed: await hasConsent(q, "text", line),
-          zone: (await q.query<{ timezone: string | null }>(`SELECT timezone FROM customers WHERE phone = $1`, [line])).rows[0]?.timezone ?? null,
+          agreed: await hasConsent(q, o.channel, address),
+          stoppedHere: (await q.query(`SELECT 1 FROM channel_optouts WHERE channel = $1 AND address = $2`, [o.channel, address])).rows.length > 0,
+          zone: plugin.addressKind === "phone" ? (await q.query<{ timezone: string | null }>(`SELECT timezone FROM customers WHERE phone = $1`, [address])).rows[0]?.timezone ?? null : null,
           s: (await q.query<{ quiet_start: string | null; quiet_end: string | null; timezone: string }>(`SELECT quiet_start, quiet_end, timezone FROM account_settings LIMIT 1`)).rows[0],
+          lastIn: (await q.query<{ at: Date }>(`SELECT max(created_at) AS at FROM messages WHERE conversation_id = $1 AND sender = 'customer'`, [o.conversationId])).rows[0]?.at ?? null,
         }));
-        if (!facts.agreed) return refuse("Nothing was sent: there is no record that this person agreed to be texted.");
-        const until = quietUntil(facts.s?.quiet_start, facts.s?.quiet_end, facts.zone ?? facts.s?.timezone, o.now ?? new Date());
-        if (until) return refuse(`Nothing was sent: it is quiet hours for this customer. Texts can go again at ${until.toISOString()}. Use "Send at" to send it then.`, { quietUntil: until.toISOString() });
+        if (facts.stoppedHere) return refuse("Nothing was sent: this person has asked not to be contacted.");
+        if (!facts.agreed) return refuse(o.channel === "text" ? "Nothing was sent: there is no record that this person agreed to be texted." : `Nothing was sent: there is no record that this person agreed to be contacted on ${plugin.label}.`);
+        const now = o.now ?? new Date();
+        // Some providers only allow a free reply for a while after the customer last wrote.
+        if (plugin.replyWindowHours && (!facts.lastIn || now.getTime() - new Date(facts.lastIn).getTime() > plugin.replyWindowHours * 3600_000))
+          return refuse(`Nothing was sent: ${plugin.label} only allows a reply within ${plugin.replyWindowHours} hours of the customer's last message, and that time has passed.`);
+        const until = quietUntil(facts.s?.quiet_start, facts.s?.quiet_end, facts.zone ?? facts.s?.timezone, now);
+        if (until) return refuse(`Nothing was sent: it is quiet hours for this customer. Messages can go again at ${until.toISOString()}. Use "Send at" to send it then.`, { quietUntil: until.toISOString() });
       }
+    } else if (o.channel !== "email") {
+      return refuse("Nothing was sent: there is no such channel.");
     }
     if (o.channel === "email") {
       const bounced = new Set((await withAccount(accountId, (q) => q.query<{ email: string }>(`SELECT lower(email) AS email FROM customers WHERE email_bounced AND email IS NOT NULL`))).rows.map((r) => r.email));
@@ -186,7 +201,15 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
     return { sent: true, carrier: "web" };
   }
 
-  let headers: Record<string, string> | undefined, attachments: OutFile[] | undefined;
+  let headers: Record<string, string> | undefined, attachments: OutFile[] | undefined, mediaUrls: string[] | undefined;
+  if (o.channel !== "email" && draftId) {
+    // Pictures on a text: the carrier fetches each from a signed link that names one file and stops working after an hour.
+    const pics = (await withAccount(accountId, (q) => q.query<{ id: number; filename: string; mime: string; content: Uint8Array }>(`SELECT id, filename, mime, content FROM attachments WHERE draft_id = $1 ORDER BY id`, [draftId]))).rows;
+    if (pics.length) {
+      mediaUrls = pics.map((f) => `${ENV.publicUrl.replace(/\/$/, "")}/api/public/media/${signToken("media", accountId, `${f.id}:${Date.now() + 3600_000}`)}`);
+      attachments = pics.map((f) => ({ filename: f.filename, mime: f.mime, content: Buffer.from(f.content) }));
+    }
+  }
   if (o.channel === "email") {
     headers = await emailHeaders(accountId, o.conversationId, to);
     if (draftId) {
@@ -197,7 +220,7 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
   const carrier = await carrierForAccount(accountId, o.channel);
   let res: Awaited<ReturnType<typeof carrier.send>>;
   try {
-    res = await carrier.send({ accountId, channel: o.channel, to, subject: o.subject, body, fromName: o.account.name, fromLine: o.account.text_line, ...(cc.length ? { cc } : {}), ...(headers ? { headers } : {}), ...(attachments ? { attachments } : {}) });
+    res = await carrier.send({ accountId, channel: o.channel, to, subject: o.subject, body, fromName: o.account.name, fromLine: o.account.text_line, ...(cc.length ? { cc } : {}), ...(headers ? { headers } : {}), ...(attachments ? { attachments } : {}), ...(mediaUrls ? { mediaUrls } : {}) });
   } catch (e) {
     // No answer from the carrier: it may or may not have gone. The claim stays, so it is never sent again by itself.
     await audit(accountId, actor, "send_failed", o.conversationId, { channel: o.channel, carrier: carrier.name, error: (e as Error)?.message ?? String(e) });

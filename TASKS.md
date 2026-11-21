@@ -117,18 +117,18 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 94. [code] Stop words and plain-language opt-out detection, with one confirmation message. Proof: test set from the published rule.
 - [x] 95. [code] Opt back in ("start") and a view of everyone opted out. Proof: test.
 - [x] 96. [code] Quiet hours for texts by the customer's time zone. Proof: fake-clock test.
-- [ ] 97. [code] A channel plug-in shape: receive, verify, send, deliver status. Proof: a fake channel built on it passes the door, ledger and opt-out tests.
-- [ ] 98. [code] Text provider moved onto the plug-in shape. Proof: all text tests still pass.
-- [ ] 99. [code] One more messaging channel on the plug-in shape, tested against a fake provider. Proof: test.
-- [ ] 100. [code] Delivery status (sent, delivered, failed) shown on each message. Proof: test.
-- [ ] 101. [code] Pictures in texts, with limits. Proof: test.
+- [x] 97. [code] A channel plug-in shape: receive, verify, send, deliver status. Proof: a fake channel built on it passes the door, ledger and opt-out tests.
+- [x] 98. [code] Text provider moved onto the plug-in shape. Proof: all text tests still pass.
+- [x] 99. [code] One more messaging channel on the plug-in shape, tested against a fake provider. Proof: test.
+- [x] 100. [code] Delivery status (sent, delivered, failed) shown on each message. Proof: test.
+- [x] 101. [code] Pictures in texts, with limits. Proof: test.
 - [x] 102. [code] Long text splitting and a length warning in the draft box. Proof: test.
 - [x] 103. [code] One person at a time: no bulk texting path exists. Proof: test that a list of recipients is refused.
 - [x] 104. [code] Phone number formats for several countries. Proof: test set.
-- [ ] 105. [docs] Guide: "Texting customers lawfully" with links to the rules; says plainly it is not legal advice. Proof: file.
-- [ ] 106. [example] Example: appointment questions by text for a service business. Proof: `examples/text-desk/`.
-- [ ] 107. [use case] Consumer angle: a repair service answering by text. Proof: `docs/use-cases/repair.md`.
-- [ ] 108. [blog] Draft: "Stop means stop: opt-outs as code". Proof: draft.
+- [x] 105. [docs] Guide: "Texting customers lawfully" with links to the rules; says plainly it is not legal advice. Proof: file.
+- [x] 106. [example] Example: appointment questions by text for a service business. Proof: `examples/text-desk/`.
+- [x] 107. [use case] Consumer angle: a repair service answering by text. Proof: `docs/use-cases/repair.md`.
+- [x] 108. [blog] Draft: "Stop means stop: opt-outs as code". Proof: draft.
 
 ## June 2027: Actions and forms, with approval (109 to 124)
 

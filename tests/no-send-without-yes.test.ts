@@ -103,7 +103,9 @@ describe("nothing goes to a customer without a yes", () => {
   it("only the send door calls a carrier, and no file calls a mail or text service directly", () => {
     const files = readdirSync("src/server").map((f) => [f, readFileSync(`src/server/${f}`, "utf8")] as const);
     expect(files.filter(([, src]) => /carrierFor\(|\.send\(\{/.test(src)).map(([f]) => f).sort()).toEqual(["carriers.ts", "sendDoor.ts"]);
-    expect(files.filter(([, src]) => /api\.resend\.com|api\.twilio\.com/.test(src)).map(([f]) => f)).toEqual(["carriers.ts"]);
+    // The text carrier's address now lives in its channel plug-in, which only the send door reaches, through carriers.ts.
+    expect(files.filter(([, src]) => /api\.resend\.com|api\.twilio\.com|graph\.facebook\.com/.test(src)).map(([f]) => f).sort()).toEqual(["carriers.ts", "channels.ts"]);
+    expect(files.filter(([f, src]) => f !== "channels.ts" && /\b(plugin|p|textChannel|whatsappChannel)\.send\(/.test(src)).map(([f]) => f)).toEqual(["carriers.ts"]);
   });
 });
 

@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 277 tests, no key, no network, 2 workers at most
+npm test            # 301 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -32,6 +32,7 @@ Stop the demo with Ctrl+C.
 - March tasks 73 to 76 and the March screens: `docs/routing-and-hours.md`, `examples/two-teams/` with a loader and a test, `docs/use-cases/clinic.md`, `docs/blog/when-the-ai-should-step-back.md`. Teams, rules, hours and targets can be set on the Setup tab; a ticket shows its hand-off box, targets, suggestion and rule log. Walked in a browser: a team and a rule made on Setup, a simulated email routed, assigned in turn, tagged, with a suggestion and a target shown. **March is complete.**
 - April tasks 77 to 92 (email): connect a mailbox by IMAP and SMTP (tested against local test mail servers, with a real fetch and a real send); threading by mail headers with a subject fallback; attachments in and out with limits; cleaned HTML shown in a sealed frame; quoted text and signature trimming; signatures per person and team; bounce and complaint handling; one-click unsubscribe headers and link; copies and reply-all (never to a stranger); automatic mail and loops never answered; an acknowledgement that needs a standing yes for its exact words; send later and undo. `docs/email.md`, `examples/forwarding/`, `docs/use-cases/freelancer.md`, `docs/blog/the-same-email-cannot-go-twice.md`. Proof: `tests/email-threads.test.ts`, `tests/email-out.test.ts`, `tests/example-forwarding.test.ts`. **April is complete.**
 - May tasks 93 to 96 and 102 to 104: a record of how each person agreed to be texted (the door refuses a text with no record); 60 stop, start and ordinary messages read correctly; one confirmation of a stop request with a standing yes; opting back in by texting START (staff cannot opt anyone in); an opt-out view and opting out by hand with a reason; quiet hours in the customer's time zone; text length counted in parts with a limit; no path to text a list; phone numbers read by country. Proof: `tests/texting.test.ts`, `tests/optout-set.json`.
+- May tasks 97 to 101 and 105 to 108: the channel plug-in shape (check, read, send, answer) with everything else shared above it; the text carrier moved onto it; a WhatsApp plug-in tested against a fake provider, with the provider's 24 hour reply rule; delivery status on each message; pictures in and out of texts through signed links; `docs/texting.md`, `examples/text-desk/`, `docs/use-cases/repair.md`, `docs/blog/stop-means-stop.md`. Proof: `tests/channels.test.ts`, `tests/example-text-desk.test.ts`. **May is complete.**
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -58,7 +59,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- May, task 97: the channel plug-in shape. Then 98 (text carrier moved onto it), 99 (one more messaging channel against a fake provider), 100 (delivery status), 101 (pictures in texts), then 105 to 108.
+- June, task 109: actions, a typed list of things the desk may do in other systems, each with inputs, a preview and a yes. Then 110 onward (order lookup, refund, change of address, outgoing webhooks, form filling from the conversation).
 
 ## Skipped because they need a key, a carrier or the owner
 
@@ -66,7 +67,8 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
   - the model call in both shapes (tasks 5, 49, 57), meaning search (47), the injection set against a live model (55), suggestions from a model (69);
   - the eval score (50) is for the stand-in model and word search; run `npm run eval` with a key to measure a real model;
   - the mailbox connection (77) and everything that sends email (79, 82 to 88): proven against local test mail servers with no encryption, never against a real mail provider;
-  - text sending: never run against a real carrier.
+  - text sending, delivery reports and pictures (98, 100, 101): run against a fake carrier server only;
+  - the WhatsApp plug-in (99): written from the provider's published shapes and run against a fake provider only.
 
 ## Notes for whoever continues
 

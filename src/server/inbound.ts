@@ -25,7 +25,8 @@ import { settingsOf } from "./settings";
 import { suggestFor } from "./suggest";
 import { ratingIn, recordRating } from "./satisfaction";
 import { bounceIn, recordBounce, sendAcknowledgement, sendStopConfirmation, takeEmailEvent, unsubscribe } from "./emailEvents";
-import { consentByWriting, isStartWord, optBackIn } from "./texting";
+import { consentByWriting, isStartWord, optBackIn, recordConsent, revokeConsent } from "./texting";
+import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, type Media, type ProviderRequest, type StatusUpdate } from "./channels";
 import { readToken } from "./secrets";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
@@ -240,66 +241,120 @@ export async function takeEmail(mail: InboundEmail): Promise<Awaited<ReturnType<
   return takeEmailFor(account, mail);
 }
 
-/** The text carrier's signature (Twilio's scheme): HMAC-SHA1 of the full address plus each field name and value, sorted. */
-export function textSignature(url: string, params: Record<string, string>, token: string): string {
-  const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
-  return crypto.createHmac("sha1", token).update(Buffer.from(data, "utf8")).digest("base64");
+export { textSignature, textSignatureOk } from "./channels";
+
+/** Which account owns an address on a channel. The text line lives on the account; other channels have their own lines. */
+export async function accountByChannelLine(channel: string, line: string): Promise<Account | null> {
+  if (channel === "text") return accountByTextLine(line);
+  const k = phoneKey(line) || line.trim().toLowerCase();
+  if (!k) return null;
+  return (await sys((q) => q.query<Account>(`SELECT a.id, a.name, a.chat_key, a.text_line, a.web_chat_mode FROM channel_lines l JOIN accounts a ON a.id = l.account_id WHERE l.channel = $1 AND l.line = $2`, [channel, k]))).rows[0] ?? null;
 }
-export function textSignatureOk(url: string, params: Record<string, string>, given: unknown, token = ENV.twilioAuthToken): { ok: boolean; reason?: string } {
-  if (!token) return { ok: false, reason: "TWILIO_AUTH_TOKEN is not set, so no inbound text can be trusted" };
-  if (typeof given !== "string" || !given) return { ok: false, reason: "no signature on the request" };
-  const want = textSignature(url, params, token);
-  const ok = given.length === want.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want));
-  return ok ? { ok: true } : { ok: false, reason: "the signature did not match" };
+/** The account's own address on a channel: what a reply is sent from. */
+export async function lineFor(accountId: number, channel: string): Promise<string | null> {
+  if (channel === "text") return (await sys((q) => q.query<{ text_line: string | null }>(`SELECT text_line FROM accounts WHERE id = $1`, [accountId]))).rows[0]?.text_line ?? null;
+  return (await sys((q) => q.query<{ line: string }>(`SELECT line FROM channel_lines WHERE account_id = $1 AND channel = $2 ORDER BY id LIMIT 1`, [accountId, channel]))).rows[0]?.line ?? null;
+}
+export async function setChannelLine(accountId: number, channel: string, line: string): Promise<{ ok: boolean; why?: string }> {
+  const plugin = channelByName(channel);
+  if (!plugin || channel === "text") return { ok: false, why: "There is no such channel." };
+  const k = plugin.addressKind === "phone" ? phoneKey(line) : line.trim().toLowerCase();
+  if (!k) return { ok: false, why: "Give the line or handle this account uses on that channel." };
+  try {
+    await sys(async (q) => { await q.query(`DELETE FROM channel_lines WHERE account_id = $1 AND channel = $2`, [accountId, channel]); await q.query(`INSERT INTO channel_lines (account_id, channel, line) VALUES ($1,$2,$3)`, [accountId, channel, k]); });
+    return { ok: true };
+  } catch (e) { return /unique/i.test((e as Error).message) ? { ok: false, why: "Another account already uses that line." } : Promise.reject(e); }
 }
 
-/** One inbound text, already checked. */
-export async function takeText(msg: { from: string; to: string; body: string; sid?: string }): Promise<{ claimed: boolean; conversationId?: number; optedOut?: boolean; drafted?: boolean }> {
-  const account = await accountByTextLine(msg.to);
+/** Pictures a customer sent: only links to the provider's own hosts are kept, and only pictures. They are never fetched. */
+function safeMedia(plugin: ChannelPlugin, media: Media[] | undefined): Media[] {
+  return (media ?? []).filter((m) => { try { const u = new URL(m.url); return u.protocol === "https:" && (plugin.mediaHosts ?? []).includes(u.hostname) && /^image\//i.test(m.type); } catch { return false; } }).slice(0, 5);
+}
+
+/**
+ * One inbound message on a messaging channel (text, or any channel plug-in), already checked by the plug-in.
+ * The same steps for every channel: once only, the right account, opt-out and opt-in words, the record of agreement,
+ * routing, an alert, and a draft. A plug-in cannot skip any of them.
+ */
+export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMessage): Promise<{ claimed: boolean; conversationId?: number; optedOut?: boolean; drafted?: boolean }> {
+  const channel = plugin.name;
+  const account = await accountByChannelLine(channel, msg.line);
   if (!account) return { claimed: false };
-  const from = phoneKey(msg.from);
+  const from = plugin.addressKind === "phone" ? phoneKey(msg.from) : msg.from.trim().toLowerCase().slice(0, 200);
   if (!from || !msg.body.trim()) return { claimed: false };
   const wantsOut = isOptOutRequest(msg.body);
   const wantsIn = !wantsOut && isStartWord(msg.body);
+  const media = safeMedia(plugin, msg.media);
   const filed = await withAccount(account.id, async (q) => {
-    if (msg.sid) {
-      const first = await q.query(`INSERT INTO inbound_seen (account_id, provider_key) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [account.id, `text:${msg.sid}`]);
+    if (msg.id) {
+      const first = await q.query(`INSERT INTO inbound_seen (account_id, provider_key) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [account.id, `${channel}:${msg.id}`]);
       if (!first.rows.length) return { repeat: true as const };
     }
-    const { conversation, started } = await conversationFor(q, account.id, "text", from);
-    await noteContact(q, account.id, conversation.id, { phone: from });
+    const { conversation, started } = await conversationFor(q, account.id, channel, from);
+    await noteContact(q, account.id, conversation.id, plugin.addressKind === "phone" ? { phone: from, name: msg.name } : { name: msg.name });
     const rating = conversation.csat_asked_at && conversation.csat == null ? ratingIn(msg.body) : null;
-    const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 2000), { note: rating ? "A satisfaction rating. The ticket stays solved." : null });
-    if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true }; }
-    await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "text" });
+    const dropped = (msg.media?.length ?? 0) - media.length;
+    const notes = [rating ? "A satisfaction rating. The ticket stays solved." : null, dropped > 0 ? `${dropped} attachment${dropped === 1 ? " was" : "s were"} not kept (only pictures from the carrier are linked).` : null].filter(Boolean).join(" ");
+    const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 4000), { note: notes || null });
+    if (mid != null && media.length) await q.query(`UPDATE messages SET media = $2 WHERE id = $1`, [mid, JSON.stringify(media)]);
+    if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true, backIn: false, stopMessageId: null }; }
+    await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel, ...(media.length ? { pictures: media.length } : {}) });
     if (wantsIn) {
-      // The customer asks to be texted again. Only they can lift their own opt-out.
-      await optBackIn(q, account.id, from, msg.body, conversation.id);
-      await addMessage(q, conversation, "system", "This person asked to be texted again. Replies to this number can be sent.");
+      // The customer asks to be contacted again. Only they can lift their own opt-out.
+      if (plugin.addressKind === "phone") await optBackIn(q, account.id, from, msg.body, conversation.id, channel);
+      else { await q.query(`DELETE FROM channel_optouts WHERE channel = $1 AND address = $2`, [channel, from]); await recordConsent(q, account.id, channel, from, "They sent a word that asks to be contacted again", msg.body, "customer"); }
+      await addMessage(q, conversation, "system", `This person asked to be contacted again. Replies on ${plugin.label} can be sent.`);
       return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: false, backIn: true, stopMessageId: null };
     }
     // Writing to us is agreeing to be answered here.
-    if (!wantsOut) await consentByWriting(q, account.id, "text", from, msg.body);
+    if (!wantsOut) await consentByWriting(q, account.id, channel, from, msg.body);
     if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
     if (wantsOut) {
-      await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
-      await addMessage(q, conversation, "system", "This person asked not to be texted. Nothing more will be sent to this number.");
+      if (plugin.addressKind === "phone") await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
+      else { await q.query(`INSERT INTO channel_optouts (account_id, channel, address) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [account.id, channel, from]); await auditIn(q, account.id, { kind: "customer" }, "opted_out", conversation.id, { channel, words: msg.body.slice(0, 200) }); }
+      await revokeConsent(q, account.id, channel, from, `They asked to stop: ${msg.body.slice(0, 120)}`);
+      await addMessage(q, conversation, "system", channel === "text" ? "This person asked not to be texted. Nothing more will be sent to this number." : `This person asked not to be contacted. Nothing more will be sent to them on ${plugin.label}.`);
     } else {
-      if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Text from ${from}: ${msg.body.slice(0, 120)}`, conversation.id);
+      if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `${plugin.label} from ${from}: ${msg.body.slice(0, 120)}`, conversation.id);
     }
     return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk, rated: false, backIn: false, stopMessageId: wantsOut ? mid : null };
   });
   if (filed.repeat) return { claimed: true };
   if (filed.backIn) return { claimed: true, conversationId: filed.conversationId, drafted: false };
   if (wantsOut) {
-    // One confirmation of the opt-out, and only if a person has approved its exact words (a standing yes).
-    await sendStopConfirmation(account, filed.conversationId, from, filed.stopMessageId ?? null).catch((e) => console.error("[stop-confirm]", (e as Error)?.message));
+    // One confirmation of the opt-out by text, and only if a person has approved its exact words (a standing yes).
+    if (channel === "text") await sendStopConfirmation(account, filed.conversationId, from, filed.stopMessageId ?? null).catch((e) => console.error("[stop-confirm]", (e as Error)?.message));
     return { claimed: true, conversationId: filed.conversationId, optedOut: true };
   }
-  if (filed.junk || ("rated" in filed && filed.rated)) return { claimed: true, conversationId: filed.conversationId, drafted: false };
+  if (filed.junk || filed.rated) return { claimed: true, conversationId: filed.conversationId, drafted: false };
   await suggestFor(account, filed.conversationId, msg.body).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);
   return { claimed: true, conversationId: filed.conversationId, drafted: draftId != null };
+}
+
+/** One inbound text, already checked. */
+export function takeText(msg: { from: string; to: string; body: string; sid?: string }) {
+  return takeChannelMessage(textChannel, { line: msg.to, from: msg.from, body: msg.body, id: msg.sid });
+}
+
+const DELIVERY_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3 };
+/** A delivery update from a provider. A message only moves forward (sent, delivered, read); a failure is kept unless it was read. */
+export async function recordDelivery(plugin: ChannelPlugin, u: StatusUpdate): Promise<boolean> {
+  const account = u.line ? await accountByChannelLine(plugin.name, u.line) : null;
+  if (!account) return false;
+  return withAccount(account.id, async (q) => {
+    const m = (await q.query<{ id: number; conversation_id: number; delivery: string | null }>(`SELECT id, conversation_id, delivery FROM messages WHERE provider_id = $1`, [u.providerId])).rows[0];
+    if (!m) return false;
+    const now = m.delivery ?? "sent";
+    if (u.status === "failed" ? now === "read" || now === "failed" : now === "failed" || (DELIVERY_RANK[u.status] ?? 0) <= (DELIVERY_RANK[now] ?? 0)) return false;
+    await q.query(`UPDATE messages SET delivery = $2, delivery_at = now(), delivery_note = $3 WHERE id = $1`, [m.id, u.status, u.note ?? null]);
+    if (u.status === "failed") {
+      await q.query(`UPDATE conversations SET needs_person = true WHERE id = $1`, [m.conversation_id]);
+      await q.query(`INSERT INTO alerts (account_id, kind, body, conversation_id) VALUES ($1,'not_delivered',$2,$3)`, [account.id, `A ${plugin.label} message was not delivered${u.note ? `: ${u.note}` : ""}.`.slice(0, 300), m.conversation_id]);
+    }
+    await auditIn(q, account.id, { kind: "system" }, "delivery_update", m.conversation_id, { channel: plugin.name, status: u.status, ...(u.note ? { note: u.note } : {}) });
+    return true;
+  });
 }
 
 const clean = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, max) : "");
@@ -439,25 +494,47 @@ export function registerInbound(app: Express): void {
       : `<h1 style="font-size:22px">This link is not valid.</h1><p>Reply to any of our emails with the word unsubscribe and we will stop.</p>`}</body></html>`);
   });
 
-  app.post("/api/inbound/text", async (req: Request, res: Response) => {
-    res.set("Content-Type", "text/xml");
-    const EMPTY = "<Response></Response>";
+  // Every messaging channel comes in through one handler. The plug-in checks the request and reads it; the rest is shared.
+  const takeFromProvider = async (name: string, req: Request, res: Response) => {
+    const plugin = channelByName(name);
+    if (!plugin) return res.status(404).json({ error: "There is no such channel." });
+    res.set("Content-Type", plugin.answer.type);
     try {
-      const params = (req.body ?? {}) as Record<string, string>;
-      const url = `${ENV.publicUrl.replace(/\/$/, "")}${req.originalUrl}`;
-      const sig = textSignatureOk(url, params, req.headers["x-twilio-signature"]);
-      // Always refused when the signature cannot be checked. There is no "allowed outside production".
-      if (!sig.ok) { console.warn(`[text-in] refused: ${sig.reason}`); return res.status(403).send(EMPTY); }
-      if (!limiters.inbound.allow("text", 0)) return res.status(429).send(EMPTY);
-      const from = clean(params.From, 40), to = clean(params.To, 40), body = clean(params.Body, 2000);
-      if (!from || !to || !body) return res.send(EMPTY);
-      const out = await takeText({ from, to, body, sid: clean(params.MessageSid, 64) || undefined });
-      if (!out.claimed) console.log("[text-in] a text to a line no account owns was dropped");
-      // Never an automatic reply: the answer is an empty response. A person approves anything that goes back.
-      return res.send(EMPTY);
+      const pr: ProviderRequest = { url: `${ENV.publicUrl.replace(/\/$/, "")}${req.originalUrl}`, method: req.method, headers: req.headers as Record<string, unknown>, rawBody: (req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from(""), body: req.body ?? {}, query: req.query as Record<string, unknown> };
+      if (req.method === "GET") {
+        const answer = plugin.challenge?.(pr) ?? null;
+        return answer == null ? res.status(403).send("") : res.set("Content-Type", "text/plain").send(answer);
+      }
+      const ok = plugin.verify(pr);
+      // Always refused when the request cannot be checked. Nothing in it is read.
+      if (!ok.ok) { console.warn(`[${name}-in] refused: ${ok.reason}`); return res.status(403).send(plugin.answer.body); }
+      if (!limiters.inbound.allow(name, 0)) return res.status(429).send(plugin.answer.body);
+      const { messages, statuses } = plugin.parse(pr);
+      for (const m of messages.slice(0, 50)) {
+        const out = await takeChannelMessage(plugin, m);
+        if (!out.claimed) console.log(`[${name}-in] a message to a line no account owns was dropped`);
+      }
+      for (const u of statuses.slice(0, 100)) await recordDelivery(plugin, u);
+      // Never an automatic reply to the customer: the answer is for the provider only.
+      return res.send(plugin.answer.body);
     } catch (e) {
-      console.error("[text-in]", (e as Error)?.message);
-      return res.status(500).send(EMPTY);
+      console.error(`[${name}-in]`, (e as Error)?.message);
+      return res.status(500).send(plugin.answer.body);
     }
+  };
+  app.all("/api/inbound/channel/:name", (req, res) => { void takeFromProvider(String(req.params.name), req, res); });
+  // The text carrier's older address, kept so an existing carrier setting keeps working.
+  app.post("/api/inbound/text", (req, res) => { void takeFromProvider("text", req, res); });
+
+  // A picture going out with a message is fetched by the carrier from here. The link is signed and names one file.
+  app.get("/api/public/media/:token", async (req: Request, res: Response) => {
+    try {
+      const t = readToken("media", req.params.token);
+      const [id, until] = (t?.value ?? "").split(":").map(Number);
+      if (!t || !id || !(until > Date.now())) return res.status(404).send("");
+      const f = (await withAccount(t.accountId, (q) => q.query<{ mime: string; content: Uint8Array }>(`SELECT mime, content FROM attachments WHERE id = $1 AND draft_id IS NOT NULL`, [id]))).rows[0];
+      if (!f || !/^image\/(jpeg|png|gif)$/.test(f.mime)) return res.status(404).send("");
+      res.set("Content-Type", f.mime).set("Cache-Control", "private, max-age=600").send(Buffer.from(f.content));
+    } catch (e) { console.error("[media]", (e as Error)?.message); res.status(500).send(""); }
   });
 }

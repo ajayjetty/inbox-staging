@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS accounts (
   always_person text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS channel_lines (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  channel text NOT NULL,
+  line text NOT NULL,
+  UNIQUE (channel, line)
+);
 CREATE TABLE IF NOT EXISTS users (
   id serial PRIMARY KEY,
   account_id int NOT NULL REFERENCES accounts(id),

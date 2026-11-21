@@ -2,7 +2,7 @@
 
 An open-source AI customer service desk. MIT licensed. Working name.
 
-One place for customer conversations from **website chat, email and text**. The website chat answers visitors from your own knowledge articles. For email and text, the model drafts a reply and a person sends it, edits it or throws it away. A person can take any chat over from the AI.
+One place for customer conversations from **website chat, email and text**, with other messaging channels as plug-ins. The website chat answers visitors from your own knowledge articles. For email and text, the model drafts a reply and a person sends it, edits it or throws it away. A person can take any chat over from the AI.
 
 Three promises, each kept by a test in this repo:
 
@@ -58,6 +58,8 @@ One file. Copy `.env.example` to `.env`.
 | Knowledge imports, reviews and gaps, account rules | `src/server/imports.ts`, `src/server/reviews.ts`, `src/server/rules.ts` |
 | Email: threading, cleaned HTML, quote trimming, files | `src/server/emailParse.ts`, `src/server/inbound.ts` |
 | Connected mailbox (IMAP in, SMTP out), bounces, unsubscribe, acknowledgement | `src/server/mailbox.ts`, `src/server/emailEvents.ts` |
+| Messaging channels as plug-ins (text, WhatsApp), delivery status | `src/server/channels.ts` |
+| Texting: record of agreement, opt back in, quiet hours, length | `src/server/texting.ts`, `src/server/phone.ts` |
 | Audit trail | `src/server/audit.ts` |
 | Inbox screen and website chat script | `public/` |
 
@@ -69,7 +71,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-277 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+301 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 

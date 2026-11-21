@@ -5,6 +5,8 @@
  */
 import { withAccount, type Q, type Row } from "./db";
 import { attachmentRefusal, MAX_ATTACHMENTS, safeFilename } from "./emailParse";
+import { channelByName, channelLabel } from "./channels";
+import { lineFor } from "./inbound";
 import { auditIn } from "./audit";
 import { addMessage, conversationById, lastCustomerMessageId, messagesOf } from "./conversations";
 import { replySubject } from "./emailAddress";
@@ -27,8 +29,14 @@ export async function readConversation(staff: Staff, id: number) {
 }
 
 function addressOf(c: Row): string {
-  return c.channel === "email" ? c.visitor_email ?? "" : c.channel === "text" ? c.visitor_phone ?? "" : c.visitor_key;
+  if (c.channel === "email") return c.visitor_email ?? "";
+  if (c.channel === "web") return c.visitor_key;
+  // A messaging channel: the conversation's key is the customer's address on it (a phone number, or a handle).
+  return channelByName(c.channel)?.addressKind === "phone" ? c.visitor_phone ?? c.visitor_key : c.visitor_key;
 }
+
+/** The largest picture a messaging channel will carry. */
+export const MAX_PICTURE_BYTES = 1_000_000;
 
 export type SendOptions = {
   sendAnyway?: boolean;
@@ -67,7 +75,15 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
     let body = (editedBody ?? d.body).trim();
     if (!body) return { error: "The message is empty." } as const;
     if (body !== d.body) await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "draft_edited", c.id, { draftId });
-    if ((files.length || opts.cc?.length) && c.channel !== "email") return { error: "Nothing was sent: only an email can carry files or copies." } as const;
+    if (opts.cc?.length && c.channel !== "email") return { error: "Nothing was sent: only an email can carry files or copies." } as const;
+    if (files.length && c.channel !== "email") {
+      // A messaging channel may carry a few small pictures, if its plug-in says so. Nothing else.
+      const most = channelByName(c.channel)?.maxMedia ?? 0;
+      if (!most) return { error: "Nothing was sent: only an email can carry files or copies." } as const;
+      if (files.length > most) return { error: `Nothing was sent: a ${channelLabel(c.channel).toLowerCase()} message can carry at most ${most} pictures.` } as const;
+      const bad = files.find((f) => !/^image\/(jpeg|png|gif)$/.test(f.mime) || f.bytes.length > MAX_PICTURE_BYTES);
+      if (bad) return { error: `Nothing was sent: ${bad.filename} cannot go with this message. Only JPEG, PNG or GIF pictures under ${MAX_PICTURE_BYTES / 1_000_000} MB can.` } as const;
+    }
     // An email reply ends with the sender's signature. It is added before the yes is written, so it is part of the approved words.
     if (c.channel === "email" && d.made_by !== "system") {
       const sig = await signatureIn(q, staff.userId, c.team_id);
@@ -128,8 +144,10 @@ async function deliver(account: { id: number; name: string; text_line?: string |
   if (!ctx) return { sent: false, refused: "Nothing was sent: this draft has no yes on record, or is no longer waiting." };
   const { d, c } = ctx;
   const userId = d.approved_by as number;
+  // The line a reply is sent from: the account's own address on that channel.
+  const fromLine = c.channel === "email" || c.channel === "web" ? null : await lineFor(account.id, c.channel);
   const res = await sendToCustomer({
-    account, approval: { by: "pressed", userId, draftId },
+    account: { ...account, text_line: fromLine ?? account.text_line }, approval: { by: "pressed", userId, draftId },
     channel: c.channel, to: addressOf(c), body: d.body, conversationId: c.id, inReplyTo: ctx.inReplyTo,
     subject: c.channel === "email" ? replySubject(c.subject, account.name) : undefined,
     ...(d.cc?.length ? { cc: d.cc as string[] } : {}),
@@ -141,6 +159,8 @@ async function deliver(account: { id: number; name: string; text_line?: string |
       if (!done.rows.length) return;
       const mid = await addMessage(q, c, "person", d.body);
       if (mid != null) {
+        // The carrier's own id for the message, so its later delivery reports find it.
+        if (c.channel !== "web") await q.query(`UPDATE messages SET provider_id = $2, delivery = 'sent', delivery_at = now() WHERE id = $1`, [mid, res.id ?? null]);
         await q.query(`UPDATE attachments SET message_id = $2 WHERE draft_id = $1`, [draftId, mid]);
         if (d.cc?.length) await q.query(`UPDATE messages SET cc = $2 WHERE id = $1`, [mid, (d.cc as string[]).filter((a) => !(res.droppedCopies ?? []).includes(a))]);
       }
