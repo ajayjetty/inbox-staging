@@ -201,10 +201,10 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 166. [code] Importer: mailbox file (mbox). Proof: test.
 - [x] 167. [code] A small client library for JavaScript. Proof: its own tests.
 - [x] 168. [code] A tool server so other AI apps can read and draft in Inbox, with sending still held for a yes. Proof: test.
-- [ ] 169. [docs] Guide: "Build your own product on Inbox". Proof: file.
-- [ ] 170. [example] Example: a custom channel in under 100 lines. Proof: `examples/custom-channel/` with a test.
-- [ ] 171. [use case] Builder angle: an agency selling a support desk to its clients. Proof: `docs/use-cases/agency.md`.
-- [ ] 172. [blog] Draft: "Moving off a paid desk: what comes with you". Proof: draft.
+- [x] 169. [docs] Guide: "Build your own product on Inbox". Proof: file.
+- [x] 170. [example] Example: a custom channel in under 100 lines. Proof: `examples/custom-channel/` with a test.
+- [x] 171. [use case] Builder angle: an agency selling a support desk to its clients. Proof: `docs/use-cases/agency.md`.
+- [x] 172. [blog] Draft: "Moving off a paid desk: what comes with you". Proof: draft.
 
 ## October 2027: Self-hosting and scale (173 to 186)
 

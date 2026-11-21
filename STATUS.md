@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 487 tests, no key, no network, 2 workers at most
+npm test            # 493 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -49,6 +49,7 @@ Stop the demo with Ctrl+C.
 - September tasks 163 to 166: importers for history in the Zendesk, Intercom and Chatwoot shapes and for a mailbox file (`docs/importing.md`, `src/server/importers.ts`, made-up files in `examples/import/`). An import keeps dates, who said what, internal notes, tags and customers; it sends, drafts and alerts nothing; a second run files nothing; imported open tickets do not set off reply-time warnings. From the Setup screen (look first, then import) or by command for large files. Not run on an export from a real account of any of those products (`tests/importers.test.ts`).
 - September task 167: a JavaScript client for the public API in one file with no dependencies (`clients/js/`), with types. Every method runs against a real server in `tests/client.test.ts`, and a test checks it has a method for every address in the API description. It has no way to send. Not published to a package registry.
 - September task 168: a tool server (`tools/inbox-mcp.mjs`, Model Context Protocol over standard input and output, no dependencies) with seven tools: list and read conversations, find a customer, list and read articles, leave a draft, add a note. No tool sends or changes an article. Tested by starting it and talking to it with a scripted client, including a planted message that orders the AI to send (`tests/tool-server.test.ts`). Not connected to a real AI app.
+- September tasks 169 to 172, and September is complete (157 to 172): the guide `docs/build-on-inbox.md`; a custom channel in one 74-line file, loaded at start by `INBOX_PLUGINS` (`examples/custom-channel/`, `src/server/plugins.ts`, `tests/example-custom-channel.test.ts`, also started for real once and seen to load and to refuse an unsigned request); the agency use case; the blog draft on moving off a paid desk. 172 of 200 tasks are ticked.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -75,7 +76,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- September, tasks 169 to 172: the guide "Build your own product on Inbox", a custom channel example in under 100 lines with a test, the agency use case, and the blog draft on moving off a paid desk. Then October from task 173 (Docker, a real Postgres server, background jobs, backups, upgrades, languages, accessibility).
+- October, task 173: self-hosting and scale. Read the October list in `TASKS.md` (173 to 186): Docker, a real Postgres server in place of the built-in one, background jobs, backups and a restore, upgrades of an existing database (see `KNOWN_ISSUES.md` item 40), more languages, an accessibility check list, a load test with numbers written down as measured.
 
 ## Skipped because they need a key, a carrier or the owner
 
