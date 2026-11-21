@@ -8,7 +8,8 @@ export type AuditAction =
   | "message_in" | "ai_answered" | "ai_did_not_know" | "draft_made" | "draft_edited" | "draft_discarded"
   | "yes_given" | "sent" | "send_refused" | "send_skipped_duplicate" | "send_failed"
   | "opted_out" | "taken_over" | "handed_back" | "status_changed" | "inbound_refused" | "alert_raised"
-  | "article_saved" | "signed_in" | "assigned" | "priority_set" | "tag_added" | "tag_removed" | "note_added";
+  | "article_saved" | "signed_in" | "assigned" | "priority_set" | "tag_added" | "tag_removed" | "note_added"
+  | "customers_merged" | "tickets_merged" | "merge_undone" | "snoozed" | "unsnoozed" | "marked_junk" | "unmarked_junk" | "summary_made" | "reply_collision";
 
 export async function auditIn(q: Q, accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {
   await q.query(`INSERT INTO audit (account_id, actor, action, conversation_id, detail) VALUES ($1,$2,$3,$4,$5)`,

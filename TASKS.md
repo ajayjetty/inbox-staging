@@ -40,14 +40,14 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 29. [code] Internal notes that are never sent to the customer. Proof: test that a note cannot pass the send door.
 - [x] 30. [code] Saved replies with fill-in fields (customer name, ticket number). Proof: test for each field and for a missing value.
 - [x] 31. [code] Search across conversations by words, customer, tag and status. Proof: test on demo data.
-- [ ] 32. [code] Customer page: every conversation with one person across channels. Proof: test that the same email or phone joins to one person.
-- [ ] 33. [code] Merge two customers and merge two tickets, with an undo. Proof: test.
+- [x] 32. [code] Customer page: every conversation with one person across channels. Proof: test that the same email or phone joins to one person.
+- [x] 33. [code] Merge two customers and merge two tickets, with an undo. Proof: test.
 - [x] 34. [code] Reopen on reply: a solved ticket reopens when the customer writes again. Proof: test.
-- [ ] 35. [code] Collision warning: two people in the same ticket see each other; two yeses cannot send two replies. Proof: test.
+- [x] 35. [code] Collision warning: two people in the same ticket see each other; two yeses cannot send two replies. Proof: test.
 - [ ] 36. [code] Keyboard use for the whole queue. Proof: manual walk with no mouse.
-- [ ] 37. [code] Snooze a ticket until a time. Proof: fake-clock test.
-- [ ] 38. [code] Conversation summary by the model, shown above long threads, marked as written by the model. Proof: test with the stand-in.
-- [ ] 39. [code] Spam and junk marking, with a junk view. Proof: test.
+- [x] 37. [code] Snooze a ticket until a time. Proof: fake-clock test.
+- [x] 38. [code] Conversation summary by the model, shown above long threads, marked as written by the model. Proof: test with the stand-in.
+- [x] 39. [code] Spam and junk marking, with a junk view. Proof: test.
 - [ ] 40. [docs] Guide: "A day on the desk", with screenshots from demo data. Proof: file in `docs/`.
 - [ ] 41. [use case] Consumer angle: a family-run shop answering order questions. Written walk-through on demo data. Proof: `docs/use-cases/shop.md`.
 - [ ] 42. [blog] Draft: "Why nothing leaves our desk without a yes". Proof: `docs/blog/` draft.

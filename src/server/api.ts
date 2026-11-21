@@ -4,6 +4,8 @@ import { audit, auditFor } from "./audit";
 import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } from "./auth";
 import { sys, withAccount } from "./db";
 import { approveAndSend, discardDraft, readConversation, replyAsPerson, takeOver } from "./desk";
+import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
+import { makeSummary, markJunk, nowViewing, snooze } from "./workflow";
 import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, searchConversations, setPriority, setStatus, tag, teamOf, ticketExtras } from "./tickets";
 import { makeDraft } from "./answerer";
 import { inboxAddressFor } from "./emailAddress";
@@ -50,7 +52,7 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/conversations", wrap(async (req, res) => {
     const s = (k: string) => (typeof req.query[k] === "string" ? (req.query[k] as string) : undefined);
     const view = s("view");
-    res.json({ conversations: await searchConversations(req.staff, { view: view === "mine" || view === "unassigned" ? view : "all", status: s("status"), tag: s("tag"), q: s("q"), priority: s("priority") }) });
+    res.json({ conversations: await searchConversations(req.staff, { view: view === "mine" || view === "unassigned" || view === "junk" || view === "snoozed" ? view : "all", status: s("status"), tag: s("tag"), q: s("q"), priority: s("priority") }) });
   }));
   app.get("/api/desk/team", wrap(async (req, res) => res.json({ me: req.staff.userId, team: await teamOf(req.staff.accountId) })));
   app.get("/api/desk/conversations/:id", wrap(async (req, res) => {
@@ -58,7 +60,19 @@ export function registerApi(app: Express): void {
     if (!got) return res.status(404).json({ error: "There is no such conversation." });
     res.json({ ...got, ...(await ticketExtras(req.staff, idOf(req))) });
   }));
-  app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? "")))));
+  app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? ""), req.body?.sendAnyway === true))));
+  app.post("/api/desk/conversations/:id/viewing", wrap(async (req, res) => res.json({ others: nowViewing(req.staff, idOf(req)) })));
+  app.post("/api/desk/conversations/:id/snooze", wrap(async (req, res) => res.json(await snooze(req.staff, idOf(req), req.body?.until ?? null))));
+  app.post("/api/desk/conversations/:id/junk", wrap(async (req, res) => res.json(await markJunk(req.staff, idOf(req), req.body?.junk !== false))));
+  app.post("/api/desk/conversations/:id/summary", wrap(async (req, res) => res.json(await makeSummary(req.staff, idOf(req)))));
+  app.post("/api/desk/conversations/:id/merge", wrap(async (req, res) => res.json(await mergeTickets(req.staff, idOf(req), Number(req.body?.into)))));
+  app.post("/api/desk/merges/:id/undo", wrap(async (req, res) => res.json(await undoMerge(req.staff, idOf(req)))));
+  app.get("/api/desk/customers/:id", wrap(async (req, res) => {
+    const got = await customerPage(req.staff, idOf(req));
+    if (!got) return res.status(404).json({ error: "There is no such customer." });
+    res.json(got);
+  }));
+  app.post("/api/desk/customers/:id/merge", wrap(async (req, res) => res.json(await mergeCustomers(req.staff, idOf(req), Number(req.body?.into)))));
   app.post("/api/desk/conversations/:id/draft", wrap(async (req, res) => res.json({ draftId: await makeDraft({ id: req.staff.accountId, name: req.staff.accountName }, idOf(req)) })));
   app.post("/api/desk/conversations/:id/takeover", wrap(async (req, res) => res.json({ ok: await takeOver(req.staff, idOf(req), req.body?.take !== false) })));
   app.post("/api/desk/conversations/:id/status", wrap(async (req, res) => res.json(await setStatus(req.staff, idOf(req), String(req.body?.status ?? "")))));
@@ -69,7 +83,7 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/saved-replies", wrap(async (req, res) => res.json({ replies: await listSavedReplies(req.staff) })));
   app.post("/api/desk/saved-replies", wrap(async (req, res) => res.json(await saveSavedReply(req.staff, String(req.body?.title ?? ""), String(req.body?.body ?? "")))));
   app.post("/api/desk/saved-replies/:id/fill", wrap(async (req, res) => res.json(await fillSavedReply(req.staff, idOf(req), Number(req.body?.conversationId)))));
-  app.post("/api/desk/drafts/:id/send", wrap(async (req, res) => res.json(await approveAndSend(req.staff, idOf(req), typeof req.body?.body === "string" ? req.body.body : undefined))));
+  app.post("/api/desk/drafts/:id/send", wrap(async (req, res) => res.json(await approveAndSend(req.staff, idOf(req), typeof req.body?.body === "string" ? req.body.body : undefined, req.body?.sendAnyway === true))));
   app.post("/api/desk/drafts/:id/discard", wrap(async (req, res) => res.json({ ok: await discardDraft(req.staff, idOf(req)) })));
 
   app.get("/api/desk/articles", wrap(async (req, res) => res.json({ articles: await listArticles(req.staff.accountId) })));
@@ -83,5 +97,5 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
   app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));
   app.get("/api/desk/alerts", wrap(async (req, res) => res.json({ alerts: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, kind, body, conversation_id, seen, created_at FROM alerts ORDER BY id DESC LIMIT 50`))).rows })));
-  app.get("/api/desk/customers", wrap(async (req, res) => res.json({ customers: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, name, email, phone, opt_out_email, opt_out_text FROM customers ORDER BY id`))).rows })));
+  app.get("/api/desk/customers", wrap(async (req, res) => res.json({ customers: await listCustomers(req.staff) })));
 }

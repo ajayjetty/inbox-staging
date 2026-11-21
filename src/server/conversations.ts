@@ -33,8 +33,9 @@ export async function addMessage(q: Q, c: Row, sender: Sender, body: string,
   const row = (await q.query<{ id: number }>(
     `INSERT INTO messages (account_id, conversation_id, sender, body, source_article_id, source_passage, note) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
     [c.account_id, c.id, sender, text, src.articleId ?? null, src.passage ?? null, src.note ?? null])).rows[0];
-  // A customer writing again brings a ticket back to us, whatever state it was in (reopen on reply).
-  await q.query(`UPDATE conversations SET last_message_at = now()${sender === "customer" ? ", status = CASE WHEN status = 'open' THEN 'open' ELSE 'waiting_us' END" : ""} WHERE id = $1`, [c.id]);
+  // A customer writing again brings a ticket back to us, whatever state it was in (reopen on reply). It also wakes a
+  // snoozed ticket, and makes a merged-away ticket its own ticket again so the new message is not hidden.
+  await q.query(`UPDATE conversations SET last_message_at = now()${sender === "customer" ? ", snoozed_until = NULL, merged_into = NULL, status = CASE WHEN status = 'open' THEN 'open' ELSE 'waiting_us' END" : ""} WHERE id = $1`, [c.id]);
   return row?.id ?? null;
 }
 
@@ -50,6 +51,11 @@ export async function noteContact(q: Q, accountId: number, conversationId: numbe
   } else if (phone) {
     customerId = (await q.query<{ id: number }>(`INSERT INTO customers (account_id, name, phone) VALUES ($1,$2,$3)
       ON CONFLICT (account_id, phone) WHERE phone IS NOT NULL DO UPDATE SET name = coalesce(customers.name, excluded.name) RETURNING id`, [accountId, name, phone])).rows[0].id;
+  }
+  if (customerId != null) {
+    // A merged customer row stays (so its opt-outs still count) and points at the person it was merged into.
+    const into = (await q.query<{ merged_into: number | null }>(`SELECT merged_into FROM customers WHERE id = $1`, [customerId])).rows[0]?.merged_into;
+    if (into) customerId = into;
   }
   await q.query(`UPDATE conversations SET visitor_name = coalesce($2, visitor_name), visitor_email = coalesce($3, visitor_email),
     visitor_phone = coalesce($4, visitor_phone), customer_id = coalesce($5, customer_id) WHERE id = $1`, [conversationId, name, email, phone, customerId]);

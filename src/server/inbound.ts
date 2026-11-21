@@ -52,7 +52,7 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     const email = contact.email || EMAIL_RE.exec(message)?.[0];
     if (email || contact.name) await noteContact(q, account.id, conversation.id, { name: contact.name, email });
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "web" });
-    await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website chat: ${message.slice(0, 120)}`, conversation.id);
+    if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website chat: ${message.slice(0, 120)}`, conversation.id);
     const rows = await messagesOf(q, conversation.id);
     return { conversation, rows, passages: await searchIn(q, message) };
   });
@@ -118,13 +118,14 @@ export async function takeEmail(mail: InboundEmail): Promise<{ status: number; w
       await recordOptOut(q, account.id, "email", from, conversation.id, body);
       await addMessage(q, conversation, "system", "This person asked not to be emailed. Nothing more will be sent to this address.");
     } else if (!quiet) {
-      await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Email from ${from}: ${(mail.subject || body).slice(0, 120)}`, conversation.id);
+      if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Email from ${from}: ${(mail.subject || body).slice(0, 120)}`, conversation.id);
     }
-    return { repeat: false as const, conversationId: conversation.id as number };
+    return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk };
   });
   if (filed.repeat) return { status: 200, why: "already received" };
   if (wantsOut) return { status: 200, conversationId: filed.conversationId, optedOut: true };
   if (quiet) return { status: 200, conversationId: filed.conversationId, drafted: false, why: quiet };
+  if (filed.junk) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "marked as junk" };
   const draftId = await makeDraft(account, filed.conversationId);
   return { status: 200, conversationId: filed.conversationId, drafted: draftId != null };
 }
@@ -162,12 +163,13 @@ export async function takeText(msg: { from: string; to: string; body: string; si
       await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
       await addMessage(q, conversation, "system", "This person asked not to be texted. Nothing more will be sent to this number.");
     } else {
-      await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Text from ${from}: ${msg.body.slice(0, 120)}`, conversation.id);
+      if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Text from ${from}: ${msg.body.slice(0, 120)}`, conversation.id);
     }
-    return { repeat: false as const, conversationId: conversation.id as number };
+    return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk };
   });
   if (filed.repeat) return { claimed: true };
   if (wantsOut) return { claimed: true, conversationId: filed.conversationId, optedOut: true };
+  if (filed.junk) return { claimed: true, conversationId: filed.conversationId, drafted: false };
   const draftId = await makeDraft(account, filed.conversationId);
   return { claimed: true, conversationId: filed.conversationId, drafted: draftId != null };
 }
@@ -238,7 +240,7 @@ export function registerInbound(app: Express): void {
         await noteContact(q, account.id, conversation.id, { name, email });
         await addMessage(q, conversation, "customer", message, { note: "From the website enquiry form." });
         await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", via: "enquiry form" });
-        await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website enquiry from ${name || email}: ${message.slice(0, 120)}`, conversation.id);
+        if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website enquiry from ${name || email}: ${message.slice(0, 120)}`, conversation.id);
         return conversation.id as number;
       });
       await makeDraft(account, conversationId);

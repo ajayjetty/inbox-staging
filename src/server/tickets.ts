@@ -137,12 +137,16 @@ export async function fillSavedReply(staff: Staff, replyId: number, conversation
   });
 }
 
-export type Filter = { view?: "all" | "mine" | "unassigned"; status?: string; tag?: string; q?: string; priority?: string };
+export type Filter = { view?: "all" | "mine" | "unassigned" | "junk" | "snoozed"; status?: string; tag?: string; q?: string; priority?: string };
 
 /** The conversation list with filters and search. Search looks in message words, customer name, email, phone and subject. */
-export async function searchConversations(staff: Staff, f: Filter = {}, limit = 100) {
-  const where: string[] = [], params: unknown[] = [];
+export async function searchConversations(staff: Staff, f: Filter = {}, limit = 100, now = new Date()) {
+  const where: string[] = [`c.merged_into IS NULL`], params: unknown[] = [];
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  // Junk and snoozed tickets stay out of the working list. A snooze ends by itself when its time passes.
+  where.push(f.view === "junk" ? `c.junk` : `NOT c.junk`);
+  if (f.view === "snoozed") where.push(`c.snoozed_until > ${p(now)}`);
+  else if (f.view !== "junk") where.push(`(c.snoozed_until IS NULL OR c.snoozed_until <= ${p(now)})`);
   if (f.view === "mine") where.push(`c.assigned_to = ${p(staff.userId)}`);
   if (f.view === "unassigned") where.push(`c.assigned_to IS NULL`);
   if (f.status && (STATUSES as readonly string[]).includes(f.status)) where.push(`c.status = ${p(f.status)}`);
@@ -171,6 +175,7 @@ export async function searchConversations(staff: Staff, f: Filter = {}, limit = 
     at: new Date(c.last_message_at).toISOString(),
     unread: c.last_sender === "customer" && (!c.seen_at || new Date(c.last_message_at).getTime() > new Date(c.seen_at).getTime()),
     needsPerson: !!c.needs_person, takenOver: c.taken_over_by != null, waitingDraft: !!c.waiting_draft,
+    junk: !!c.junk, snoozedUntil: c.snoozed_until && new Date(c.snoozed_until).getTime() > now.getTime() ? new Date(c.snoozed_until).toISOString() : null,
     assignedTo: (c.assigned_to ?? null) as number | null, priority: c.priority as Priority, dueAt: c.due_at ? new Date(c.due_at).toISOString() : null, tags: (c.tags ?? []) as string[],
   }));
 }

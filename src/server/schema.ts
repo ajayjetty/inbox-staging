@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS customers (
   name text, email text, phone text,
   opt_out_email boolean NOT NULL DEFAULT false,
   opt_out_text boolean NOT NULL DEFAULT false,
+  merged_into int REFERENCES customers(id),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS customers_email ON customers (account_id, lower(email)) WHERE email IS NOT NULL;
@@ -50,6 +51,11 @@ CREATE TABLE IF NOT EXISTS conversations (
   assigned_to int REFERENCES users(id),
   priority text NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high','urgent')),
   due_at timestamptz,
+  snoozed_until timestamptz,
+  junk boolean NOT NULL DEFAULT false,
+  merged_into int REFERENCES conversations(id),
+  summary text,
+  summary_at timestamptz,
   taken_over_by int REFERENCES users(id),
   needs_person boolean NOT NULL DEFAULT false,
   ai_paused boolean NOT NULL DEFAULT false,
@@ -153,6 +159,27 @@ CREATE TABLE IF NOT EXISTS saved_replies (
   title text NOT NULL,
   body text NOT NULL,
   UNIQUE (account_id, title)
+);
+CREATE TABLE IF NOT EXISTS merges (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  kind text NOT NULL CHECK (kind IN ('customer','ticket')),
+  from_id int NOT NULL,
+  into_id int NOT NULL,
+  detail jsonb NOT NULL,
+  user_id int NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  undone_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS reply_claims (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  in_reply_to int NOT NULL,
+  user_id int NOT NULL,
+  user_name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (conversation_id, in_reply_to)
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

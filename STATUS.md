@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 95 tests, no key, no network, 2 workers at most
+npm test            # 114 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run scan        # secrets, real-looking contact details, banned words
 ```
@@ -21,6 +21,7 @@ Stop the demo with Ctrl+C.
 - Step 1: `docs/STATE-OF-THE-ART.md` (sourced, with the gap list and the library section), `ROADMAP.md` (Dec 2026 to Nov 2027), `TASKS.md` (200 tasks).
 - December tasks 1 to 24: all ticked. See "Proven" for what the proof is.
 - January tasks 25 to 31 and 34: ticket status with rules, assignment with mine and unassigned views, priority and due date, tags, internal notes, saved replies with fill-in fields, search, reopen on reply.
+- January tasks 32, 33, 35, 37, 38, 39: customer page across channels, merge customers and merge tickets with undo, collision guard (who else is looking; two people cannot both answer the same message without a warning), snooze, thread summary, junk. Proof: `tests/customers-workflow.test.ts`.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -47,9 +48,11 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- January, task 32: customer page (every conversation with one person across channels). Then 33, 35 to 42 in order.
-- Small gaps left by the tasks just done (see `KNOWN_ISSUES.md` 22): a due date control on the screen, a screen to write saved replies.
-- Cheap wins still open from `KNOWN_ISSUES.md`: a button to mark a customer opted out and to opt back in (12), a setting screen for `web_chat_mode` (11), an alert bell (19), refresh of an open thread (20).
+- Screen controls for tasks 32 to 39, then task 36 (keyboard use, walked by hand), then 40 to 42 (guide, use case, blog draft), then February from task 43.
+
+## Skipped because they need a key, a carrier or the owner
+
+- None yet. (Running a real model, a real carrier and the owner's hand test are listed in `KNOWN_ISSUES.md` 1 to 5; no task so far depended on them.)
 
 ## Notes for whoever continues
 

@@ -32,7 +32,7 @@ function addressOf(c: Row): string {
  * The yes. A person presses Send on a draft, with or without changing the words. The yes is written first, then the
  * door is asked to send exactly the words that were approved.
  */
-export async function approveAndSend(staff: Staff, draftId: number, editedBody?: string): Promise<DoorResult & { conversationId?: number }> {
+export async function approveAndSend(staff: Staff, draftId: number, editedBody?: string, sendAnyway = false): Promise<DoorResult & { conversationId?: number; collision?: { by: string } }> {
   const got = await withAccount(staff.accountId, async (q) => {
     const d = (await q.query(`SELECT * FROM drafts WHERE id = $1`, [draftId])).rows[0];
     if (!d) return { error: "There is no such draft." } as const;
@@ -48,9 +48,22 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
     await q.query(`UPDATE drafts SET approved_by = $2 WHERE id = $1`, [draftId, staff.userId]);
     await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "yes_given", c.id, { draftId, madeBy: d.made_by });
     // A reply answers the newest customer message at the moment of the yes.
-    return { c, body, inReplyTo: await lastCustomerMessageId(q, c.id) } as const;
+    const inReplyTo = await lastCustomerMessageId(q, c.id);
+    // Two people answering the same customer message: the first to say yes holds the claim. The second is told who
+    // is replying and nothing is sent, unless they say "send anyway" after seeing that.
+    const claim = await q.query(`INSERT INTO reply_claims (account_id, conversation_id, in_reply_to, user_id, user_name) VALUES ($1,$2,$3,$4,$5)
+      ON CONFLICT (conversation_id, in_reply_to) DO NOTHING RETURNING id`, [staff.accountId, c.id, inReplyTo ?? 0, staff.userId, staff.name]);
+    if (!claim.rows.length && !sendAnyway) {
+      const held = (await q.query<{ user_id: number; user_name: string }>(`SELECT user_id, user_name FROM reply_claims WHERE conversation_id = $1 AND in_reply_to = $2`, [c.id, inReplyTo ?? 0])).rows[0];
+      if (held && held.user_id !== staff.userId) {
+        await q.query(`UPDATE drafts SET approved_by = NULL WHERE id = $1`, [draftId]);
+        await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "reply_collision", c.id, { draftId, heldBy: held.user_id });
+        return { error: `Nothing was sent: ${held.user_name} is already replying to this message. Read their reply first, then send again if yours is still needed.`, collision: { by: held.user_name }, conversationId: c.id as number } as const;
+      }
+    }
+    return { c, body, inReplyTo, claimed: claim.rows.length > 0 } as const;
   });
-  if ("error" in got) return { sent: false, refused: got.error, already: "already" in got ? got.already : undefined, conversationId: "conversationId" in got ? got.conversationId : undefined };
+  if ("error" in got) return { sent: false, refused: got.error, already: "already" in got ? got.already : undefined, conversationId: "conversationId" in got ? got.conversationId : undefined, collision: "collision" in got ? got.collision : undefined };
   const { c, body, inReplyTo } = got;
   const res = await sendToCustomer({
     account: { id: staff.accountId, name: staff.accountName, text_line: staff.textLine },
@@ -68,11 +81,13 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting'`, [c.id]);
     });
   }
+  // A reply that did not go gives the claim back, so a colleague is not blocked by a failed send.
+  if (!res.sent && !res.already && got.claimed) await withAccount(staff.accountId, (q) => q.query(`DELETE FROM reply_claims WHERE conversation_id = $1 AND in_reply_to = $2 AND user_id = $3`, [c.id, inReplyTo ?? 0, staff.userId]));
   return { ...res, conversationId: c.id };
 }
 
 /** A person writes their own reply. It becomes a draft by a person and goes through the same yes and the same door. */
-export async function replyAsPerson(staff: Staff, conversationId: number, body: string): Promise<DoorResult & { conversationId?: number }> {
+export async function replyAsPerson(staff: Staff, conversationId: number, body: string, sendAnyway = false): Promise<DoorResult & { conversationId?: number; collision?: { by: string } }> {
   const text = String(body ?? "").trim();
   if (!text) return { sent: false, refused: "The message is empty." };
   const draftId = await withAccount(staff.accountId, async (q) => {
@@ -85,7 +100,7 @@ export async function replyAsPerson(staff: Staff, conversationId: number, body: 
     return (await q.query<{ id: number }>(`INSERT INTO drafts (account_id, conversation_id, in_reply_to, body, made_by) VALUES ($1,$2,$3,$4,'person') RETURNING id`, [staff.accountId, conversationId, inReplyTo, text])).rows[0].id;
   });
   if (draftId == null) return { sent: false, refused: "There is no such conversation." };
-  return approveAndSend(staff, draftId);
+  return approveAndSend(staff, draftId, undefined, sendAnyway);
 }
 
 export async function discardDraft(staff: Staff, draftId: number): Promise<boolean> {
