@@ -45,6 +45,18 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 31 | Press **Junk** on a ticket | It leaves the list. Choose "Junk" in the first filter and it is there, with a "Not junk" button |
 | 32 | Sign in as the second person on the first account in another browser, open the same ticket | Each of you sees a line that the other is looking at it |
 
+## Routing, hours and hand-off (added with the March tasks)
+
+| # | Do this | You should see |
+|---|---|---|
+| 33 | Setup tab, Teams: name a team "Workshop", choose "In turn", tick both people, Add team | "Workshop: Maya, Leo (in turn)" |
+| 34 | Setup tab, Routing rules: name a rule, words "service, puncture, repair", send to Workshop, tag "workshop", Add rule | The rule in words: when says service or puncture or repair, then team Workshop, tag workshop |
+| 35 | `node scripts/simulate.mjs email "I need a repair for my puncture. This is ridiculous."` | A new ticket in team Workshop, given to a person, tagged workshop, with a suggestion "priority high" and an Accept button |
+| 36 | On that ticket open "Why it landed here" | The rule's name, the word that matched, and what it did |
+| 37 | Setup tab, Hours and targets: set a first reply target of 60 and Monday 09:00 to 17:00, Save | "Saved", and tickets show "First reply: on time, due ..." |
+| 38 | On the demo site chat write "This is ridiculous" | An apology and a promise of a person, with the next opening time if you are closed. No article |
+| 39 | Open that chat in the inbox | A box "Handed to a person" with the reason, a summary and what was asked |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), and the customer page of step 28 (opened from the Customers tab, not from a ticket). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22 and 29 to 32 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), and steps 33 to 37 (the forms were filled by script in the page, not typed). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 and 39 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

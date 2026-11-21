@@ -49,6 +49,7 @@ for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", (
   ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList, customers: loadCustomers })[b.dataset.tab]().catch((e) => alert(e.message));
 });
 
+const TARGET = { met: "met", ok: "on time", warning: "close", missed: "missed" };
 const STATUS = { open: "Open", waiting_us: "Waiting on us", waiting_customer: "Waiting on customer", solved: "Solved", closed: "Closed" };
 let team = [], savedReplies = [], listIds = [], lastMerge = null, presenceTimer = null;
 function filterQuery() {
@@ -61,8 +62,17 @@ let filterTimer = null;
 $("#filters").addEventListener("submit", (e) => e.preventDefault());
 $("#filters").addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => loadList(true).catch(() => {}), 250); });
 
+function targetTag(t) {
+  if (!t) return null;
+  const worst = [t.firstReply, t.resolve].filter(Boolean).map((x) => x.state);
+  if (worst.includes("missed")) return el("span", { class: "tag urgent", text: "Target missed" });
+  if (worst.includes("warning")) return el("span", { class: "tag warn", text: "Target close" });
+  return null;
+}
+let teams = [];
 async function loadList(quiet) {
   if (!team.length) { team = (await api("/api/desk/team")).team; savedReplies = (await api("/api/desk/saved-replies")).replies; }
+  teams = (await api("/api/desk/teams")).teams;
   const { conversations } = await api(`/api/desk/conversations${filterQuery()}`);
   const list = $("#list");
   list.replaceChildren(...conversations.map((c) => el("li", { class: `${c.unread ? "unread " : ""}${c.id === openId ? "on" : ""}`, tabindex: "0", role: "button",
@@ -71,7 +81,8 @@ async function loadList(quiet) {
       c.needsPerson && el("span", { class: "tag warn", text: "Needs a person" }),
       c.waitingDraft && el("span", { class: "tag ok", text: "Draft waiting" }),
       c.takenOver && el("span", { class: "tag", text: "Taken over" }),
-      (c.priority === "high" || c.priority === "urgent") && el("span", { class: `tag ${c.priority}`, text: c.priority === "urgent" ? "Urgent" : "High" })),
+      (c.priority === "high" || c.priority === "urgent") && el("span", { class: `tag ${c.priority}`, text: c.priority === "urgent" ? "Urgent" : "High" }),
+      targetTag(c.targets), c.hasSuggestion && el("span", { class: "tag", text: "Suggestion" }), c.csat && el("span", { class: "tag ok", text: `Rated ${c.csat} of 5` })),
     el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
     el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}${c.snoozedUntil ? ` · snoozed until ${when(c.snoozedUntil)}` : ""}` }))));
   listIds = conversations.map((c) => c.id);
@@ -84,7 +95,7 @@ async function openConversation(id, keepNotice) {
   if (!keepNotice) notice = null;
   // Do not redraw over words a person is typing.
   openId = id;
-  const { conversation: c, messages, drafts, optedOut, tags, notes } = await api(`/api/desk/conversations/${id}`);
+  const { conversation: c, messages, drafts, optedOut, tags, notes, targets, ruleLog } = await api(`/api/desk/conversations/${id}`);
   const again = async () => { await openConversation(id); };
   const post = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why || "That did not work."); await again(); };
   const who = c.visitor_name || c.visitor_email || c.visitor_phone || "A visitor";
@@ -118,7 +129,7 @@ async function openConversation(id, keepNotice) {
       notice.undo && el("button", { style: "margin-left:8px", text: "Undo", onclick: async () => { const out = await api(`/api/desk/merges/${notice.undo}/undo`, {}); notice = { ok: out.ok, text: out.ok ? "The merge was undone." : out.why }; await openConversation(id, true); await loadList(true); } })),
     optedOut && el("div", { class: "notice", text: "This person has asked not to be contacted on this channel. A reply will be refused." }),
     el("div", { class: "draft-label" },
-      el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : "Your draft.") : "Your reply" }),
+      el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : draft.made_by === "system" ? "Satisfaction question. It goes only if you press Send." : "Your draft.") : "Your reply" }),
       draft && draft.source_title && el("span", { class: "tag ok", text: `From the article: ${draft.source_title}` }),
       draft && draft.made_by === "model" && !draft.source_title && el("span", { class: "tag warn", text: "No article covered this. Check the wording." })),
     draft && draft.unsupported && draft.unsupported.length > 0 && el("div", { class: "notice" }, "Not found in your articles. Check before sending:", el("ul", {}, draft.unsupported.map((u) => el("li", { text: u })))),
@@ -156,6 +167,7 @@ async function openConversation(id, keepNotice) {
   const bar = el("div", { class: "ticket-bar" },
     sel("Status", Object.entries(STATUS), c.status, (v) => post("status", { status: v })),
     sel("Assigned to", [["", "Unassigned"], ...team.map((u) => [u.id, u.name])], c.assigned_to ?? "", (v) => post("assign", { userId: v ? Number(v) : null })),
+    teams.length > 0 && sel("Team", [["", "No team"], ...teams.map((t) => [t.id, t.name])], c.team_id ?? "", (v) => post("team", { teamId: v ? Number(v) : null })),
     sel("Priority", [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]], c.priority, (v) => post("priority", { priority: v, dueAt: c.due_at })),
     tags.map((t) => el("span", { class: "tag" }, t, el("button", { "aria-label": `Remove tag ${t}`, text: "\u00d7", onclick: () => post("tags", { tag: t, add: false }) }))),
     tagBox, el("span", { class: "spacer" }),
@@ -185,6 +197,17 @@ async function openConversation(id, keepNotice) {
       c.channel === "web" && el("button", { text: c.taken_over_by ? "Hand back to the AI" : "Take over from the AI", onclick: async () => { await api(`/api/desk/conversations/${id}/takeover`, { take: !c.taken_over_by }); await openConversation(id); await loadList(true); } }),
       el("span", { class: "muted small", text: `Ticket ${c.id}` })),
     bar, el("div", { id: "presence", class: "presence", hidden: true }),
+    c.handoff && c.needs_person && el("div", { class: "summary" }, el("b", { text: `Handed to a person · ${when(c.handoff.at)}` }),
+      el("div", { text: c.handoff.why }), el("div", { text: c.handoff.summary }),
+      el("div", { class: "muted small", text: `Asked: ${c.handoff.facts.question} · Reach them by: ${c.handoff.facts.canBeReachedBy}${c.handoff.facts.articlesLookedAt.length ? ` · Articles looked at: ${c.handoff.facts.articlesLookedAt.join(", ")}` : ""}` })),
+    c.suggestion && el("div", { class: "summary" }, el("b", { text: `Suggested by ${c.suggestion.by === "model" ? "the AI" : "the desk"}. Nothing is applied until you accept.` }),
+      el("div", { class: "row" }, el("span", { text: [c.suggestion.tag && `tag ${c.suggestion.tag}`, c.suggestion.priority && `priority ${c.suggestion.priority}`, c.suggestion.teamName && `team ${c.suggestion.teamName}`].filter(Boolean).join(" · ") }),
+        el("button", { text: "Accept", onclick: () => post("suggestion", {}) }), el("button", { text: "Dismiss", onclick: () => post("suggestion", { dismiss: true }) }))),
+    (targets && (targets.firstReply || targets.resolve) || ruleLog.length > 0 || c.csat) && el("div", { class: "ticket-bar muted" },
+      targets && targets.firstReply && el("span", { text: `First reply: ${TARGET[targets.firstReply.state]}${targets.firstReply.dueAt && targets.firstReply.state !== "met" ? `, due ${when(targets.firstReply.dueAt)}` : ""}` }),
+      targets && targets.resolve && el("span", { text: `Resolve: ${TARGET[targets.resolve.state]}${targets.resolve.dueAt && targets.resolve.state !== "met" ? `, due ${when(targets.resolve.dueAt)}` : ""}` }),
+      c.csat && el("span", { text: `Customer rated this ${c.csat} of 5` }),
+      ruleLog.length > 0 && el("details", {}, el("summary", { text: "Why it landed here" }), el("ul", {}, ruleLog.map((l) => el("li", { text: `${l.rule_name}: because ${l.because}, it ${l.did}.` }))))),
     c.summary && el("div", { class: "summary" }, el("b", { text: `Summary written by the AI · ${when(c.summary_at)} · for the team, never sent` }), c.summary),
     msgs, composer].filter(Boolean));
   openStatus = c.status;
@@ -349,11 +372,60 @@ async function loadSetup() {
   const rulesForm = el("div", { class: "card wide" }, el("label", {}, "Tone (style only; it adds no facts)", tone), el("label", {}, "Never say (a phrase here stops an answer that uses it)", never),
     el("label", {}, "Always a person (the AI does not answer a message that mentions one of these)", always), el("label", {}, "Website chat", el("div", {}, mode)),
     el("div", { class: "row" }, el("button", { class: "primary", text: "Save rules", onclick: async () => { const out = await api("/api/desk/rules", { tone: tone.value, neverSay: lines(never), alwaysPerson: lines(always), webChatMode: mode.value }); said.textContent = out.ok ? "Saved." : "Not saved."; } }), said));
+  const ds = await api("/api/desk/settings");
+  const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
+  const tz = el("input", { "aria-label": "Time zone", placeholder: "For example Europe/Lisbon" }); tz.value = ds.timezone;
+  const dayRows = DAYS.map(([k, name]) => { const iv = (ds.hours && ds.hours[k] && ds.hours[k][0]) || ["", ""]; const from = el("input", { type: "time", "aria-label": `${name} opens` }), to = el("input", { type: "time", "aria-label": `${name} closes` }); from.value = iv[0]; to.value = iv[1]; return { k, name, from, to }; });
+  const hol = el("input", { "aria-label": "Holidays", placeholder: "2027-01-01, 2027-12-25" }); hol.value = ds.holidays.join(", ");
+  const num = (label, v) => { const i = el("input", { type: "number", min: "1", "aria-label": label }); i.value = v ?? ""; return i; };
+  const fr = num("First reply minutes", ds.firstReplyMinutes), rs = num("Resolve minutes", ds.resolveMinutes), es = num("Escalate after minutes", ds.escalateAfterMinutes);
+  const sat = el("input", { type: "checkbox" }); sat.checked = ds.askSatisfaction;
+  const dsaid = el("span", { class: "muted", role: "status" });
+  const deskForm = el("div", { class: "card wide" }, el("label", {}, "Time zone", tz),
+    el("table", {}, el("tbody", {}, dayRows.map((d) => el("tr", {}, el("td", { text: d.name }), el("td", {}, d.from), el("td", {}, d.to))))),
+    el("p", { class: "muted small", text: "A day with no times is closed. With no times at all, every hour counts as open." }),
+    el("label", {}, "Holidays (dates, comma separated)", hol), el("label", {}, "First reply target, in business minutes", fr), el("label", {}, "Resolve target, in business minutes", rs),
+    el("label", {}, "Raise the priority of an unanswered ticket after this many business minutes", es),
+    el("label", { class: "row" }, sat, " When a ticket is solved, prepare a satisfaction question (it is a draft; a person sends it)"),
+    el("div", { class: "row" }, el("button", { class: "primary", text: "Save hours and targets", onclick: async () => {
+      const hours = {}; for (const d of dayRows) if (d.from.value && d.to.value) hours[d.k] = [[d.from.value, d.to.value]];
+      const out = await api("/api/desk/settings", { timezone: tz.value, hours, holidays: hol.value.split(",").map((x) => x.trim()).filter(Boolean), firstReplyMinutes: fr.value, resolveMinutes: rs.value, escalateAfterMinutes: es.value, askSatisfaction: sat.checked });
+      dsaid.textContent = out.ok ? `Saved. Time zone: ${out.timezone}.` : "Not saved."; tz.value = out.timezone;
+    } }), dsaid));
+  const allTeams = (await api("/api/desk/teams")).teams, people = (await api("/api/desk/team")).team;
+  const tname = el("input", { placeholder: "Team name", "aria-label": "Team name" });
+  const tmethod = el("select", { "aria-label": "How tickets are given out" }, el("option", { value: "none", text: "Nobody is assigned automatically" }), el("option", { value: "round_robin", text: "In turn" }), el("option", { value: "least_busy", text: "To the least busy person" }));
+  const tchecks = people.map((u) => { const c = el("input", { type: "checkbox", value: u.id }); return { c, row: el("label", { class: "row" }, c, ` ${u.name}`) }; });
+  const METHOD = { none: "nobody assigned automatically", round_robin: "in turn", least_busy: "least busy" };
+  const teamsBox = el("div", { class: "card wide" },
+    allTeams.map((t) => el("div", { text: `${t.name}: ${t.members.map((id) => people.find((u) => u.id === id)?.name || id).join(", ") || "no members"} (${METHOD[t.assign_method]})` })),
+    el("div", { class: "row", style: "margin-top:10px" }, tname, tmethod), tchecks.map((x) => x.row),
+    el("button", { text: "Add team", onclick: async () => { const out = await api("/api/desk/teams", { name: tname.value, assignMethod: tmethod.value, members: tchecks.filter((x) => x.c.checked).map((x) => Number(x.c.value)) }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
+  const allRules = (await api("/api/desk/routing-rules")).rules;
+  const rname = el("input", { placeholder: "Rule name", "aria-label": "Rule name" }), rwords = el("input", { placeholder: "Words, comma separated (any one matches)", "aria-label": "Words" });
+  const rchannel = el("select", { "aria-label": "Channel" }, el("option", { value: "", text: "Any channel" }), el("option", { value: "web", text: "Website chat" }), el("option", { value: "email", text: "Email" }), el("option", { value: "text", text: "Text" }));
+  const rdomain = el("input", { placeholder: "Customer email domain, for example bigco.example", "aria-label": "Email domain" });
+  const rteam = el("select", { "aria-label": "Send to team" }, el("option", { value: "", text: "No team" }), allTeams.map((t) => el("option", { value: t.id, text: `Send to ${t.name}` })));
+  const rprio = el("select", { "aria-label": "Set priority" }, el("option", { value: "", text: "Leave priority" }), ["high", "urgent"].map((p) => el("option", { value: p, text: `Raise to ${p}` })));
+  const rtag = el("input", { placeholder: "Add tag", "aria-label": "Add tag", size: "10" });
+  const say = (r) => { const c = r.conditions, a = r.actions; const when_ = [c.channel && `by ${c.channel}`, c.words && `says ${c.words.join(" or ")}`, c.tag && `tagged ${c.tag}`, c.emailDomain && `from ${c.emailDomain}`, c.nameContains && `name has ${c.nameContains}`].filter(Boolean).join(" and ") || "everything else";
+    const then = [a.teamId && `team ${allTeams.find((t) => t.id === a.teamId)?.name || a.teamId}`, a.assignTo && `person ${people.find((u) => u.id === a.assignTo)?.name || a.assignTo}`, a.addTag && `tag ${a.addTag}`, a.priority && `priority ${a.priority}`].filter(Boolean).join(", ");
+    return `${r.ord}. ${r.name}: when ${when_}, then ${then}${r.active ? "" : " (off)"}`; };
+  const rulesBox = el("div", { class: "card wide" },
+    allRules.map((r) => el("div", { class: "row" }, el("span", { text: say(r) }), el("button", { text: r.active ? "Switch off" : "Switch on", onclick: async () => { await api("/api/desk/routing-rules", { ...r, active: !r.active }); await loadSetup(); } }))),
+    el("div", { class: "row", style: "margin-top:10px" }, rname, rchannel), rwords, rdomain, el("div", { class: "row", style: "margin-top:8px" }, rteam, rprio, rtag),
+    el("button", { style: "margin-top:8px", text: "Add rule", onclick: async () => {
+      const out = await api("/api/desk/routing-rules", { name: rname.value, ord: allRules.length + 1, conditions: { channel: rchannel.value || undefined, words: rwords.value.split(",").map((x) => x.trim()).filter(Boolean), emailDomain: rdomain.value || undefined }, actions: { teamId: rteam.value ? Number(rteam.value) : undefined, priority: rprio.value || undefined, addTag: rtag.value || undefined } });
+      if (!out.ok) return alert(out.why); await loadSetup();
+    } }));
   $("#setup").replaceChildren(
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
     el("p", {}, el("a", { href: "/demo-site.html", target: "_blank", text: "Open the demo website" })),
     el("h3", { text: "Rules for the AI" }), el("p", { class: "muted", text: "These are checked in code after the AI answers. One phrase or topic per line." }), rulesForm,
+    el("h3", { text: "Hours and targets" }), el("p", { class: "muted", text: "Targets count business time only. Leave a box empty to switch that target off." }), deskForm,
+    el("h3", { text: "Teams" }), teamsBox,
+    el("h3", { text: "Routing rules" }), el("p", { class: "muted", text: "Read in order on every customer message. A rule never takes a ticket from the person or team that has it." }), rulesBox,
     el("h3", { text: "Help page" }), el("p", { class: "muted", text: "A public page of your live articles, with search. Link to it from your site." }),
     el("p", {}, el("a", { href: `/help.html?key=${encodeURIComponent(me.chatKey)}`, target: "_blank", text: `${origin}/help.html?key=${me.chatKey}` })),
     el("h3", { text: "Email" }), el("p", { class: "muted", text: "Forward your support address to this signed address. Mail to it lands here as a conversation with a draft." }),

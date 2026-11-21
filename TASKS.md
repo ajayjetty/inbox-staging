@@ -87,10 +87,10 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 70. [code] Escalation: an unanswered ticket moves up after a set time. Proof: fake-clock test.
 - [x] 71. [code] Customer satisfaction question after a ticket is solved, sent only through the send door. Proof: test.
 - [x] 72. [code] Rule log: why a ticket landed where it did. Proof: test.
-- [ ] 73. [docs] Guide: "Routing and hours". Proof: file.
-- [ ] 74. [example] Example setup: a two-team desk (billing, technical). Proof: `examples/two-teams/` with a seed and a test.
-- [ ] 75. [use case] Enterprise angle: a clinic's front office (no clinical advice; always a person for anything medical). Proof: `docs/use-cases/clinic.md`.
-- [ ] 76. [blog] Draft: "When the AI should step back". Proof: draft.
+- [x] 73. [docs] Guide: "Routing and hours". Proof: file.
+- [x] 74. [example] Example setup: a two-team desk (billing, technical). Proof: `examples/two-teams/` with a seed and a test.
+- [x] 75. [use case] Enterprise angle: a clinic's front office (no clinical advice; always a person for anything medical). Proof: `docs/use-cases/clinic.md`.
+- [x] 76. [blog] Draft: "When the AI should step back". Proof: draft.
 
 ## April 2027: Email, done properly (77 to 92)
 

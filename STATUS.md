@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 202 tests, no key, no network, 2 workers at most
+npm test            # 204 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -29,6 +29,7 @@ Stop the demo with Ctrl+C.
 - February tasks 56, 58, 59, 60: licence files and code of two open desks read through the GitHub API (`docs/STATE-OF-THE-ART.md` section 3a); `docs/writing-articles.md`; `docs/use-cases/software-support.md`; `docs/blog/how-we-score-answers.md`. **February is complete.**
 - March tasks 61, 62, 63, 64, 72: teams; routing rules (channel, words, tag, email domain, name; team, person, tag, priority) run on every customer message and never take a ticket from whoever has it; round-robin and least-busy assignment; business hours with time zone and holidays, right across daylight saving changes; the rule log. Proof: `tests/routing.test.ts`, `tests/hours.test.ts`. No screen for teams, rules or hours yet (API only).
 - March tasks 65 to 71: reply-time and resolve-time targets in business time with a warning before a miss; escalation of unanswered tickets; hand-off with reason, summary and facts gathered; the AI steps back for an upset customer, a request for a person, or a listed topic; an out-of-hours line that names the next opening and no reply time; suggested tag, priority and team that a person accepts; a satisfaction question that is a draft until a person sends it. Proof: `tests/targets-handoff.test.ts`. A once-a-minute timer in the server runs the warnings and escalation; the timer itself (not its logic) is untested.
+- March tasks 73 to 76 and the March screens: `docs/routing-and-hours.md`, `examples/two-teams/` with a loader and a test, `docs/use-cases/clinic.md`, `docs/blog/when-the-ai-should-step-back.md`. Teams, rules, hours and targets can be set on the Setup tab; a ticket shows its hand-off box, targets, suggestion and rule log. Walked in a browser: a team and a rule made on Setup, a simulated email routed, assigned in turn, tagged, with a suggestion and a target shown. **March is complete.**
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -55,7 +56,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- Screens for the March features (teams, rules, hours and targets on Setup; hand-off box, targets, suggestion and rule log on a ticket). Then tasks 73 to 76 (guide, two-team example, clinic use case, blog draft). Then April from task 77.
+- April, task 77: connect a mailbox by IMAP and SMTP, tested against a local mail server only. Then 78 onward (threading, attachments, safe HTML, signatures, bounces, unsubscribe headers).
 
 ## Skipped because they need a key, a carrier or the owner
 

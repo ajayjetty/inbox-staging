@@ -1,0 +1,28 @@
+{
+  "about": "A desk with two teams, Billing and Technical, for a made-up software company. Load it with: npx tsx scripts/apply-setup.mts examples/two-teams/setup.json <account email>",
+  "settings": {
+    "timezone": "Europe/Lisbon",
+    "hours": { "mon": [["09:00", "18:00"]], "tue": [["09:00", "18:00"]], "wed": [["09:00", "18:00"]], "thu": [["09:00", "18:00"]], "fri": [["09:00", "17:00"]] },
+    "holidays": ["2027-01-01", "2027-12-25"],
+    "firstReplyMinutes": 120,
+    "resolveMinutes": 960,
+    "warnFraction": 0.75,
+    "escalateAfterMinutes": 240,
+    "askSatisfaction": true
+  },
+  "aiRules": {
+    "tone": "Plain and friendly. No jargon.",
+    "neverSay": ["guarantee", "refund approved"],
+    "alwaysPerson": ["chargeback", "legal", "cancel my account", "data breach"]
+  },
+  "teams": [
+    { "name": "Billing", "assignMethod": "least_busy", "members": "all" },
+    { "name": "Technical", "assignMethod": "round_robin", "members": "all" }
+  ],
+  "rules": [
+    { "name": "Money words go to Billing", "conditions": { "words": ["invoice", "refund", "charged", "payment", "receipt", "billing"] }, "actions": { "team": "Billing", "addTag": "billing" } },
+    { "name": "Outages are urgent", "conditions": { "words": ["down", "outage", "cannot log in", "error 500"] }, "actions": { "team": "Technical", "priority": "urgent", "addTag": "outage" } },
+    { "name": "Texts are high priority", "conditions": { "channel": "text" }, "actions": { "priority": "high" } },
+    { "name": "Everything else goes to Technical", "conditions": {}, "actions": { "team": "Technical" } }
+  ]
+}

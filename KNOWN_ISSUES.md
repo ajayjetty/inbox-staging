@@ -32,7 +32,7 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 ## Missing against other desks (see the gap list in `docs/STATE-OF-THE-ART.md`)
 
 22. The January desk is built (tasks 25 to 42). Gaps left in it: the due date has no control on the screen (API only); there is no screen to write a saved reply (API only; two come with the demo); merging asks for a ticket or customer number in a browser pop-up; search is a plain substring match and will be slow on a large desk; "who else is looking" is kept in memory and is a hint only; the stand-in summary only quotes first sentences.
-23. Every person on an account can do everything; there are no roles. No teams, routing, hours or reply-time targets (March). People are made by the demo seed only.
+23. Every person on an account can do everything; there are no roles. People are made by the demo seed only. March features have these gaps: routing has no conditions on time of day, language or custom fields; there is a first reply target but none for later replies; "sounds upset" and "asks for a person" are short lists of English phrases; with no model the suggestions come from plain signs only; the once-a-minute timer that raises warnings and escalations is not itself tested (its logic is); the Setup forms take one opening interval per day (the API takes more); alerts for targets have no bell on the screen, only tags in the list.
 24. The public help page is one plain page with no branding and no page per article. Article import reads text PDFs only (not scans), one web page at a time (no crawling), and follows no redirects. The import and history controls on the Knowledge tab were not walked by hand.
 25. No actions in other systems and no form filling (June).
 26. No analytics (July).

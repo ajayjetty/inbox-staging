@@ -52,6 +52,10 @@ One file. Copy `.env.example` to `.env`.
 | Answering and drafting | `src/server/answerer.ts`, `src/server/knowledge.ts`, `src/server/model.ts` |
 | What a person does on the desk | `src/server/desk.ts`, `src/server/api.ts` |
 | Tickets: status, assignment, priority, tags, internal notes, saved replies, search | `src/server/tickets.ts` |
+| Teams, routing rules, assignment, rule log | `src/server/routing.ts` |
+| Business hours, targets, escalation | `src/server/hours.ts`, `src/server/targets.ts` |
+| Hand-off to a person, suggestions, satisfaction question | `src/server/handoff.ts`, `src/server/suggest.ts`, `src/server/satisfaction.ts` |
+| Knowledge imports, reviews and gaps, account rules | `src/server/imports.ts`, `src/server/reviews.ts`, `src/server/rules.ts` |
 | Audit trail | `src/server/audit.ts` |
 | Inbox screen and website chat script | `public/` |
 
@@ -63,7 +67,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-202 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+204 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 
