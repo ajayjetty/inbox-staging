@@ -65,6 +65,13 @@
     <h2>Knowledge</h2>
     <p class="muted">The answerer may only say what a live article says. If no article covers a question, it says it does not know and a person is asked.</p>
     <div id="articles"></div>
+    <div class="card wide">
+      <h3>Import an article</h3>
+      <p class="muted small">From a .md, .txt or .pdf file, or from a page on your own website. An import arrives as a draft.</p>
+      <label>File <input id="import-file" type="file" accept=".md,.markdown,.txt,.pdf"></label>
+      <form id="import-url-form" class="row"><input id="import-url" type="url" placeholder="https://your-site.example/help/returns" aria-label="Web address to import" style="flex:1" required><button type="submit">Import page</button></form>
+      <p id="import-said" class="muted" role="status"></p>
+    </div>
     <form id="article-form" class="card wide">
       <h3 id="article-form-title">New article</h3>
       <input type="hidden" id="article-id">

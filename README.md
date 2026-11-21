@@ -61,7 +61,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-114 tests, no key needed, no network. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+137 tests, no key needed, no network. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 

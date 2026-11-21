@@ -10,7 +10,8 @@ import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, sear
 import { makeDraft } from "./answerer";
 import { inboxAddressFor } from "./emailAddress";
 import { ENV } from "./env";
-import { listArticles, saveArticle } from "./knowledge";
+import { listArticles, restoreVersion, saveArticle, versionsOf } from "./knowledge";
+import { fromUrl, importArticle, MAX_IMPORT_BYTES, readFile } from "./imports";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
 const loginLimiter = makeLimiter(LIMITS.login);
@@ -89,10 +90,32 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/articles", wrap(async (req, res) => res.json({ articles: await listArticles(req.staff.accountId) })));
   app.post("/api/desk/articles", wrap(async (req, res) => {
     try {
-      const id = await saveArticle(req.staff.accountId, { id: Number(req.body?.id) || undefined, title: String(req.body?.title ?? ""), body: String(req.body?.body ?? ""), state: req.body?.state });
+      const id = await saveArticle(req.staff.accountId, { id: Number(req.body?.id) || undefined, title: String(req.body?.title ?? ""), body: String(req.body?.body ?? ""), state: req.body?.state }, req.staff.name);
       await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "article_saved", null, { articleId: id });
       res.json({ id });
     } catch (e) { res.status(400).json({ error: (e as Error).message }); }
+  }));
+  app.get("/api/desk/articles/:id/versions", wrap(async (req, res) => res.json({ versions: await versionsOf(req.staff.accountId, idOf(req)) })));
+  app.post("/api/desk/articles/:id/restore", wrap(async (req, res) => {
+    const version = await restoreVersion(req.staff.accountId, idOf(req), Number(req.body?.version), req.staff.name);
+    if (version == null) return res.status(404).json({ ok: false, why: "There is no such version." });
+    await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "article_restored", null, { articleId: idOf(req), from: Number(req.body?.version), version });
+    res.json({ ok: true, version });
+  }));
+  // Import a file (sent as base64) or a web page. Either way the article arrives as a draft for a person to read.
+  app.post("/api/desk/articles/import", wrap(async (req, res) => {
+    try {
+      let imported;
+      if (typeof req.body?.url === "string") imported = await fromUrl(req.body.url);
+      else {
+        const b64 = String(req.body?.contentBase64 ?? "");
+        if (b64.length > MAX_IMPORT_BYTES * 1.4) return res.status(400).json({ ok: false, why: "That file is too large." });
+        imported = await readFile(String(req.body?.name ?? ""), new Uint8Array(Buffer.from(b64, "base64")));
+      }
+      const id = await importArticle(req.staff.accountId, imported, req.staff.name);
+      await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "article_imported", null, { articleId: id, source: imported.source });
+      res.json({ ok: true, id, title: imported.title, state: "draft" });
+    } catch (e) { res.status(400).json({ ok: false, why: (e as Error).message }); }
   }));
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
   app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));

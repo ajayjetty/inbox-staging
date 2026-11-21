@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#15181d;--muted:#667085;--line:#e3e6eb;--accent:#1f5eff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--panel:#171a20;--ink:#eef0f4;--muted:#98a2b3;--line:#2a2f38;--accent:#5b8cff}}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:720px;margin:0 auto;padding:40px 16px}h1{margin:0 0 4px;font-size:30px}h2{font-size:19px;margin:0 0 6px}
+input{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit;margin:16px 0}
+article{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0;white-space:pre-wrap}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="name">Help</h1>
+  <p class="muted">Answers from our help articles.</p>
+  <input id="q" type="search" placeholder="Search the help articles" aria-label="Search the help articles">
+  <div id="articles" aria-live="polite"></div>
+</main>
+<script>
+// Open as /help.html?key=YOUR-CHAT-KEY. Article text is put on the page as text, never as HTML.
+const key = new URLSearchParams(location.search).get("key") || "";
+let timer = null;
+async function load() {
+  const q = document.getElementById("q").value.trim();
+  const res = await fetch("/api/public/help?key=" + encodeURIComponent(key) + (q ? "&q=" + encodeURIComponent(q) : ""));
+  const d = await res.json().catch(() => ({}));
+  const box = document.getElementById("articles");
+  box.replaceChildren();
+  if (!res.ok) { const p = document.createElement("p"); p.className = "muted"; p.textContent = d.error || "This help page is not set up."; box.append(p); return; }
+  document.getElementById("name").textContent = d.business + " help";
+  document.title = d.business + " help";
+  if (!d.articles.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = q ? "No article matches that. Try other words, or use the chat." : "No articles yet."; box.append(p); }
+  for (const a of d.articles) {
+    const art = document.createElement("article"), h = document.createElement("h2"), body = document.createElement("div");
+    h.textContent = a.title; body.textContent = a.body; art.append(h, body); box.append(art);
+  }
+}
+document.getElementById("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+load();
+</script>
+</body>
+</html>

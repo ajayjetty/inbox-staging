@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 114 tests, no key, no network, 2 workers at most
+npm test            # 137 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run scan        # secrets, real-looking contact details, banned words
 ```
@@ -23,6 +23,7 @@ Stop the demo with Ctrl+C.
 - January tasks 25 to 31 and 34: ticket status with rules, assignment with mine and unassigned views, priority and due date, tags, internal notes, saved replies with fill-in fields, search, reopen on reply.
 - January tasks 32, 33, 35, 37, 38, 39: customer page across channels, merge customers and merge tickets with undo, collision guard (who else is looking; two people cannot both answer the same message without a warning), snooze, thread summary, junk. Proof: `tests/customers-workflow.test.ts`.
 - January tasks 36, 40, 41, 42: keyboard use for the whole queue (walked by hand with no mouse, see `MANUAL_TEST.md` 24 to 27), `docs/a-day-on-the-desk.md` with two screenshots, `docs/use-cases/shop.md`, `docs/blog/why-nothing-leaves-without-a-yes.md`. **January is complete.**
+- February tasks 43, 44, 45, 46, 48, 49, 53: article versions with restore; import from Markdown, text and PDF files and from a web page (private addresses refused); word search done in Postgres with English stemming; every answer and draft carries its article and passage; a model answer the articles do not back is refused in code (chat) or flagged sentence by sentence (drafts); public help page of live articles. Proof: `tests/knowledge.test.ts`.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -49,7 +50,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- February, task 43: knowledge articles with versions. Then 44 onward in order.
+- February, task 47 (optional meaning search behind an interface, tested with a fake embeddings server), then 50 (question set and score), 51, 52, 54, 55, 56, 57, 58 to 60.
 
 ## Skipped because they need a key, a carrier or the owner
 

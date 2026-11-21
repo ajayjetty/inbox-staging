@@ -14,9 +14,9 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 
 ## Limits of what exists
 
-8. **Search is by words only.** A question phrased with different words from the article will get "I do not know". No meaning search yet (task 47). The stemmer is very small and English only.
+8. **Search is by words only,** done in Postgres with English stemming. A question phrased with different words from the article ("refund" is found, "money back" is not) will get "I do not know". No meaning search yet (task 47). English only.
 9. **The stand-in model repeats a passage word for word.** It is for demos and tests, not for real use.
-10. **With a real model, the check that an answer stays inside the passages is the prompt plus the "found a passage" rule.** There is no code check that each sentence is supported (tasks 49, 54).
+10. **With a real model, each sentence of an answer is checked against the passages by shared word stems and by numbers.** That catches added claims and invented numbers. It does not catch a sentence that reuses the article's words to say the opposite ("cannot" turned into "can"). The check has only been run against a fake model server.
 11. **Website chat answers without a per-message yes** in the default `answer` mode, using only published articles. Set `web_chat_mode` to `draft` to approve every answer. There is no screen for this setting yet; it is a database column.
 12. **Plain-language opt-out detection is a short list of English patterns.** It will miss some requests. A person can see every message, but there is no button yet to mark someone opted out by hand, and no way to opt back in (tasks 94, 95).
 13. **No confirmation text is sent after a stop request.** The rules allow one; Inbox sends nothing.
@@ -33,7 +33,7 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 
 22. The January desk is built (tasks 25 to 42). Gaps left in it: the due date has no control on the screen (API only); there is no screen to write a saved reply (API only; two come with the demo); merging asks for a ticket or customer number in a browser pop-up; search is a plain substring match and will be slow on a large desk; "who else is looking" is kept in memory and is a hint only; the stand-in summary only quotes first sentences.
 23. Every person on an account can do everything; there are no roles. No teams, routing, hours or reply-time targets (March). People are made by the demo seed only.
-24. No public help page (task 53). No article import (tasks 44, 45).
+24. The public help page is one plain page with no branding and no page per article. Article import reads text PDFs only (not scans), one web page at a time (no crawling), and follows no redirects. The import and history controls on the Knowledge tab were not walked by hand.
 25. No actions in other systems and no form filling (June).
 26. No analytics (July).
 27. No single sign-on, two-step sign-in, retention rules, export or delete-a-person (August).

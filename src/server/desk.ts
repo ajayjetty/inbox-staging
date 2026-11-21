@@ -17,7 +17,7 @@ export async function readConversation(staff: Staff, id: number) {
     await q.query(`UPDATE conversations SET seen_at = now() WHERE id = $1`, [id]);
     await q.query(`UPDATE alerts SET seen = true WHERE conversation_id = $1`, [id]);
     const messages = await messagesOf(q, id);
-    const drafts = (await q.query(`SELECT d.id, d.body, d.made_by, d.status, d.source_passage, d.source_article_id, a.title AS source_title, d.created_at
+    const drafts = (await q.query(`SELECT d.id, d.body, d.made_by, d.status, d.source_passage, d.source_article_id, d.unsupported, a.title AS source_title, d.created_at
       FROM drafts d LEFT JOIN articles a ON a.id = d.source_article_id WHERE d.conversation_id = $1 AND d.status = 'waiting' ORDER BY d.id DESC`, [id])).rows;
     const cust = c.customer_id ? (await q.query(`SELECT opt_out_email, opt_out_text FROM customers WHERE id = $1`, [c.customer_id])).rows[0] : null;
     return { conversation: c, messages, drafts, optedOut: !!cust && ((c.channel === "email" && cust.opt_out_email) || (c.channel === "text" && cust.opt_out_text)) };

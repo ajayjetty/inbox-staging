@@ -54,17 +54,17 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## February 2027: Knowledge and answer quality (43 to 60)
 
-- [ ] 43. [code] Knowledge articles with title, body, state (draft, live) and versions. Proof: test.
-- [ ] 44. [code] Import articles from Markdown, text and PDF files. Proof: test per file kind.
-- [ ] 45. [code] Import articles from a web address the builder owns, with a size limit and a refusal for private addresses. Proof: test with a local page.
-- [ ] 46. [code] Word search over articles in Postgres. Proof: test with known questions.
+- [x] 43. [code] Knowledge articles with title, body, state (draft, live) and versions. Proof: test.
+- [x] 44. [code] Import articles from Markdown, text and PDF files. Proof: test per file kind.
+- [x] 45. [code] Import articles from a web address the builder owns, with a size limit and a refusal for private addresses. Proof: test with a local page.
+- [x] 46. [code] Word search over articles in Postgres. Proof: test with known questions.
 - [ ] 47. [code] Optional meaning search (vectors) when an embeddings key is set; falls back to words. Proof: test both modes.
-- [ ] 48. [code] Every AI answer and draft shows the article and passage it used. Proof: test that an answer carries a source id.
-- [ ] 49. [test] An answer with no supporting passage is refused and replaced by "I do not know, a person will reply". Proof: test.
+- [x] 48. [code] Every AI answer and draft shows the article and passage it used. Proof: test that an answer carries a source id.
+- [x] 49. [test] An answer with no supporting passage is refused and replaced by "I do not know, a person will reply". Proof: test.
 - [ ] 50. [test] A fixed question set (made-up business) with expected sources; the score is written to `docs/eval/`. Proof: `npm run eval` prints the score.
 - [ ] 51. [code] "This answer was wrong" button; wrong answers become a review list. Proof: test.
 - [ ] 52. [code] Knowledge gaps: questions the base could not answer, grouped, with "write an article" from a solved ticket. Proof: test.
-- [ ] 53. [code] Public help page listing live articles, with search. Proof: manual walk; test that drafts are not shown.
+- [x] 53. [code] Public help page listing live articles, with search. Proof: manual walk; test that drafts are not shown.
 - [ ] 54. [code] Tone and rules per account (what the AI may and may not say), checked in code after the model answers. Proof: test that a banned promise is caught.
 - [ ] 55. [test] Prompt-injection test set: text in a customer message or an article cannot change the rules or leak another customer's data. Proof: test set passes with the stand-in and is ready for a live model.
 - [ ] 56. [research] Read the code of two open desks to check how they gate sending and wall accounts; update the unknowns in `docs/STATE-OF-THE-ART.md`. Proof: the file, with links to the lines read.

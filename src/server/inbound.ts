@@ -14,7 +14,7 @@ import { raiseAlert } from "./alerts";
 import { answerFrom, asksForPerson, makeDraft } from "./answerer";
 import { addMessage, conversationFor, isVisitorKey, messagesOf, noteContact, promptTail, whoOf } from "./conversations";
 import { accountOf, bareAddress, bodySignatureOk, displayName, htmlToText, senderKey, whyNotAnswered } from "./emailAddress";
-import { searchIn } from "./knowledge";
+import { publicArticles, searchIn } from "./knowledge";
 import { isOptOutRequest, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
 import { LIMITS, makeLimiter } from "./rateLimit";
@@ -79,7 +79,8 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     await makeDraft(account, c.id);
     return { reply: PERSON_WILL_REPLY, by: "system", needsPerson: true, conversationId: c.id };
   }
-  const found = await answerFrom(account.name, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages);
+  const found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages);
+  if (found.refused) await withAccount(account.id, (q) => auditIn(q, account.id, { kind: "system" }, "ai_answer_refused", c.id, { why: found.refused, sentences: found.unsupported }));
   if (!found.answer.knew || !found.source) {
     await say("ai", found.answer.text, { needsPerson: true }, "ai_did_not_know");
     return { reply: found.answer.text, by: "ai", needsPerson: true, conversationId: c.id };
@@ -222,6 +223,21 @@ export function registerInbound(app: Express): void {
     } catch (e) {
       console.error("[chat-read]", (e as Error)?.message);
       res.status(500).json({ messages: [] });
+    }
+  });
+
+  // The public help page: live articles only, with search. Drafts are never shown.
+  app.get("/api/public/help", async (req: Request, res: Response) => {
+    try {
+      const account = await accountByChatKey(req.query.key);
+      if (!account) return res.status(404).json({ error: "This help page is not set up." });
+      if (!limiters.chat.allow(`help:${ipOf(req)}`, account.id)) return res.status(429).json({ error: "Too many requests just now." });
+      const words = clean(req.query.q, 200);
+      const articles = await publicArticles(account.id, words);
+      res.json({ business: account.name, articles: articles.map((a: any) => ({ id: a.id, title: a.title, body: a.body })) });
+    } catch (e) {
+      console.error("[help]", (e as Error)?.message);
+      res.status(500).json({ error: "Something went wrong." });
     }
   });
 

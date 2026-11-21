@@ -121,6 +121,7 @@ async function openConversation(id, keepNotice) {
       el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : "Your draft.") : "Your reply" }),
       draft && draft.source_title && el("span", { class: "tag ok", text: `From the article: ${draft.source_title}` }),
       draft && draft.made_by === "model" && !draft.source_title && el("span", { class: "tag warn", text: "No article covered this. Check the wording." })),
+    draft && draft.unsupported && draft.unsupported.length > 0 && el("div", { class: "notice" }, "Not found in your articles. Check before sending:", el("ul", {}, draft.unsupported.map((u) => el("li", { text: u })))),
     savedReplies.length > 0 && el("div", { class: "row tools" }, el("select", { "aria-label": "Saved replies", onchange: async (e) => {
       const rid = Number(e.target.value); e.target.value = "";
       if (!rid) return;
@@ -192,11 +193,33 @@ async function openConversation(id, keepNotice) {
 
 async function loadArticles() {
   const { articles } = await api("/api/desk/articles");
-  $("#articles").replaceChildren(...articles.map((a) => el("div", { class: "article" },
-    el("h3", {}, el("span", { text: a.title }), el("span", { class: `tag ${a.state === "live" ? "ok" : ""}`, text: a.state === "live" ? "Live" : "Draft" }),
-      el("button", { text: "Edit", onclick: () => { $("#article-id").value = a.id; $("#article-title").value = a.title; $("#article-body").value = a.body; $("#article-live").checked = a.state === "live"; $("#article-form-title").textContent = "Edit article"; $("#article-title").focus(); } })),
-    el("div", { text: a.body }))));
+  $("#articles").replaceChildren(...articles.map((a) => {
+    const history = el("div", {});
+    return el("div", { class: "article" },
+      el("h3", {}, el("span", { text: a.title }), el("span", { class: `tag ${a.state === "live" ? "ok" : ""}`, text: a.state === "live" ? "Live" : "Draft: the answerer cannot use it yet" }),
+        el("span", { class: "tag", text: `Version ${a.version}` }),
+        el("button", { text: "Edit", onclick: () => { $("#article-id").value = a.id; $("#article-title").value = a.title; $("#article-body").value = a.body; $("#article-live").checked = a.state === "live"; $("#article-form-title").textContent = "Edit article"; $("#article-title").focus(); } }),
+        el("button", { text: "History", onclick: async () => {
+          const { versions } = await api(`/api/desk/articles/${a.id}/versions`);
+          history.replaceChildren(el("table", {}, el("tbody", {}, versions.map((v) => el("tr", {}, el("td", { text: `Version ${v.version}` }), el("td", { text: `${v.saved_by} · ${when(v.saved_at)}` }), el("td", { text: v.state }), el("td", { text: v.body.slice(0, 120) }),
+            el("td", {}, v.version !== a.version && el("button", { text: "Restore", onclick: async () => { await api(`/api/desk/articles/${a.id}/restore`, { version: v.version }); await loadArticles(); } })))))));
+        } })),
+      a.source && el("div", { class: "muted small", text: `Imported from ${a.source}` }),
+      el("div", { text: a.body }), history);
+  }));
 }
+async function importArticle(body) {
+  const out = await fetch("/api/desk/articles/import", { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify(body) }).then((r) => r.json());
+  $("#import-said").textContent = out.ok ? `Imported "${out.title}" as a draft. Read it, then make it live.` : out.why || "That could not be imported.";
+  if (out.ok) await loadArticles();
+}
+$("#import-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const bytes = new Uint8Array(await f.arrayBuffer()); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  await importArticle({ name: f.name, contentBase64: btoa(bin) }); e.target.value = "";
+});
+$("#import-url-form").addEventListener("submit", async (e) => { e.preventDefault(); await importArticle({ url: $("#import-url").value }); });
 const clearArticle = () => { $("#article-id").value = ""; $("#article-title").value = ""; $("#article-body").value = ""; $("#article-live").checked = true; $("#article-form-title").textContent = "New article"; };
 $("#article-clear").addEventListener("click", clearArticle);
 $("#article-form").addEventListener("submit", async (e) => {
@@ -297,6 +320,8 @@ async function loadSetup() {
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
     el("p", {}, el("a", { href: "/demo-site.html", target: "_blank", text: "Open the demo website" })),
+    el("h3", { text: "Help page" }), el("p", { class: "muted", text: "A public page of your live articles, with search. Link to it from your site." }),
+    el("p", {}, el("a", { href: `/help.html?key=${encodeURIComponent(me.chatKey)}`, target: "_blank", text: `${origin}/help.html?key=${me.chatKey}` })),
     el("h3", { text: "Email" }), el("p", { class: "muted", text: "Forward your support address to this signed address. Mail to it lands here as a conversation with a draft." }),
     el("pre", { class: "code", text: me.forwardingAddress }),
     el("h3", { text: "Text" }), el("p", { class: "muted", text: "Texts to this line land here. A stop request is honoured at once." }),

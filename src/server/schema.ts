@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   text_line text UNIQUE,
   hours_line text,
   web_chat_mode text NOT NULL DEFAULT 'answer' CHECK (web_chat_mode IN ('answer','draft')),
+  tone text,
+  never_say text[] NOT NULL DEFAULT '{}',
+  always_person text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS users (
@@ -84,6 +87,7 @@ CREATE TABLE IF NOT EXISTS drafts (
   made_by text NOT NULL CHECK (made_by IN ('model','person')),
   source_article_id int,
   source_passage text,
+  unsupported text[],
   status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','sent','discarded','superseded','refused')),
   approved_by int REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -116,7 +120,44 @@ CREATE TABLE IF NOT EXISTS articles (
   title text NOT NULL,
   body text NOT NULL,
   state text NOT NULL DEFAULT 'live' CHECK (state IN ('draft','live')),
+  version int NOT NULL DEFAULT 1,
+  source text,
   updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS article_versions (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  article_id int NOT NULL REFERENCES articles(id),
+  version int NOT NULL,
+  title text NOT NULL,
+  body text NOT NULL,
+  state text NOT NULL,
+  saved_by text NOT NULL,
+  saved_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (article_id, version)
+);
+CREATE TABLE IF NOT EXISTS passages (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  article_id int NOT NULL REFERENCES articles(id),
+  ord int NOT NULL,
+  body text NOT NULL,
+  tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', body)) STORED
+);
+CREATE INDEX IF NOT EXISTS passages_tsv ON passages USING gin (tsv);
+CREATE TABLE IF NOT EXISTS answer_reviews (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  message_id int,
+  conversation_id int,
+  question text NOT NULL,
+  answer text NOT NULL,
+  article_id int,
+  reason text,
+  kind text NOT NULL CHECK (kind IN ('wrong','gap')),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done')),
+  created_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS audit (
   id serial PRIMARY KEY,
