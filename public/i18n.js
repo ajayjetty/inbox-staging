@@ -19,7 +19,7 @@ export const DICT = {
     "Suggestion": "Sugerencia", "Target missed": "Plazo incumplido", "Target close": "Plazo cercano",
     // A conversation
     "Send": "Enviar", "Send this reply": "Enviar esta respuesta", "Send anyway": "Enviar de todos modos", "Undo send": "Deshacer el envío", "Undo": "Deshacer", "Cancel": "Cancelar",
-    "Reply": "Respuesta", "Your reply": "Su respuesta", "Your draft.": "Su borrador.", "Write a reply. It is sent only when you press Send.": "Escriba una respuesta. Solo se envía cuando usted pulsa Enviar.",
+    "Skip to the content": "Saltar al contenido", "Sections": "Secciones", "Back": "Volver", "Back to the list": "Volver a la lista", "Reply": "Respuesta", "Your reply": "Su respuesta", "Your draft.": "Su borrador.", "Write a reply. It is sent only when you press Send.": "Escriba una respuesta. Solo se envía cuando usted pulsa Enviar.",
     "Draft written by the AI. Read it, change it if you like, then send.": "Borrador escrito por la IA. Léalo, cámbielo si quiere y envíelo.",
     "Satisfaction question. It goes only if you press Send.": "Pregunta de satisfacción. Solo se envía si usted pulsa Enviar.",
     "Draft left by another program through the API. Read it, change it if you like, then send.": "Borrador dejado por otro programa mediante la API. Léalo, cámbielo si quiere y envíelo.",
@@ -51,6 +51,13 @@ export const DICT = {
     "People": "Personas", "Add person": "Añadir persona", "First password": "Primera contraseña", "What each role may do": "Qué puede hacer cada función", "Single sign-on": "Inicio de sesión único",
     "Sessions": "Sesiones", "API keys": "Claves de API", "Make a key": "Crear una clave", "Switch off": "Desactivar", "No keys yet.": "Todavía no hay claves.",
     "How long conversations are kept": "Cuánto tiempo se guardan las conversaciones", "days": "días", "Save": "Guardar", "Forever": "Para siempre",
+    // Labels read out by screen readers
+    "Attach files": "Adjuntar archivos", "Send at": "Enviar a las", "Internal note": "Nota interna", "Saved replies": "Respuestas guardadas", "Six-digit code": "Código de seis dígitos", "Role": "Función",
+    "Issuer address": "Dirección del emisor", "Client id": "Identificador de cliente", "Client secret": "Secreto de cliente", "Minutes": "Minutos", "Allowed networks": "Redes permitidas",
+    "What uses this key": "Qué usa esta clave", "Days": "Días", "Tone": "Tono", "Never say": "No decir nunca", "Always a person": "Siempre una persona", "Time zone": "Zona horaria", "Holidays": "Festivos",
+    "Team name": "Nombre del equipo", "Rule name": "Nombre de la regla", "Words": "Palabras", "Channel": "Canal", "Email domain": "Dominio de correo", "Send to team": "Enviar al equipo",
+    "Set priority": "Fijar la prioridad", "Add tag": "Añadir etiqueta", "Your signature": "Su firma", "Where the file came from": "De dónde viene el archivo", "Export file": "Archivo exportado",
+    "Your own addresses": "Sus propias direcciones",
     // Keyboard help
     "Keyboard": "Teclado", "Next and previous conversation": "Conversación siguiente y anterior", "Write in the reply box": "Escribir en el cuadro de respuesta",
     "Send the reply (this is your yes)": "Enviar la respuesta (este es su sí)", "Leave the box you are typing in": "Salir del cuadro en el que escribe", "Mark solved": "Marcar como resuelta",

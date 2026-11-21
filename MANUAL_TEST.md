@@ -122,6 +122,8 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 76 | On **Setup**, under "Bring history in from another desk", pick Zendesk, choose `examples/import/zendesk.json`, press "Look first", then "Import" | "This file has 4 tickets, 8 messages and 1 internal note. Nothing was written." Then "Filed ...". The tickets are in the list with their 2027 dates. No draft, no alert, nothing under Sent |
 | 77 | Pick **Español** in the menu at the top of the desk | The tabs, filters, statuses and the buttons of a conversation are in Spanish. What customers wrote is unchanged. Pick English to go back |
 | 78 | On the demo site chat, write "Hola, ¿puedo alquilar un kayak para el fin de semana con mi familia?" | The chat answers in Spanish that it does not know and a person will reply. In the desk the conversation is tagged "Wrote in Spanish" |
+| 79 | Make the browser window as narrow as a phone (about 375 pixels), or open the desk on a phone | The list fills the screen. Tap a conversation: it replaces the list, with a Back button. The tabs are one row you can slide. Nothing scrolls sideways |
+| 80 | With the keyboard only: press Tab once on the desk | "Skip to the content" appears. Press Enter: focus moves past the header. Tab into the list and wait ten seconds: your place in the list is kept |
 
 ## What was walked by the build session (2026-11-21)
 
@@ -136,3 +138,5 @@ Chat options, on the demo in a browser (typed and clicked): step 73 as written, 
 Import screen, on the demo in a browser (by script in the page, with a one-ticket made-up file): looked first, imported, and saw the ticket in the list as Solved with its original date. A stray word ("false") showed under the result and was fixed; the fix was not walked again.
 
 Languages, on the demo in a browser: step 77 as written (tabs, filters, a conversation's buttons and the draft label in Spanish; the customer's English message unchanged; some labels such as Unassigned, Snooze and Attach still English, as the guide says). Step 78 was not walked; it is covered by a test.
+
+Phone layout and accessibility, on the demo in a browser: step 79 at 375 and 320 pixels on all eight screens (measured, no sideways scrolling; every tap target at least 40 pixels at 375); step 80 by script (the skip link is the first focusable thing and moves focus; focus stayed on the same conversation across a list refresh). Contrast was measured in the light and dark themes. No screen reader was used.

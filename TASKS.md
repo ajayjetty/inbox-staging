@@ -215,8 +215,8 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [ ] 177. [test] Load test with made-up traffic; the measured numbers are written down as measured. Proof: `docs/perf/`.
 - [x] 178. [code] Health and metrics addresses, and structured logs with no personal data. Proof: test.
 - [x] 179. [code] Screen text in more than one language, and answers in the customer's language. Proof: test with two languages.
-- [ ] 180. [test] Accessibility walk of every screen against a published check list. Proof: `docs/accessibility.md` with findings.
-- [ ] 181. [code] Phone-sized layout for the inbox. Proof: manual walk at a narrow width.
+- [x] 180. [test] Accessibility walk of every screen against a published check list. Proof: `docs/accessibility.md` with findings.
+- [x] 181. [code] Phone-sized layout for the inbox. Proof: manual walk at a narrow width.
 - [x] 182. [code] Upgrade guide and a version check. Proof: file and test.
 - [ ] 183. [docs] Guide: "Self-hosting Inbox" for three common hosts. Proof: file.
 - [ ] 184. [example] Example: one-click deploy file for one host. Proof: file validates; run recorded if a host is available.

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<a id="skip" class="skip" href="#desk">Skip to the content</a>
 <div id="signin" hidden>
   <form id="signin-form" class="card">
     <h1>Inbox</h1>
@@ -25,8 +26,8 @@
   <header>
     <strong>Inbox</strong>
     <span id="account" class="muted"></span>
-    <nav>
-      <button data-tab="conversations" class="tab on">Conversations</button>
+    <nav aria-label="Sections">
+      <button data-tab="conversations" class="tab on" aria-current="page">Conversations</button>
       <button data-tab="customers" class="tab">Customers</button>
       <button data-tab="knowledge" class="tab">Knowledge</button>
       <button data-tab="reports" class="tab">Reports</button>

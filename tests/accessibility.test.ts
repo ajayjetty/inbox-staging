@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+
+const css = readFileSync("public/style.css", "utf8"), page = readFileSync("public/index.html", "utf8"), app = readFileSync("public/app.js", "utf8");
+const lum = (hex: string) => { const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const six = (h: string) => (h.length === 4 ? `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}` : h);
+const tokens = (block: string) => Object.fromEntries([...block.matchAll(/--([a-z-]+):(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/g)].map((m) => [m[1], six(m[2])]));
+
+describe("what the accessibility walk fixed stays fixed (task 180)", () => {
+  const light = tokens(css.slice(0, css.indexOf("\n"))), dark = tokens(/prefers-color-scheme: dark\) \{ :root \{([^}]*)\}/.exec(css)![1]);
+
+  it("finding 1: body text and the grey text meet 4.5 to 1 on every surface they sit on, in both themes", () => {
+    for (const [name, t] of [["light", light], ["dark", dark]] as const) {
+      for (const surface of ["bg", "panel", "bubble"]) {
+        expect(ratio(t.ink, t[surface]), `${name}: text on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(t.muted, t[surface]), `${name}: grey text on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(ratio(t["accent-ink"], t.accent), `${name}: words on the main button`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(t.warn, t["warn-bg"]), `${name}: warning tag`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(t.ok, t["ok-bg"]), `${name}: ok tag`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("finding 2: the list puts keyboard focus and scroll back after it is redrawn", () => {
+    expect(app).toMatch(/const focusedId = .*closest\("#list li"\)\?\.dataset\.id/);
+    expect(app).toMatch(/again\.focus\(\{ preventScroll: true \}\)/);
+    expect(app).toContain('"data-id": String(c.id)');
+  });
+
+  it("findings 3 and 4: a skip link is the first thing in the page, the navigation has a name, and the open tab says so", () => {
+    expect(page.indexOf('<a id="skip"')).toBeGreaterThan(0);
+    expect(page.indexOf('<a id="skip"')).toBeLessThan(page.indexOf("<input"));
+    expect(page.indexOf('<a id="skip"')).toBeLessThan(page.indexOf("<button"));
+    expect(page).toContain('<nav aria-label="Sections">');
+    expect(page).toMatch(/class="tab on" aria-current="page"/);
+    expect(app).toContain('t.setAttribute("aria-current", "page")');
+    expect(css).toMatch(/\.skip:focus \{[^}]*left:8px/);
+    expect(css).toMatch(/:focus-visible \{ outline:2px solid/);
+  });
+
+  it("finding 5 and 6: tick boxes and links are big enough, and a phone gets one pane at a time with 40 pixel targets", () => {
+    expect(css).toMatch(/label\.row \{ min-height:24px; \}/);
+    expect(css).toMatch(/input\[type=checkbox\], input\[type=radio\] \{ width:18px; height:18px; \}/);
+    const phone = css.slice(css.indexOf("@media (max-width: 760px)"));
+    expect(phone).toMatch(/min-height:40px/);
+    expect(phone).toMatch(/body\.show-thread aside \{ display:none; \}/);
+    expect(phone).toMatch(/header nav \{[^}]*overflow-x:auto/);
+    expect(app).toContain('class: "back"');
+    expect(page).toMatch(/<html lang="en"/);
+    expect(page).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1/);
+  });
+
+  it("the page has one top heading and a title, and no picture without words", () => {
+    expect((page.match(/<h1/g) ?? []).length).toBe(1);
+    expect(page).toMatch(/<title>[^<]+<\/title>/);
+    expect(page).not.toMatch(/<img(?![^>]*\balt=)/);
+    expect(app).not.toMatch(/el\("img", \{(?![^}]*\balt)/);
+  });
+});

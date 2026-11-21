@@ -29,6 +29,8 @@ let me = null, openId = null, timer = null, openStatus = null, quietPrefill = nu
 function showSignIn() { $("#desk").hidden = true; $("#signin").hidden = false; clearInterval(timer); }
 // The desk's own labels in the chosen language. Done once, before any customer data is on the page.
 translatePage();
+// A way past the header for someone using the keyboard: the first Tab stop on the page.
+{ const skip = $("#skip"); if (skip) skip.addEventListener("click", (e) => { e.preventDefault(); const main = document.querySelector("#desk main:not([hidden])") || $("#signin-form"); if (main) { main.setAttribute("tabindex", "-1"); main.focus(); } }); }
 { const pick = $("#lang"); if (pick) { pick.replaceChildren(...Object.entries(LANGS).map(([code, name]) => el("option", { value: code, text: name, selected: code === currentLang() }))); pick.addEventListener("change", () => { setLang(pick.value); location.reload(); }); } }
 async function start() {
   try { me = await api("/api/me"); } catch { return showSignIn(); }
@@ -59,7 +61,8 @@ $("#sso-go").addEventListener("click", async () => {
 $("#signout").addEventListener("click", async () => { await api("/api/logout", {}).catch(() => {}); openId = null; showSignIn(); });
 
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
-  for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t === b);
+  document.body.classList.remove("show-thread");
+  for (const t of document.querySelectorAll(".tab")) { t.classList.toggle("on", t === b); if (t === b) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); }
   for (const m of document.querySelectorAll("main")) m.hidden = m.id !== `tab-${b.dataset.tab}`;
   ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, security: loadSecurity, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => alert(e.message));
 });
@@ -90,7 +93,10 @@ async function loadList(quiet) {
   teams = (await api("/api/desk/teams")).teams;
   const { conversations } = await api(`/api/desk/conversations${filterQuery()}`);
   const list = $("#list");
-  list.replaceChildren(...conversations.map((c) => el("li", { class: `${c.unread ? "unread " : ""}${c.id === openId ? "on" : ""}`, tabindex: "0", role: "button",
+  // The list is redrawn every few seconds. Someone moving through it by keyboard must not lose their place:
+  // remember which conversation had the focus and how far the list was scrolled, and put both back.
+  const focusedId = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#list li")?.dataset.id : null, scrolled = list.parentElement.scrollTop;
+  list.replaceChildren(...conversations.map((c) => el("li", { class: `${c.unread ? "unread " : ""}${c.id === openId ? "on" : ""}`, tabindex: "0", role: "button", "data-id": String(c.id), "aria-current": c.id === openId ? "true" : false,
     onclick: () => openConversation(c.id), onkeydown: (e) => { if (e.key === "Enter") openConversation(c.id); } },
     el("div", { class: "who" }, el("span", { text: c.who }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
       c.needsPerson && el("span", { class: "tag warn", text: T("Needs a person") }),
@@ -101,8 +107,10 @@ async function loadList(quiet) {
     el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
     el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}${c.snoozedUntil ? ` · snoozed until ${when(c.snoozedUntil)}` : ""}` }))));
   listIds = conversations.map((c) => c.id);
+  if (focusedId) { const again = list.querySelector(`li[data-id="${focusedId}"]`); if (again) again.focus({ preventScroll: true }); list.parentElement.scrollTop = scrolled; }
   if (!conversations.length) list.append(el("li", { class: "muted", text: filterQuery() ? "Nothing matches." : "No conversations yet." }));
-  if (!quiet && openId == null && conversations[0]) await openConversation(conversations[0].id);
+  // On a wide screen the first conversation is opened for you. On a phone you start at the list.
+  if (!quiet && openId == null && conversations[0]) { await openConversation(conversations[0].id); document.body.classList.remove("show-thread"); }
 }
 
 let notice = null;
@@ -110,20 +118,22 @@ async function openConversation(id, keepNotice) {
   if (!keepNotice) notice = null;
   // Do not redraw over words a person is typing.
   openId = id;
+  // On a phone the list makes way for the conversation; the Back button brings the list back.
+  document.body.classList.add("show-thread");
   const { conversation: c, messages, drafts, optedOut, tags, notes, targets, ruleLog, actions } = await api(`/api/desk/conversations/${id}`);
   const again = async () => { await openConversation(id); };
   const post = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why || "That did not work."); await again(); };
   const who = c.visitor_name || c.visitor_email || c.visitor_phone || "A visitor";
   const draft = drafts[0];
-  const box = el("textarea", { id: "reply", "aria-label": "Reply", placeholder: T("Write a reply. It is sent only when you press Send.") });
+  const box = el("textarea", { id: "reply", "aria-label": T("Reply"), placeholder: T("Write a reply. It is sent only when you press Send.") });
   box.value = notice && notice.keep ? notice.keep : draft ? draft.body : "";
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send.click(); } });
   box.addEventListener("input", () => showSize());
   let sendAnyway = false, noteMode = false;
   const lastCc = ([...messages].reverse().find((m) => m.sender === "customer") || {}).cc || [];
   const ccBoxes = lastCc.map((a) => { const b = el("input", { type: "checkbox", value: a }); b.checked = true; return { b, row: el("label", { class: "row", style: "margin:0 8px 0 0;font-weight:400" }, b, ` ${a}`) }; });
-  const fileInput = el("input", { type: "file", multiple: true, "aria-label": "Attach files", style: "width:auto" });
-  const laterInput = el("input", { type: "datetime-local", "aria-label": "Send at", style: "width:auto" });
+  const fileInput = el("input", { type: "file", multiple: true, "aria-label": T("Attach files"), style: "width:auto" });
+  const laterInput = el("input", { type: "datetime-local", "aria-label": T("Send at"), style: "width:auto" });
   if (quietPrefill) { laterInput.value = quietPrefill; quietPrefill = null; }
   const sizeNote = el("span", { class: "muted", role: "status" });
   let sizeTimer = null;
@@ -138,7 +148,7 @@ async function openConversation(id, keepNotice) {
     for (const f of fileInput.files) { const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); files.push({ name: f.name, mime: f.type, contentBase64: btoa(bin) }); }
     return { ...(c.channel === "email" ? { cc: ccBoxes.filter((x) => x.b.checked).map((x) => x.b.value) } : {}), ...(files.length ? { files } : {}), ...(laterInput.value ? { sendAt: new Date(laterInput.value).toISOString() } : {}) };
   };
-  const noteBox = el("textarea", { id: "note", "aria-label": "Internal note", placeholder: T("Internal note. The customer never sees it.") });
+  const noteBox = el("textarea", { id: "note", "aria-label": T("Internal note"), placeholder: T("Internal note. The customer never sees it.") });
   const saveNote = async () => { const body = noteBox.value.trim(); if (!body) return; await post("notes", { body }); };
   noteBox.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } });
   const noteRow = el("div", { class: "note-row", hidden: true }, noteBox, el("div", { class: "row", style: "margin-top:8px" },
@@ -173,7 +183,7 @@ async function openConversation(id, keepNotice) {
       draft && draft.files && draft.files.length > 0 && el("span", { class: "tag", text: `Attached: ${draft.files.map((f) => f.filename).join(", ")}` }),
       draft && draft.made_by === "model" && !draft.source_title && el("span", { class: "tag warn", text: T("No article covered this. Check the wording.") })),
     draft && draft.unsupported && draft.unsupported.length > 0 && el("div", { class: "notice" }, "Not found in your articles. Check before sending:", el("ul", {}, draft.unsupported.map((u) => el("li", { text: u })))),
-    savedReplies.length > 0 && el("div", { class: "row tools" }, el("select", { "aria-label": "Saved replies", onchange: async (e) => {
+    savedReplies.length > 0 && el("div", { class: "row tools" }, el("select", { "aria-label": T("Saved replies"), onchange: async (e) => {
       const rid = Number(e.target.value); e.target.value = "";
       if (!rid) return;
       const out = await api(`/api/desk/saved-replies/${rid}/fill`, { conversationId: id });
@@ -220,7 +230,7 @@ async function openConversation(id, keepNotice) {
       } }),
       m.full_body && el("button", { class: "linkish small", style: "margin-left:10px", text: T("Show quoted text"), onclick: (e) => e.target.replaceWith(el("pre", { style: "white-space:pre-wrap;font:inherit;color:var(--muted);margin:6px 0 0", text: m.full_body })) })))));
   const sel = (label, options, value, onchange) => el("select", { "aria-label": label, onchange: (e) => onchange(e.target.value) }, options.map(([v, text]) => el("option", { value: v, text, selected: String(v) === String(value) })));
-  const tagBox = el("input", { id: "add-tag", placeholder: T("Add a tag"), "aria-label": "Add a tag", size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
+  const tagBox = el("input", { id: "add-tag", placeholder: T("Add a tag"), "aria-label": T("Add a tag"), size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
   const bar = el("div", { class: "ticket-bar" },
     sel("Status", Object.entries(STATUS), c.status, (v) => post("status", { status: v })),
     sel("Assigned to", [["", "Unassigned"], ...team.map((u) => [u.id, u.name])], c.assigned_to ?? "", (v) => post("assign", { userId: v ? Number(v) : null })),
@@ -264,7 +274,7 @@ async function openConversation(id, keepNotice) {
     el("button", { class: c.junk ? "" : "danger", text: c.junk ? "Not junk" : "Junk", onclick: async () => { await post("junk", { junk: !c.junk }); await loadList(true); } }),
     el("button", { id: "add-note", text: T("Add internal note"), onclick: () => { noteMode = true; draw(); } }));
   $("#thread").replaceChildren(...[
-    el("div", { class: "thread-head" }, el("h2", {}, c.customer_id ? el("button", { class: "linkish", title: T("Open the customer page"), text: who, onclick: () => showCustomer(c.customer_id) }) : who), c.verified_identity && el("span", { class: "tag", title: `Your own site vouched for this visitor with a signed token, last at ${when(c.verified_identity.at)}${c.verified_identity.id ? `. Their id on your site: ${c.verified_identity.id}` : ""}`, text: `Signed in as ${c.verified_identity.email}` }), c.language && c.language !== "en" && el("span", { class: "tag", title: "A guess from the customer's own words. Articles and the stand-in model answer in the language the articles are written in.", text: `Wrote in ${({ es: "Spanish", fr: "French", de: "German" })[c.language] || c.language}` }), c.channel === "web" && !c.verified_identity && c.visitor_email && el("span", { class: "muted small", title: T("Anyone can type any email into a chat. Check before sharing anything private."), text: T("email typed by the visitor, not checked") }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
+    el("div", { class: "thread-head" }, el("button", { class: "back", "aria-label": T("Back to the list"), text: T("Back"), onclick: () => { document.body.classList.remove("show-thread"); const on = document.querySelector("#list li.on"); if (on) on.focus(); } }), el("h2", {}, c.customer_id ? el("button", { class: "linkish", title: T("Open the customer page"), text: who, onclick: () => showCustomer(c.customer_id) }) : who), c.verified_identity && el("span", { class: "tag", title: `Your own site vouched for this visitor with a signed token, last at ${when(c.verified_identity.at)}${c.verified_identity.id ? `. Their id on your site: ${c.verified_identity.id}` : ""}`, text: `Signed in as ${c.verified_identity.email}` }), c.language && c.language !== "en" && el("span", { class: "tag", title: "A guess from the customer's own words. Articles and the stand-in model answer in the language the articles are written in.", text: `Wrote in ${({ es: "Spanish", fr: "French", de: "German" })[c.language] || c.language}` }), c.channel === "web" && !c.verified_identity && c.visitor_email && el("span", { class: "muted small", title: T("Anyone can type any email into a chat. Check before sharing anything private."), text: T("email typed by the visitor, not checked") }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
       c.subject && el("span", { class: "muted", text: c.subject }), el("span", { class: "spacer" }),
       c.channel === "web" && el("button", { text: c.taken_over_by ? "Hand back to the AI" : "Take over from the AI", onclick: async () => { await api(`/api/desk/conversations/${id}/takeover`, { take: !c.taken_over_by }); await openConversation(id); await loadList(true); } }),
       el("span", { class: "muted small", text: `Ticket ${c.id}` })),
@@ -515,7 +525,7 @@ async function loadSecurity() {
     el("div", { class: "row" },
       el("button", { text: T("Set up two-step sign-in"), onclick: async () => {
         const out = await api("/api/desk/two-step/start", {});
-        const code = el("input", { "aria-label": "Six-digit code", inputmode: "numeric", maxlength: "6", size: "8", placeholder: T("123456") });
+        const code = el("input", { "aria-label": T("Six-digit code"), inputmode: "numeric", maxlength: "6", size: "8", placeholder: T("123456") });
         twoBox.replaceChildren(el("p", { text: T("Add this key to an authenticator app, then type the code it shows. The key is shown once.") }), el("code", { text: out.secret }),
           el("div", { class: "row", style: "margin-top:8px" }, code, el("button", { class: "primary", text: T("Turn it on"), onclick: async () => {
             const done = await api("/api/desk/two-step/confirm", { code: code.value.trim() });
@@ -526,7 +536,7 @@ async function loadSecurity() {
       } }),
       el("button", { text: T("Turn two-step sign-in off"), onclick: async () => { const code = prompt("Type a code from your authenticator app to turn it off:"); if (!code) return; tell(twoSaid, await api("/api/desk/two-step/disable", { code: code.trim() }), "Two-step sign-in is off."); } }),
       el("button", { text: T("Change my password"), onclick: () => {
-        const cur = el("input", { type: "password", "aria-label": "Current password", placeholder: T("Current password"), autocomplete: "current-password" }), next = el("input", { type: "password", "aria-label": "New password", placeholder: T("New password"), autocomplete: "new-password" });
+        const cur = el("input", { type: "password", "aria-label": T("Current password"), placeholder: T("Current password"), autocomplete: "current-password" }), next = el("input", { type: "password", "aria-label": T("New password"), placeholder: T("New password"), autocomplete: "new-password" });
         twoBox.replaceChildren(el("div", { class: "row", style: "margin-top:8px" }, cur, next, el("button", { class: "primary", text: T("Change it"), onclick: async () => {
           const out = await api("/api/desk/my-password", { current: cur.value, next: next.value });
           if (!out.ok) return tell(twoSaid, out);
@@ -539,7 +549,7 @@ async function loadSecurity() {
   const people = await tryGet("/api/desk/people");
   if (people) {
     const said = saidLine();
-    const roleSelect = (value) => el("select", { "aria-label": "Role" }, people.roles.map((r) => el("option", { value: r.role, text: r.label, selected: r.role === value })));
+    const roleSelect = (value) => el("select", { "aria-label": T("Role") }, people.roles.map((r) => el("option", { value: r.role, text: r.label, selected: r.role === value })));
     const rows = people.people.map((p) => {
       const role = roleSelect(p.role);
       role.addEventListener("change", async () => { tell(said, await api(`/api/desk/people/${p.id}`, { role: role.value }), `${p.name} is now: ${role.selectedOptions[0].textContent}.`); if (said.textContent.includes("needs")) role.value = p.role; });
@@ -548,7 +558,7 @@ async function loadSecurity() {
           el("button", { text: p.active ? "Switch off" : "Switch on", onclick: async () => { const out = await api(`/api/desk/people/${p.id}`, { active: !p.active }); if (!out.ok) return tell(said, out); await loadSecurity(); } }),
           el("button", { text: T("Sign out"), onclick: async () => { const out = await api(`/api/desk/people/${p.id}/sign-out`, {}); said.textContent = out.ok ? `${p.name} was signed out of ${out.ended} session${out.ended === 1 ? "" : "s"}.` : "Not done."; } }))));
     });
-    const name = el("input", { "aria-label": "Name", placeholder: T("Name") }), email = el("input", { "aria-label": "Email", type: "email", placeholder: T("Email") }), pass = el("input", { "aria-label": "First password", type: "password", placeholder: T("First password"), autocomplete: "new-password" }), role = roleSelect("agent");
+    const name = el("input", { "aria-label": T("Name"), placeholder: T("Name") }), email = el("input", { "aria-label": T("Email"), type: "email", placeholder: T("Email") }), pass = el("input", { "aria-label": T("First password"), type: "password", placeholder: T("First password"), autocomplete: "new-password" }), role = roleSelect("agent");
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("People") }),
       el("table", {}, el("thead", {}, el("tr", {}, ["Name", "Email", "Role", "Two-step", "Last seen", ""].map((h) => el("th", { text: h })))), el("tbody", {}, rows)),
       el("div", { class: "row", style: "margin-top:12px" }, name, email, pass, role, el("button", { class: "primary", text: T("Add person"), onclick: async () => { const out = await api("/api/desk/people", { name: name.value, email: email.value, password: pass.value, role: role.value }); if (!out.ok) return tell(said, out); await loadSecurity(); } })), said,
@@ -559,7 +569,7 @@ async function loadSecurity() {
 
   const sso = await tryGet("/api/desk/sso");
   if (sso) {
-    const said = saidLine(), issuer = el("input", { "aria-label": "Issuer address", type: "url", placeholder: T("https://login.your-company.example") }), cid = el("input", { "aria-label": "Client id" }), secret = el("input", { "aria-label": "Client secret", type: "password", autocomplete: "off", placeholder: sso.issuer ? "Saved. Leave empty to keep it." : "" }), req = el("input", { type: "checkbox" });
+    const said = saidLine(), issuer = el("input", { "aria-label": T("Issuer address"), type: "url", placeholder: T("https://login.your-company.example") }), cid = el("input", { "aria-label": T("Client id") }), secret = el("input", { "aria-label": T("Client secret"), type: "password", autocomplete: "off", placeholder: sso.issuer ? "Saved. Leave empty to keep it." : "" }), req = el("input", { type: "checkbox" });
     issuer.value = sso.issuer || ""; cid.value = sso.clientId || ""; req.checked = !!sso.required;
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("Single sign-on") }), el("p", { class: "muted", text: T("People sign in through your own sign-in system (OpenID Connect). Give that system this return address:") }), el("code", { text: sso.callback }),
       el("label", {}, "Issuer address", issuer), el("label", {}, "Client id", cid), el("label", {}, "Client secret (stored encrypted, never shown again)", secret),
@@ -569,7 +579,7 @@ async function loadSecurity() {
 
   const rules = await tryGet("/api/desk/session-rules");
   if (rules) {
-    const said = saidLine(), idle = el("input", { "aria-label": "Minutes", type: "number", min: "5", placeholder: T("No limit") }), nets = el("textarea", { rows: "3", "aria-label": "Allowed networks", placeholder: T("One per line, for example 203.0.113.0/24. Empty means anywhere.") });
+    const said = saidLine(), idle = el("input", { "aria-label": T("Minutes"), type: "number", min: "5", placeholder: T("No limit") }), nets = el("textarea", { rows: "3", "aria-label": T("Allowed networks"), placeholder: T("One per line, for example 203.0.113.0/24. Empty means anywhere.") });
     idle.value = rules.idleMinutes ?? ""; nets.value = (rules.allowedNetworks || []).join("\n");
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("Sessions") }), el("label", {}, "Sign people out after this many minutes without use", el("div", {}, idle)), el("label", {}, "Only allow sign-in from these networks", nets),
       el("div", { class: "row" }, el("button", { class: "primary", text: T("Save session rules"), onclick: async () => tell(said, await api("/api/desk/session-rules", { idleMinutes: idle.value, allowedNetworks: nets.value.split("\n").map((x) => x.trim()).filter(Boolean) })) }), said)));
@@ -577,7 +587,7 @@ async function loadSecurity() {
 
   const apiKeys = await tryGet("/api/desk/api-keys");
   if (apiKeys) {
-    const said = saidLine(), shown = el("div", {}), name = el("input", { "aria-label": "What uses this key", placeholder: T("What uses this key, for example: shop order form") });
+    const said = saidLine(), shown = el("div", {}), name = el("input", { "aria-label": T("What uses this key"), placeholder: T("What uses this key, for example: shop order form") });
     const boxes = apiKeys.scopes.map((sc) => { const b = el("input", { type: "checkbox", value: sc }); b.checked = sc === "read"; return el("label", { class: "row" }, b, sc === "read" ? "May read" : "May write (articles, notes, drafts, filing a message)"); });
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("API keys") }),
       el("p", { class: "muted" }, "For another program to read this desk or leave drafts in it. A key can never send to a customer: a reply left with a key waits here for a person's yes. ", "The reference is docs/api/README.md in the repository."),
@@ -606,7 +616,7 @@ async function loadSecurity() {
 
   const keep = await tryGet("/api/desk/retention");
   if (keep) {
-    const said = saidLine(), days = el("input", { "aria-label": "Days", type: "number", min: "1", max: "3650", placeholder: T("Forever") }); days.value = keep.days ?? "";
+    const said = saidLine(), days = el("input", { "aria-label": T("Days"), type: "number", min: "1", max: "3650", placeholder: T("Forever") }); days.value = keep.days ?? "";
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("How long conversations are kept") }),
       el("p", { class: "muted", text: T("A solved or closed conversation is deleted this many days after its last message. An open conversation is never deleted. Leave it empty to keep everything until you delete it yourself. It runs once a day.") }),
       el("div", { class: "row" }, days, el("span", { text: T("days") }), el("button", { class: "primary", text: T("Save"), onclick: async () => tell(said, await api("/api/desk/retention", { days: days.value })) }),
@@ -618,10 +628,10 @@ async function loadSecurity() {
 async function loadSetup() {
   const origin = location.origin;
   const rules = await api("/api/desk/rules");
-  const tone = el("input", { "aria-label": "Tone", placeholder: T("For example: warm and brief"), maxlength: "300" }); tone.value = rules.tone || "";
-  const never = el("textarea", { rows: "3", "aria-label": "Never say" }); never.value = rules.neverSay.join("\n");
-  const always = el("textarea", { rows: "3", "aria-label": "Always a person" }); always.value = rules.alwaysPerson.join("\n");
-  const mode = el("select", { "aria-label": "Website chat" }, el("option", { value: "answer", text: T("Answer visitors from live articles"), selected: rules.webChatMode === "answer" }), el("option", { value: "draft", text: T("Every chat answer waits for a person's yes"), selected: rules.webChatMode === "draft" }));
+  const tone = el("input", { "aria-label": T("Tone"), placeholder: T("For example: warm and brief"), maxlength: "300" }); tone.value = rules.tone || "";
+  const never = el("textarea", { rows: "3", "aria-label": T("Never say") }); never.value = rules.neverSay.join("\n");
+  const always = el("textarea", { rows: "3", "aria-label": T("Always a person") }); always.value = rules.alwaysPerson.join("\n");
+  const mode = el("select", { "aria-label": T("Website chat") }, el("option", { value: "answer", text: T("Answer visitors from live articles"), selected: rules.webChatMode === "answer" }), el("option", { value: "draft", text: T("Every chat answer waits for a person's yes"), selected: rules.webChatMode === "draft" }));
   const said = el("span", { class: "muted", role: "status" });
   const lines = (t) => t.value.split("\n").map((x) => x.trim()).filter(Boolean);
   const rulesForm = el("div", { class: "card wide" }, el("label", {}, "Tone (style only; it adds no facts)", tone), el("label", {}, "Never say (a phrase here stops an answer that uses it)", never),
@@ -629,9 +639,9 @@ async function loadSetup() {
     el("div", { class: "row" }, el("button", { class: "primary", text: T("Save rules"), onclick: async () => { const out = await api("/api/desk/rules", { tone: tone.value, neverSay: lines(never), alwaysPerson: lines(always), webChatMode: mode.value }); said.textContent = out.ok ? "Saved." : "Not saved."; } }), said));
   const ds = await api("/api/desk/settings");
   const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
-  const tz = el("input", { "aria-label": "Time zone", placeholder: T("For example Europe/Lisbon") }); tz.value = ds.timezone;
+  const tz = el("input", { "aria-label": T("Time zone"), placeholder: T("For example Europe/Lisbon") }); tz.value = ds.timezone;
   const dayRows = DAYS.map(([k, name]) => { const iv = (ds.hours && ds.hours[k] && ds.hours[k][0]) || ["", ""]; const from = el("input", { type: "time", "aria-label": `${name} opens` }), to = el("input", { type: "time", "aria-label": `${name} closes` }); from.value = iv[0]; to.value = iv[1]; return { k, name, from, to }; });
-  const hol = el("input", { "aria-label": "Holidays", placeholder: T("2027-01-01, 2027-12-25") }); hol.value = ds.holidays.join(", ");
+  const hol = el("input", { "aria-label": T("Holidays"), placeholder: T("2027-01-01, 2027-12-25") }); hol.value = ds.holidays.join(", ");
   const num = (label, v) => { const i = el("input", { type: "number", min: "1", "aria-label": label }); i.value = v ?? ""; return i; };
   const fr = num("First reply minutes", ds.firstReplyMinutes), rs = num("Resolve minutes", ds.resolveMinutes), es = num("Escalate after minutes", ds.escalateAfterMinutes);
   const sat = el("input", { type: "checkbox" }); sat.checked = ds.askSatisfaction;
@@ -650,8 +660,8 @@ async function loadSetup() {
       dsaid.textContent = out.ok ? `Saved. Time zone: ${out.timezone}.` : "Not saved."; tz.value = out.timezone;
     } }), dsaid));
   const allTeams = (await api("/api/desk/teams")).teams, people = (await api("/api/desk/team")).team;
-  const tname = el("input", { placeholder: T("Team name"), "aria-label": "Team name" });
-  const tmethod = el("select", { "aria-label": "How tickets are given out" }, el("option", { value: "none", text: T("Nobody is assigned automatically") }), el("option", { value: "round_robin", text: T("In turn") }), el("option", { value: "least_busy", text: T("To the least busy person") }));
+  const tname = el("input", { placeholder: T("Team name"), "aria-label": T("Team name") });
+  const tmethod = el("select", { "aria-label": T("How tickets are given out") }, el("option", { value: "none", text: T("Nobody is assigned automatically") }), el("option", { value: "round_robin", text: T("In turn") }), el("option", { value: "least_busy", text: T("To the least busy person") }));
   const tchecks = people.map((u) => { const c = el("input", { type: "checkbox", value: u.id }); return { c, row: el("label", { class: "row" }, c, ` ${u.name}`) }; });
   const METHOD = { none: "nobody assigned automatically", round_robin: "in turn", least_busy: "least busy" };
   const teamsBox = el("div", { class: "card wide" },
@@ -659,12 +669,12 @@ async function loadSetup() {
     el("div", { class: "row", style: "margin-top:10px" }, tname, tmethod), tchecks.map((x) => x.row),
     el("button", { text: T("Add team"), onclick: async () => { const out = await api("/api/desk/teams", { name: tname.value, assignMethod: tmethod.value, members: tchecks.filter((x) => x.c.checked).map((x) => Number(x.c.value)) }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
   const allRules = (await api("/api/desk/routing-rules")).rules;
-  const rname = el("input", { placeholder: T("Rule name"), "aria-label": "Rule name" }), rwords = el("input", { placeholder: T("Words, comma separated (any one matches)"), "aria-label": "Words" });
-  const rchannel = el("select", { "aria-label": "Channel" }, el("option", { value: "", text: T("Any channel") }), el("option", { value: "web", text: T("Website chat") }), el("option", { value: "email", text: T("Email") }), el("option", { value: "text", text: T("Text") }));
-  const rdomain = el("input", { placeholder: T("Customer email domain, for example bigco.example"), "aria-label": "Email domain" });
-  const rteam = el("select", { "aria-label": "Send to team" }, el("option", { value: "", text: T("No team") }), allTeams.map((t) => el("option", { value: t.id, text: `Send to ${t.name}` })));
-  const rprio = el("select", { "aria-label": "Set priority" }, el("option", { value: "", text: T("Leave priority") }), ["high", "urgent"].map((p) => el("option", { value: p, text: `Raise to ${p}` })));
-  const rtag = el("input", { placeholder: T("Add tag"), "aria-label": "Add tag", size: "10" });
+  const rname = el("input", { placeholder: T("Rule name"), "aria-label": T("Rule name") }), rwords = el("input", { placeholder: T("Words, comma separated (any one matches)"), "aria-label": T("Words") });
+  const rchannel = el("select", { "aria-label": T("Channel") }, el("option", { value: "", text: T("Any channel") }), el("option", { value: "web", text: T("Website chat") }), el("option", { value: "email", text: T("Email") }), el("option", { value: "text", text: T("Text") }));
+  const rdomain = el("input", { placeholder: T("Customer email domain, for example bigco.example"), "aria-label": T("Email domain") });
+  const rteam = el("select", { "aria-label": T("Send to team") }, el("option", { value: "", text: T("No team") }), allTeams.map((t) => el("option", { value: t.id, text: `Send to ${t.name}` })));
+  const rprio = el("select", { "aria-label": T("Set priority") }, el("option", { value: "", text: T("Leave priority") }), ["high", "urgent"].map((p) => el("option", { value: p, text: `Raise to ${p}` })));
+  const rtag = el("input", { placeholder: T("Add tag"), "aria-label": T("Add tag"), size: "10" });
   const say = (r) => { const c = r.conditions, a = r.actions; const when_ = [c.channel && `by ${c.channel}`, c.words && `says ${c.words.join(" or ")}`, c.tag && `tagged ${c.tag}`, c.emailDomain && `from ${c.emailDomain}`, c.nameContains && `name has ${c.nameContains}`].filter(Boolean).join(" and ") || "everything else";
     const then = [a.teamId && `team ${allTeams.find((t) => t.id === a.teamId)?.name || a.teamId}`, a.assignTo && `person ${people.find((u) => u.id === a.assignTo)?.name || a.assignTo}`, a.addTag && `tag ${a.addTag}`, a.priority && `priority ${a.priority}`].filter(Boolean).join(", ");
     return `${r.ord}. ${r.name}: when ${when_}, then ${then}${r.active ? "" : " (off)"}`; };
@@ -675,10 +685,10 @@ async function loadSetup() {
       const out = await api("/api/desk/routing-rules", { name: rname.value, ord: allRules.length + 1, conditions: { channel: rchannel.value || undefined, words: rwords.value.split(",").map((x) => x.trim()).filter(Boolean), emailDomain: rdomain.value || undefined }, actions: { teamId: rteam.value ? Number(rteam.value) : undefined, priority: rprio.value || undefined, addTag: rtag.value || undefined } });
       if (!out.ok) return alert(out.why); await loadSetup();
     } }));
-  const sigArea = el("textarea", { rows: "3", "aria-label": "Your signature" }); sigArea.value = (await api("/api/desk/signature")).signature || "";
+  const sigArea = el("textarea", { rows: "3", "aria-label": T("Your signature") }); sigArea.value = (await api("/api/desk/signature")).signature || "";
   const sigSaid = el("span", { class: "muted", role: "status" });
   const sigBox = el("div", { class: "card wide" }, sigArea, el("div", { class: "row", style: "margin-top:8px" }, el("button", { text: T("Save signature"), onclick: async () => { const out = await api("/api/desk/signature", { body: sigArea.value }); sigSaid.textContent = out.ok ? "Saved. It is added to your email replies before you approve them." : out.why; } }), sigSaid));
-  const ackArea = el("textarea", { rows: "3", "aria-label": "Acknowledgement text", placeholder: T("Thanks for writing. A person will read your message and reply.") });
+  const ackArea = el("textarea", { rows: "3", "aria-label": T("Acknowledgement text"), placeholder: T("Thanks for writing. A person will read your message and reply.") });
   const ackYes = el("input", { type: "checkbox" }), ackSaid = el("span", { class: "muted", role: "status" });
   const ackBox = el("div", { class: "card wide" }, ackArea, el("label", { class: "row" }, ackYes, " I approve these exact words to be sent once to each new email ticket"),
     el("div", { class: "row" }, el("button", { text: T("Save acknowledgement"), onclick: async () => { const out = await api("/api/desk/acknowledgement", { text: ackArea.value, approve: ackYes.checked }); ackSaid.textContent = out.approved ? "Approved. It will be sent for new email tickets." : "Saved without approval. Nothing will be sent."; } }), ackSaid));
@@ -691,8 +701,8 @@ async function loadSetup() {
     el("div", { class: "row", style: "margin-top:10px" }, bAddr, bUser, bPass), el("div", { class: "row", style: "margin-top:8px" }, bImap, bImapPort, bSmtp, bSmtpPort),
     el("button", { style: "margin-top:8px", text: T("Save mailbox"), onclick: async () => { const out = await api("/api/desk/mailboxes", { address: bAddr.value, username: bUser.value || bAddr.value, password: bPass.value, imapHost: bImap.value, imapPort: bImapPort.value, smtpHost: bSmtp.value, smtpPort: bSmtpPort.value }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
   const chans = (await api("/api/desk/channels")).channels;
-  const qs = el("input", { type: "time", "aria-label": "Quiet hours start" }), qe = el("input", { type: "time", "aria-label": "Quiet hours end" }); qs.value = ds.quietStart || ""; qe.value = ds.quietEnd || "";
-  const stopArea = el("textarea", { rows: "2", "aria-label": "Stop confirmation text", placeholder: T("You will get no more texts from us. Reply START to hear from us again.") });
+  const qs = el("input", { type: "time", "aria-label": T("Quiet hours start") }), qe = el("input", { type: "time", "aria-label": T("Quiet hours end") }); qs.value = ds.quietStart || ""; qe.value = ds.quietEnd || "";
+  const stopArea = el("textarea", { rows: "2", "aria-label": T("Stop confirmation text"), placeholder: T("You will get no more texts from us. Reply START to hear from us again.") });
   const stopYes = el("input", { type: "checkbox" }), textSaid = el("span", { class: "muted", role: "status" });
   const textBox = el("div", { class: "card wide" },
     el("label", {}, "Quiet hours, in the customer's own time (texts are held between these times)", el("div", { class: "row" }, qs, "to", qe)),
@@ -705,10 +715,10 @@ async function loadSetup() {
       textSaid.textContent = `Saved. ${out.approved ? "The confirmation will be sent." : "No confirmation will be sent."}`;
     } }), textSaid));
   const act = await api("/api/desk/actions"), hooks = await api("/api/desk/webhooks");
-  const sUrl = el("input", { type: "url", placeholder: T("https://your-shop.example/inbox-api"), "aria-label": "Order system address" }), sSecret = el("input", { type: "password", placeholder: T("Shared secret (16 characters or more)"), "aria-label": "Shared secret" });
+  const sUrl = el("input", { type: "url", placeholder: T("https://your-shop.example/inbox-api"), "aria-label": T("Order system address") }), sSecret = el("input", { type: "password", placeholder: T("Shared secret (16 characters or more)"), "aria-label": T("Shared secret") });
   sUrl.value = act.connected || "";
   const limitRows = act.actions.map((a) => { const lim = act.limits.find((l) => l.action === a.name) || {}; const amt = el("input", { type: "number", min: "0", "aria-label": `${a.label} largest sum`, placeholder: T("No limit") }), day = el("input", { type: "number", min: "0", "aria-label": `${a.label} a day`, placeholder: T("No limit") }); amt.value = lim.max_amount ?? ""; day.value = lim.max_per_day ?? ""; return { a, amt, day }; });
-  const hUrl = el("input", { type: "url", placeholder: T("https://your-system.example/inbox-events"), "aria-label": "Webhook address" }), hSecret = el("input", { type: "password", placeholder: T("Secret for this webhook"), "aria-label": "Webhook secret" });
+  const hUrl = el("input", { type: "url", placeholder: T("https://your-system.example/inbox-events"), "aria-label": T("Webhook address") }), hSecret = el("input", { type: "password", placeholder: T("Secret for this webhook"), "aria-label": T("Webhook secret") });
   const sysBox = el("div", { class: "card wide" },
     el("div", { class: "row" }, sUrl, sSecret, el("button", { text: T("Save"), onclick: async () => { const out = await api("/api/desk/connector", { baseUrl: sUrl.value, secret: sSecret.value }); alert(out.ok ? "Saved." : out.why); await loadSetup(); } })),
     el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: T("Action") }), el("th", { text: T("Largest sum") }), el("th", { text: T("Most a day") }), el("th", {}))),
@@ -718,12 +728,12 @@ async function loadSetup() {
     hooks.webhooks.map((w) => el("div", { class: "small", text: `${w.url}: ${w.events.join(", ")}${w.recent && w.recent[0] ? `. Last call ${w.recent[0].ok ? "worked" : `failed (${w.recent[0].error})`}` : ""}` })),
     el("div", { class: "row" }, hUrl, hSecret, el("button", { text: T("Add webhook"), onclick: async () => { const out = await api("/api/desk/webhooks", { url: hUrl.value, secret: hSecret.value, events: hooks.events }); if (!out.ok) return alert(out.why); await loadSetup(); } })));
   const defs = (await api("/api/desk/fields")).fields;
-  const fKey = el("input", { placeholder: T("key, for example plan"), "aria-label": "Field key" }), fLabel = el("input", { placeholder: T("Label"), "aria-label": "Field label" });
-  const fKind = el("select", { "aria-label": "Field kind" }, ["text", "number", "date", "choice"].map((k) => el("option", { value: k, text: k }))), fChoices = el("input", { placeholder: T("Choices, comma separated"), "aria-label": "Choices" });
+  const fKey = el("input", { placeholder: T("key, for example plan"), "aria-label": T("Field key") }), fLabel = el("input", { placeholder: T("Label"), "aria-label": T("Field label") });
+  const fKind = el("select", { "aria-label": T("Field kind") }, ["text", "number", "date", "choice"].map((k) => el("option", { value: k, text: k }))), fChoices = el("input", { placeholder: T("Choices, comma separated"), "aria-label": T("Choices") });
   const fieldsBox = el("div", { class: "card wide" }, defs.map((d) => el("div", { text: `${d.label} (${d.key}, ${d.kind}${d.choices ? `: ${d.choices.join(", ")}` : ""})` })),
     el("div", { class: "row", style: "margin-top:8px" }, fKey, fLabel, fKind, fChoices, el("button", { text: T("Add field"), onclick: async () => { const out = await api("/api/desk/fields", { key: fKey.value, label: fLabel.value, kind: fKind.value, choices: fChoices.value.split(",").map((x) => x.trim()).filter(Boolean) }); if (!out.ok) return alert(out.why); await loadSetup(); } })));
   const fm = await api("/api/desk/forms");
-  const formName = el("input", { placeholder: T("Name of the form"), "aria-label": "Form name" }), formFile = el("input", { type: "file", accept: ".pdf", "aria-label": "PDF form", style: "width:auto" });
+  const formName = el("input", { placeholder: T("Name of the form"), "aria-label": T("Form name") }), formFile = el("input", { type: "file", accept: ".pdf", "aria-label": T("PDF form"), style: "width:auto" });
   const formsBox = el("div", { class: "card wide" },
     fm.forms.map((f) => { const sels = f.blanks.map((b) => { const sel = el("select", { "aria-label": `Where ${b.name} comes from` }, el("option", { value: "", text: T("Not linked") }), fm.sources.map((src) => el("option", { value: src.key, text: src.label, selected: f.links[b.name] === src.key }))); return { b, sel }; });
       return el("details", {}, el("summary", { text: `${f.name}: ${f.blanks.length} blanks, ${Object.keys(f.links).length} linked` }),
@@ -735,9 +745,9 @@ async function loadSetup() {
       const out = await api("/api/desk/forms", { name: formName.value || f.name.replace(/\.pdf$/i, ""), filename: f.name, contentBase64: btoa(bin) }); if (!out.ok) return alert(out.why); await loadSetup();
     } })));
   // Bringing history in from another desk.
-  const impSource = el("select", { "aria-label": "Where the file came from" }, [["zendesk", "Zendesk (JSON)"], ["intercom", "Intercom (JSON)"], ["chatwoot", "Chatwoot (JSON)"], ["mbox", "A mailbox file (mbox)"]].map(([v, t]) => el("option", { value: v, text: t })));
-  const impFile = el("input", { type: "file", "aria-label": "Export file", accept: ".json,.mbox,.txt", style: "width:auto" });
-  const impOwn = el("input", { "aria-label": "Your own addresses", placeholder: T("For a mailbox file: your own addresses, with commas") });
+  const impSource = el("select", { "aria-label": T("Where the file came from") }, [["zendesk", "Zendesk (JSON)"], ["intercom", "Intercom (JSON)"], ["chatwoot", "Chatwoot (JSON)"], ["mbox", "A mailbox file (mbox)"]].map(([v, t]) => el("option", { value: v, text: t })));
+  const impFile = el("input", { type: "file", "aria-label": T("Export file"), accept: ".json,.mbox,.txt", style: "width:auto" });
+  const impOwn = el("input", { "aria-label": T("Your own addresses"), placeholder: T("For a mailbox file: your own addresses, with commas") });
   const impSaid = el("div", { role: "status" });
   const impRun = async (dryRun) => {
     const f = impFile.files[0];

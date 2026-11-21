@@ -76,7 +76,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-530 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `INBOX_TEST_DATABASE_URL=postgres://... npm run test:server` runs the same tests against a Postgres server (each test file gets its own new database there). `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+535 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `INBOX_TEST_DATABASE_URL=postgres://... npm run test:server` runs the same tests against a Postgres server (each test file gets its own new database there). `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 
@@ -90,6 +90,7 @@ npm test
 - `docs/build-on-inbox.md`: every way to build on it without touching the core, and `examples/custom-channel/`: a whole messaging channel in one file.
 - `docs/upgrading.md`: upgrades, going back, and moving to a Postgres server.
 - `docs/languages.md`: the desk in English or Spanish, and what happens when a customer writes in Spanish, French or German.
+- `docs/accessibility.md`: a walk of every screen against WCAG 2.2, with findings.
 - `KNOWN_ISSUES.md`: what does not work yet. Read it before relying on anything.
 - `STATUS.md`: where the build is today.
 
