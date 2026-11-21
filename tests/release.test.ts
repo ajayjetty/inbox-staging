@@ -10,7 +10,9 @@ describe("the 200 tasks (task 190)", () => {
     const out = checkTasks();
     expect(out.problems).toEqual([]);
     expect(out.total).toBe(200);
-    expect(out.done + out.open.length).toBe(200);
+    expect(out.done + out.early + out.open.length).toBe(200);
+    // Only V1 (tasks 1 to 24) may be counted as done until its gate has passed: see VERSIONS.md.
+    expect(out.done).toBeLessThanOrEqual(24);
     // The ones not done are the ones that need the owner, a second machine, or Docker. Nothing else is left open.
     expect(out.open.every((n: number) => [173, 191, 196, 200].includes(n))).toBe(true);
     for (const e of out.explained) expect(e.why.length, `task ${e.number}`).toBeGreaterThan(60);

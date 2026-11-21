@@ -1,5 +1,7 @@
 # Changelog
 
+> **Superseded on 2026-11-21.** This was written before the quality standard and the version plan. Its task counts and the words "release candidate" claim more than has been verified. Only version 1 is being verified and it has not passed its gate. Read `VERSIONS.md` and `QUALITY-AUDIT.md` instead.
+
 Inbox has not been published. This file records what each stretch of the build added, in the order of the roadmap. The roadmap's months are targets on a plan; the work itself was done by a build session over a much shorter time, and every entry points at the tests that hold it. Nothing here has been used by a real team.
 
 ## 1.0.0, release candidate 1 (not published)

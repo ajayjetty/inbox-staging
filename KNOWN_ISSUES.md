@@ -83,3 +83,19 @@ Three of the 200 tasks are not ticked. Each needs something the build session di
 55. Task 191 (not done): the full manual test has not been walked from a clean clone on a second machine, because the build had one laptop. A clean clone of the private repository on that same laptop was installed from the lock file, passed its tests (560 passed, 5 skipped: the two analysis notebook tests need the optional Python folder a fresh clone does not have, and three need a Postgres server or the network) and started its demo, at the release candidate commit; that is not a second machine, and the steps of `MANUAL_TEST.md` say at the end which of them the build session walked.
 56. Task 196 (not done): no maintainer is named and no support is promised, because a person's name and a promise are the owner's to give and cannot be made up. `SUPPORT.md` says so in plain words and lists what the owner would fill in.
 
+## Fails the quality standard (audit of 2026-11-21)
+
+`QUALITY-AUDIT.md` has the detail and `quality/EVIDENCE.md` the commands. V1 has not passed its gate. In short:
+
+57. **Meaning is decided by word matching** in many places (stop requests, asking for a person, the "always a person" list, routing by words, thank-yous, automatic mail, the customer's language, search, the answer check). The owner's rule is that the model reads and code never decides by words. Not fixed: it needs the owner's ruling (check A4).
+58. **Rows are deleted for good** by erase-a-person, retention, removing example data and others: 27 delete statements. The owner's rule is that removal is a mark. Needs a ruling (K3).
+59. **Hard limits cut work off**: chat limits per caller and per account per day, message length, text length. Needs a ruling (J4).
+60. **Fourteen places swallow a failure into an empty value** with `.catch(() => ...)` (B5).
+61. **There is no CI.** Every "passes" in this repository means "passed on the build laptop" (C2, L3).
+62. **The audit trail records events, not the old and new value of each change** (J1). Model calls are recorded without the time they took (J2).
+63. **No real model has ever answered a question in this product.** There is no eval with written success criteria (C6, D1 to D4).
+64. **README claims are not mapped to proof** (L1). There is no `ARCHITECTURE.md` (A1), no `CODE_OF_CONDUCT.md` and no named maintainer (L6).
+65. **Not run at all**, because the tools are not installed: a history-wide secret scan (H1), a dead-code check (A3), a link check (L5), an automated accessibility check (M1), an SBOM (I4).
+66. **Several tests only read the source text** and would pass with the behaviour broken. They are listed in `QUALITY-AUDIT.md`.
+67. **Five December tasks were ticked against proof files that did not exist under those names.** The tests were in other files; the task lines now say which.
+

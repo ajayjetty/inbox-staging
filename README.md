@@ -1,5 +1,7 @@
 # Inbox
 
+> **Status, 2026-11-21: not ready to rely on.** Only version 1 (one command, three channels, a draft that waits for a yes) is being verified, and it has **not** passed its quality gate: see `QUALITY-AUDIT.md`. Everything else described below exists as code that was built early and has not been verified. The claims on this page have not yet been checked one by one against proof. Read `VERSIONS.md` first.
+
 An open-source AI customer service desk. MIT licensed. Working name.
 
 One place for customer conversations from **website chat, email and text**, with other messaging channels as plug-ins. The website chat answers visitors from your own knowledge articles. For email and text, the model drafts a reply and a person sends it, edits it or throws it away. A person can take any chat over from the AI.

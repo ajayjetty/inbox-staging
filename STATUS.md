@@ -1,5 +1,27 @@
 # STATUS
 
+## Progress by version
+
+| Version | Tasks | Gate | State on 2026-11-21 |
+|---|---|---|---|
+| **V1** one command, honest, safe | 1 to 24 | QUALITY level 2 | **Built, gate NOT passed.** Level 1: 7 of 19 checks fail, 5 not verified. Audit: `QUALITY-AUDIT.md` |
+| V2 working desk, answer quality, hand-off | 25 to 76 | level 2 | Built early. Not verified. Does not count |
+| V3 channels, actions, analytics, controls | 77 to 156 | level 2, some of 3 | Built early. Not verified. Does not count |
+| V4 platform, scale, 1.0 | 157 to 200 | level 3 | Built early. Not verified. Does not count |
+
+**Counted as done: 24 tasks, all in V1, pending the gate.** No tag for a passed version exists. The tag `v1.0.0-rc.1` predates this plan and should be removed (see `VERSIONS.md`).
+
+**Now:** fixing V1's failures, worst first, in the order at the end of `QUALITY-AUDIT.md`. No V2 work and nothing from `TASKS-NEXT.md` until V1 passes.
+
+**Gate items for V1 (need the owner; not skipped, blocking):**
+1. Rulings on four conflicts between the product and the owner's rules: word matching (A4), deleting rows (K3), hard limits (J4), chat answers without a yes (F4). `QUALITY-AUDIT.md`, first table.
+2. A model key, for the first real-model run and an eval with written criteria.
+3. The owner's hand test of `MANUAL_TEST.md` steps 1 to 19.
+4. An owner's word list for the real-name sweep.
+
+Everything below this line was written before the version plan. Where it says "done" or "proven" for anything after task 24, read "built early, not verified".
+
+
 Last updated: 2026-11-21
 
 Inbox (working name) is an open-source (MIT) AI customer service desk: website chat, email and text in one list; the model drafts; a person sends. This file lets another person or AI continue from this repo alone. Private backup: `ajayjetty/inbox-staging` (checked PRIVATE). Nothing public exists; publishing is the owner's yes.
@@ -99,8 +121,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- `TASKS-NEXT.md`, task 207: rate limits kept in the database when a Postgres server is used, so more than one process shares them (it needs the limiter to become something that can wait on the database, at about a dozen call sites, and a Postgres server to prove it on: see the hand-over note for how to start one). Then 210 to 212, then 214, 215, 217, 218, and 221 onward. Done so far from the next list: 201 to 206, 208, 209, 213, 216, 219, 220. Skip 231 to 240 (they need the owner, a key or a host).
-- For the owner: `docs/release/1.0-rc.md` is the one page to read. Three tasks of the first 200 wait on you: run Docker once (173), walk the manual test on a second machine (191), name a maintainer (196).
+- V1 audit fixes that need no ruling, in this order: a CI workflow (C2); the 14 silent catches (B5); `ARCHITECTURE.md` (A1); `quality/CLAIMS.md` with every README claim, and a README cut to what is proven (L1, L2); more tests so that removing the approval check turns more than one red (F4); `CODE_OF_CONDUCT.md`; a check of `.env.example` against the code (L4); time taken on model calls and a command that prints them (J2). Each gets a line in `quality/EVIDENCE.md`.
 
 ## Skipped because they need a key, a carrier or the owner
 
