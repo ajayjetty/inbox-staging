@@ -8,7 +8,7 @@ Staff can pick **English** or **Spanish** from the menu at the top of the desk. 
 
 How it works: the English label is the text in the code, and Spanish is a table from the English words to Spanish (`public/i18n.js`). A label with no entry stays in English. Only fixed labels written in the code pass through the table; nothing a customer or a colleague wrote is ever looked up in it.
 
-**Coverage, as measured by a test, not guessed:** 117 of 238 fixed labels in the screen code have a Spanish entry, plus the fixed text of the page itself (tabs, filters, column heads, the keyboard list). That covers the working screens: the list, a conversation, replying, customers, the knowledge page and most of People and security. Still English: most of Setup, sentences that are built with a number or a name in them ("3 messages", "Ticket 41 was merged into this one"), error messages from the server, the reports' chart titles, and the alerts.
+**Coverage, as measured by a test, not guessed:** 119 of 240 fixed labels in the screen code have a Spanish entry, plus the fixed text of the page itself (tabs, filters, column heads, the keyboard list). That covers the working screens: the list, a conversation, replying, customers, the knowledge page and most of People and security. Still English: most of Setup, sentences that are built with a number or a name in them ("3 messages", "Ticket 41 was merged into this one"), error messages from the server, the reports' chart titles, and the alerts.
 
 The Spanish was written by the build session and has not been read by a native speaker.
 

@@ -13,8 +13,8 @@ Same rules as before. Each task has a proof. A task is ticked when the proof exi
 - [x] 205. [code] A longer minimum for visitor keys, and a refusal of weak ones. From security finding F9. Proof: test.
 - [x] 206. [code] A time on inbound mail signatures, so a captured post cannot be replayed later. From security finding F10. Proof: test that an old signed post is refused.
 - [ ] 207. [code] Rate limits kept in the database when a Postgres server is used, so more than one process shares them. From security finding F12 and known issue 18. Proof: test with two limiters on one database.
-- [ ] 208. [code] An API key that may write articles only as drafts. From security finding F20. Proof: test that such a key cannot make an article live.
-- [ ] 209. [code] An end date on API keys, and a list of what each key did. From known issue 44. Proof: test.
+- [x] 208. [code] An API key that may write articles only as drafts. From security finding F20. Proof: test that such a key cannot make an article live.
+- [x] 209. [code] An end date on API keys, and a list of what each key did. From known issue 44. Proof: test.
 - [ ] 210. [code] The rest of the desk's labels through the label table, with sentences that carry a number or a name. From known issue 52. Proof: the coverage test at 100 percent of fixed labels.
 - [ ] 211. [code] Server messages (refusals, errors) in the language the person chose. From accessibility finding 16. Proof: test in two languages.
 - [ ] 212. [test] The accessibility walk repeated on the public chat, the plain chat page and the help page. Proof: findings added to `docs/accessibility.md`.

@@ -23,7 +23,13 @@ import { makeDraft } from "./answerer";
 import { emitLater } from "./events";
 import type { Staff } from "./auth";
 
-export const SCOPES = ["read", "write"] as const;
+/**
+ * What a key may do. `write` may do everything the API offers. `draft_only` may file messages, add notes and leave
+ * drafted replies, and may write articles only as drafts: it cannot make an article live, change a live one, or take
+ * one down. Live articles are what the website chat answers from, so a key that cannot touch them cannot put words in
+ * the chat's mouth, even if it is stolen.
+ */
+export const SCOPES = ["read", "write", "draft_only"] as const;
 export type Scope = (typeof SCOPES)[number];
 type Key = { id: number; accountId: number; name: string; scopes: string[]; createdBy: number };
 
@@ -33,19 +39,21 @@ const KEY_RE = /^ibx_(\d{1,9})_([A-Za-z0-9_-]{43})$/;
 /** Make a key. The key itself is returned once, here, and only its hash is kept. */
 export async function createApiKey(staff: Staff, input: Record<string, unknown>): Promise<{ ok: boolean; why?: string; id?: number; key?: string }> {
   const name = String(input.name ?? "").trim().slice(0, 80);
+  const days = input.expiresInDays == null || input.expiresInDays === "" ? null : Math.round(Number(input.expiresInDays));
+  if (days != null && !(days >= 1 && days <= 3650)) return { ok: false, why: "A key can end in 1 to 3650 days, or leave it empty for a key with no end date." };
   const scopes = [...new Set((Array.isArray(input.scopes) ? input.scopes : ["read"]).map(String))].filter((s) => (SCOPES as readonly string[]).includes(s)).sort();
   if (!name) return { ok: false, why: "Give the key a name that says what uses it." };
   if (!scopes.length) return { ok: false, why: `Pick what the key may do: ${SCOPES.join(", ")}.` };
   const key = `ibx_${staff.accountId}_${crypto.randomBytes(32).toString("base64url")}`;
   const id = await withAccount(staff.accountId, async (q) => {
-    const row = (await q.query<{ id: number }>(`INSERT INTO api_keys (account_id, name, key_hash, hint, scopes, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [staff.accountId, name, hashKey(key), key.slice(-4), scopes, staff.userId])).rows[0];
-    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "api_key_created", null, { keyId: row.id, name, scopes });
+    const row = (await q.query<{ id: number }>(`INSERT INTO api_keys (account_id, name, key_hash, hint, scopes, created_by, expires_at) VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::int IS NULL THEN NULL ELSE now() + interval '1 day' * $7::int END) RETURNING id`, [staff.accountId, name, hashKey(key), key.slice(-4), scopes, staff.userId, days])).rows[0];
+    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "api_key_created", null, { keyId: row.id, name, scopes, expiresInDays: days });
     return row.id;
   });
   return { ok: true, id, key };
 }
 export async function listApiKeys(staff: Staff) {
-  return (await withAccount(staff.accountId, (q) => q.query(`SELECT id, name, hint, scopes, created_at, last_used_at, revoked_at FROM api_keys ORDER BY id`))).rows;
+  return (await withAccount(staff.accountId, (q) => q.query(`SELECT id, name, hint, scopes, created_at, last_used_at, revoked_at, expires_at, (expires_at IS NOT NULL AND expires_at <= now()) AS expired FROM api_keys ORDER BY id`))).rows;
 }
 export async function revokeApiKey(staff: Staff, id: number): Promise<{ ok: boolean; why?: string }> {
   return withAccount(staff.accountId, async (q) => {
@@ -53,6 +61,16 @@ export async function revokeApiKey(staff: Staff, id: number): Promise<{ ok: bool
     if (!row) return { ok: false, why: "There is no such key, or it is already switched off." };
     await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "api_key_revoked", null, { keyId: id });
     return { ok: true };
+  });
+}
+
+/** What one key wrote, newest first, from the audit trail: every write through the API carries the key's id. */
+export async function apiKeyActivity(staff: Staff, id: number): Promise<{ ok: boolean; why?: string; name?: string; activity?: Array<{ at: string; action: string; conversationId: number | null; detail: Record<string, unknown> }> }> {
+  return withAccount(staff.accountId, async (q) => {
+    const key = (await q.query<{ name: string }>(`SELECT name FROM api_keys WHERE id = $1`, [id])).rows[0];
+    if (!key) return { ok: false, why: "There is no such key." };
+    const rows = (await q.query(`SELECT at, action, conversation_id, detail FROM audit WHERE detail->>'keyId' = $1 AND NOT erased ORDER BY id DESC LIMIT 200`, [String(id)])).rows;
+    return { ok: true, name: key.name, activity: rows.map((r) => ({ at: new Date(r.at).toISOString(), action: r.action, conversationId: r.conversation_id, detail: r.detail })) };
   });
 }
 
@@ -70,13 +88,13 @@ async function keyOf(req: Request): Promise<Key> {
   const ip = req.ip || req.socket?.remoteAddress || "unknown", now = Date.now();
   const recent = (wrongKeys.get(ip) ?? []).filter((t) => t > now - WRONG_WINDOW);
   if (recent.length >= WRONG_MAX) throw new ApiError(429, "too_many_requests", "Too many requests with a wrong key. Wait a few minutes.");
-  const refuse = () => { recent.push(now); wrongKeys.set(ip, recent); if (wrongKeys.size > 20_000) wrongKeys.clear(); return new ApiError(401, "unauthorized", "Send a key in the Authorization header: Bearer <key>. This key is missing, wrong or switched off."); };
+  const refuse = () => { recent.push(now); wrongKeys.set(ip, recent); if (wrongKeys.size > 20_000) wrongKeys.clear(); return new ApiError(401, "unauthorized", "Send a key in the Authorization header: Bearer <key>. This key is missing, wrong, switched off or past its end date."); };
   const given = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ""))?.[1] ?? "";
   const m = KEY_RE.exec(given);
   if (!m) throw refuse();
   const accountId = Number(m[1]);
   const row = (await withAccount(accountId, (q) => q.query<{ id: number; name: string; scopes: string[]; created_by: number }>(
-    `UPDATE api_keys SET last_used_at = now() WHERE key_hash = $1 AND revoked_at IS NULL RETURNING id, name, scopes, created_by`, [hashKey(given)]))).rows[0];
+    `UPDATE api_keys SET last_used_at = now() WHERE key_hash = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()) RETURNING id, name, scopes, created_by`, [hashKey(given)]))).rows[0];
   if (!row) throw refuse();
   return { id: row.id, accountId, name: row.name, scopes: row.scopes, createdBy: row.created_by };
 }
@@ -222,8 +240,15 @@ export const API_ROUTES: ApiRoute[] = [
 
 const accountName = async (accountId: number): Promise<string> => (await import("./inbound")).accountById(accountId).then((a) => a?.name ?? "");
 async function saveAndRead(key: Key, id: number | undefined, req: Request) {
-  const title = text(req.body?.title, "title", 200), body = text(req.body?.body, "body", 200_000), state = req.body?.state ?? "live";
+  const draftOnly = !key.scopes.includes("write");
+  const title = text(req.body?.title, "title", 200), body = text(req.body?.body, "body", 200_000), state = req.body?.state ?? (draftOnly ? "draft" : "live");
   if (state !== "live" && state !== "draft") throw bad('state must be "live" or "draft".');
+  if (draftOnly) {
+    // A key that may write only drafts cannot change what customers are told: not by making an article live, and not
+    // by editing or taking down one that already is.
+    if (state === "live") throw new ApiError(403, "forbidden", "This key may write articles only as drafts. A person makes an article live in the desk.");
+    if (id && (await listArticles(key.accountId)).find((x: any) => x.id === id)?.state === "live") throw new ApiError(403, "forbidden", "This key may not change an article that is live. A person edits it in the desk.");
+  }
   const saved = await saveArticle(key.accountId, { id, title, body, state, source: id ? undefined : "api" }, `API key: ${key.name}`);
   await audit(key.accountId, { kind: "system" }, "article_saved", null, { articleId: saved, via: "api", keyId: key.id });
   return art((await listArticles(key.accountId)).find((x: any) => x.id === saved));
@@ -236,7 +261,8 @@ export function registerPublicApi(app: Express): void {
       const fail = (e: ApiError) => res.status(e.status).json({ error: { code: e.code, message: e.message } });
       try {
         const key = await keyOf(req);
-        if (!key.scopes.includes(r.scope)) return fail(new ApiError(403, "forbidden", `This key may not ${r.scope}. Make a key that may.`));
+        const may = r.scope === "read" ? key.scopes.includes("read") : key.scopes.includes("write") || key.scopes.includes("draft_only");
+        if (!may) return fail(new ApiError(403, "forbidden", `This key may not ${r.scope}. Make a key that may.`));
         if (!apiLimiters.perKey.allow(String(key.id), key.accountId)) return fail(new ApiError(429, "too_many_requests", "Too many requests. This key may make 300 a minute."));
         res.status(r.status ?? 200).json(await r.run({ key, req }));
       } catch (e) {

@@ -6,7 +6,7 @@ Read conversations, customers and knowledge articles; write articles; file a cus
 
 This API cannot send anything to a customer. A reply left here is a draft that waits in the desk for a person's yes.
 
-Each key belongs to one account and sees only that account. A key is made in the desk under People and security, is shown once, and may `read`, `write` or both. A key may make 300 requests a minute. Request bodies are JSON, up to 200 kB.
+Each key belongs to one account and sees only that account. A key is made in the desk under People and security, is shown once, and may `read`, `write`, or `draft_only`: a `draft_only` key may do what a writing key does except change what customers are told (it can write articles only as drafts, and cannot touch a live one). A key can be given an end date. A key may make 300 requests a minute. Request bodies are JSON, up to 200 kB.
 
 ## Calling it
 

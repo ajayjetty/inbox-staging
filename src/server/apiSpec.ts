@@ -79,7 +79,7 @@ export function buildSpec(): S {
     openapi: "3.0.3",
     info: {
       title: "Inbox API", version: "1.0.0", license: { name: "MIT" },
-      description: "Read conversations, customers and knowledge articles; write articles; file a customer's message from another system; add an internal note; leave a drafted reply.\n\nThis API cannot send anything to a customer. A reply left here is a draft that waits in the desk for a person's yes.\n\nEach key belongs to one account and sees only that account. A key is made in the desk under People and security, is shown once, and may `read`, `write` or both. A key may make 300 requests a minute. Request bodies are JSON, up to 200 kB.",
+      description: "Read conversations, customers and knowledge articles; write articles; file a customer's message from another system; add an internal note; leave a drafted reply.\n\nThis API cannot send anything to a customer. A reply left here is a draft that waits in the desk for a person's yes.\n\nEach key belongs to one account and sees only that account. A key is made in the desk under People and security, is shown once, and may `read`, `write`, or `draft_only`: a `draft_only` key may do what a writing key does except change what customers are told (it can write articles only as drafts, and cannot touch a live one). A key can be given an end date. A key may make 300 requests a minute. Request bodies are JSON, up to 200 kB.",
     },
     servers: [{ url: API_BASE, description: "On your own install" }],
     tags: [{ name: "conversations" }, { name: "customers" }, { name: "articles" }],

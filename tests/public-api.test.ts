@@ -198,6 +198,76 @@ describe("keys", () => {
   });
 });
 
+describe("a key that may write only drafts, a key with an end date, and what a key did (tasks 208 and 209)", () => {
+  let draftKey = "", draftKeyId = 0;
+  it("a drafts-only key can file a message, add a note and leave a draft reply, and can write an article only as a draft", async () => {
+    const made = await makeKey(t.cookieA, "Website helper", ["draft_only"]);
+    draftKey = made.key; draftKeyId = made.id;
+    const filed = await api(draftKey, "post", "/conversations", { channel: "email", external_id: "draft-only-1", message: "Do you ship parts?", customer: { email: "drafts.only@example.com" } });
+    expect(filed.status).toBe(201);
+    expect((await api(draftKey, "post", `/conversations/${filed.body.conversation_id}/notes`, { body: "Seen on the old form." })).status).toBe(201);
+    expect((await api(draftKey, "post", `/conversations/${filed.body.conversation_id}/drafts`, { body: "Yes, within the country." })).status).toBe(201);
+    // It was not asked to read, so it may not.
+    expect((await api(draftKey, "get", "/conversations")).status).toBe(403);
+    // An article with no state named is made as a draft by this key, not live.
+    const made2 = await api(draftKey, "post", "/articles", { title: "Free shipping", body: "Everything ships free, always." });
+    expect(made2.status).toBe(201);
+    expect(made2.body).toMatchObject({ state: "draft", version: 1 });
+    expect((await api(draftKey, "put", `/articles/${made2.body.id}`, { title: "Free shipping", body: "Everything ships free, always, everywhere.", state: "draft" })).body).toMatchObject({ state: "draft", version: 2 });
+  });
+
+  it("it cannot change what customers are told: not by making an article live, editing a live one, or taking one down", async () => {
+    const mine = (await t.rowsA<{ id: number }>(`SELECT id FROM articles WHERE title = 'Free shipping'`))[0].id;
+    const live = (await t.rowsA<{ id: number; body: string }>(`SELECT id, body FROM articles WHERE state = 'live' AND title = 'Returns'`))[0];
+    const tries: Array<[string, string, unknown]> = [
+      ["post", "/articles", { title: "Free bikes", body: "All bikes are free today.", state: "live" }],
+      ["put", `/articles/${mine}`, { title: "Free shipping", body: "Everything ships free, always.", state: "live" }],
+      ["put", `/articles/${live.id}`, { title: "Returns", body: "No returns, ever.", state: "live" }],
+      ["put", `/articles/${live.id}`, { title: "Returns", body: "You can return an unused item within 30 days.", state: "draft" }], // taking a live one down
+      ["put", `/articles/${live.id}`, { title: "Returns", body: "No returns, ever." }],
+    ];
+    for (const [method, path, body] of tries) { const res = await api(draftKey, method, path, body); expect(res.status, `${method} ${path} ${JSON.stringify(body)}`).toBe(403); expect(res.body.error.code).toBe("forbidden"); }
+    expect((await t.rowsA<{ state: string; body: string }>(`SELECT state, body FROM articles WHERE id = $1`, [live.id]))[0]).toEqual({ state: "live", body: live.body });
+    expect((await t.rowsA(`SELECT 1 FROM articles WHERE title = 'Free bikes'`)).length).toBe(0);
+    // The chat still says what the live article says, and knows nothing of the draft.
+    t.limiters.chat.reset();
+    const asked = (await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: "drafts-only-visitor-0001", message: "Can I return an unused item?" })).body;
+    expect(asked.reply).toMatch(/30 days/);
+    t.limiters.chat.reset();
+    expect((await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: "drafts-only-visitor-0002", message: "Does everything ship free, always?" })).body.source).toBeNull();
+    // A person makes the draft live in the desk; a key that may write anything still can through the API.
+    expect((await api(keys.both, "put", `/articles/${mine}`, { title: "Free shipping", body: "Orders over 50 dollars ship free.", state: "live" })).body.state).toBe("live");
+  });
+
+  it("what a key wrote can be listed, newest first, for that account's admins only", async () => {
+    const out = (await t.call(t.cookieA, `/api/desk/api-keys/${draftKeyId}/activity`)).body;
+    expect(out).toMatchObject({ ok: true, name: "Website helper" });
+    // Everything it wrote, and at the end the making of the key itself. The refused tries wrote nothing, so they are not here.
+    expect(out.activity.map((r: any) => r.action)).toEqual(["article_saved", "article_saved", "draft_made", "note_added", "message_in", "api_key_created"]);
+    expect(out.activity.every((r: any) => r.detail.keyId === draftKeyId)).toBe(true);
+    expect(out.activity.find((r: any) => r.action === "message_in").conversationId).toBeGreaterThan(0);
+    expect((await t.call(t.cookieB, `/api/desk/api-keys/${draftKeyId}/activity`)).body).toMatchObject({ ok: false, why: "There is no such key." });
+    const { refusal } = await import("../src/server/roles");
+    expect(refusal("agent", "GET", `/api-keys/${draftKeyId}/activity`)).toBeTruthy();
+  });
+
+  it("a key with an end date stops working when it passes, and a key with none does not", async () => {
+    expect(await makeKey(t.cookieA, "Bad", ["read"]).then(() => t.call(t.cookieA, "/api/desk/api-keys", { name: "Bad", scopes: ["read"], expiresInDays: 0 })).then((r) => r.body)).toMatchObject({ ok: false });
+    expect((await t.call(t.cookieA, "/api/desk/api-keys", { name: "Bad", scopes: ["read"], expiresInDays: 99999 })).body).toMatchObject({ ok: false });
+    const made = (await t.call(t.cookieA, "/api/desk/api-keys", { name: "For the migration week", scopes: ["read"], expiresInDays: 7 })).body;
+    expect((await api(made.key, "get", "/articles")).status).toBe(200);
+    const listed = (await t.call(t.cookieA, "/api/desk/api-keys")).body.keys.find((k: any) => k.id === made.id);
+    expect(listed.expired).toBe(false);
+    expect(Math.round((new Date(listed.expires_at).getTime() - Date.now()) / 86400_000)).toBe(7);
+    // Eight days on (the end date is moved into the past, which is the same thing to the server).
+    await t.rowsA(`UPDATE api_keys SET expires_at = now() - interval '1 day' WHERE id = $1`, [made.id]);
+    expect((await api(made.key, "get", "/articles")).status).toBe(401);
+    (await import("../src/server/publicApi")).resetWrongKeysForTests();
+    expect((await t.call(t.cookieA, "/api/desk/api-keys")).body.keys.find((k: any) => k.id === made.id).expired).toBe(true);
+    expect((await api(keys.read, "get", "/articles")).status).toBe(200); // no end date: still working
+  });
+});
+
 describe("what the calls do", () => {
   it("lists page by page with next_after, and filters", async () => {
     const all: number[] = [];

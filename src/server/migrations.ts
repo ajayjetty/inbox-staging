@@ -162,11 +162,17 @@ async function lookupIndexes(db: Raw): Promise<void> {
   `);
 }
 
+/** Step 5: an end date on API keys. */
+async function keyExpiry(db: Raw): Promise<void> {
+  await db.exec(`ALTER TABLE api_keys ADD COLUMN expires_at timestamptz`);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
   { version: 3, name: "the customer's language on a conversation; the checked text behind a translated draft", up: languageColumns },
   { version: 4, name: "indexes for looking things up by conversation, found wanting by the first load test", up: lookupIndexes },
+  { version: 5, name: "an end date on API keys", up: keyExpiry },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 
