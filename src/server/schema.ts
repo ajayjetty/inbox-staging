@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms", "model_calls",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms", "model_calls", "suppressions",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -226,7 +226,11 @@ CREATE TABLE IF NOT EXISTS audit (
   actor text NOT NULL,
   action text NOT NULL,
   conversation_id int,
-  detail jsonb NOT NULL DEFAULT '{}'::jsonb
+  detail jsonb NOT NULL DEFAULT '{}'::jsonb,
+  detail_text text,
+  prev_hash text,
+  hash text,
+  erased boolean NOT NULL DEFAULT false
 );
 CREATE TABLE IF NOT EXISTS alerts (
   id serial PRIMARY KEY,
@@ -490,6 +494,14 @@ CREATE TABLE IF NOT EXISTS model_calls (
   input_tokens int NOT NULL DEFAULT 0,
   output_tokens int NOT NULL DEFAULT 0,
   at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS suppressions (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  channel text NOT NULL,
+  address_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (account_id, channel, address_hash)
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

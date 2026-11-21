@@ -57,6 +57,26 @@ describe("the wall between accounts", () => {
     for (const table of WALLED_TABLES) expect(forced, table).toContain(table);
   });
 
+  it("catches a new table that was added without row rules (task 152)", async () => {
+    const { sys } = await import("../src/server/db");
+    const { WALLED_TABLES } = await import("../src/server/schema");
+    const check = async () => {
+      const named = (await sys((q) => q.query<{ table_name: string }>(`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'account_id'`))).rows.map((r) => r.table_name);
+      const forced = (await sys((q) => q.query<{ relname: string }>(`SELECT relname FROM pg_class WHERE relrowsecurity AND relforcerowsecurity`))).rows.map((r) => r.relname);
+      const open = ["channel_lines", "sessions", "sso_configs", "sso_states", "users"];
+      return { notListed: named.filter((n) => !(WALLED_TABLES as readonly string[]).includes(n) && !open.includes(n)), listedButOpen: WALLED_TABLES.filter((n) => !forced.includes(n)) };
+    };
+    expect(await check()).toEqual({ notListed: [], listedButOpen: [] });
+    // Someone adds a table that holds account data and forgets the rules: the same check now names it.
+    await sys((q) => q.query(`CREATE TABLE forgotten_notes (id serial PRIMARY KEY, account_id int NOT NULL, body text)`));
+    try { expect((await check()).notListed).toEqual(["forgotten_notes"]); }
+    finally { await sys((q) => q.query(`DROP TABLE forgotten_notes`)); }
+    // And a table on the list whose rules were switched off is named too.
+    await sys((q) => q.query(`ALTER TABLE suppressions NO FORCE ROW LEVEL SECURITY`));
+    try { expect((await check()).listedButOpen).toEqual(["suppressions"]); }
+    finally { await sys((q) => q.query(`ALTER TABLE suppressions FORCE ROW LEVEL SECURITY`)); }
+  });
+
   it("holds at the staff API: a person in account A cannot open, reply to or approve anything of account B", async () => {
     const bConv = (await t.rowsB<{ id: number }>(`SELECT id FROM conversations LIMIT 1`))[0].id;
     const bDraft = (await t.rowsB<{ id: number }>(`SELECT id FROM drafts WHERE status = 'waiting' LIMIT 1`))[0].id;

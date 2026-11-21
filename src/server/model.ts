@@ -72,6 +72,10 @@ async function record(meter: Meter | undefined, input: unknown, output: unknown)
 
 export async function callModel(system: string, messages: Array<{ role: "user" | "assistant"; content: string }>, maxTokens: number, meter?: Meter): Promise<string> {
   const f = fetchForTests ?? fetch;
+  // A second net: nothing shaped like a card, bank account or ID number goes to a model, wherever the text came from.
+  const { redact } = await import("./privacy");
+  messages = messages.map((m) => ({ ...m, content: redact(m.content).text }));
+  system = redact(system).text;
   if (ENV.modelProvider === "anthropic") {
     const resp = await f("https://api.anthropic.com/v1/messages", {
       method: "POST", signal: AbortSignal.timeout(60_000),

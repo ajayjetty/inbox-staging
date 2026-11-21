@@ -12,3 +12,9 @@ export async function sendDueAll(now = new Date()): Promise<void> {
 export async function pollAllAccounts(): Promise<void> {
   for (const a of await accounts()) await pollAll(a.id).catch((e) => console.error(`[mailbox] account ${a.id}: ${(e as Error)?.message}`));
 }
+
+/** Once a day: delete conversations older than each account keeps them. */
+export async function retentionAll(now = new Date()): Promise<void> {
+  const { applyRetention } = await import("./privacy");
+  for (const a of await accounts()) await applyRetention(a.id, now).catch((e) => console.error(`[retention] account ${a.id}: ${(e as Error)?.message}`));
+}

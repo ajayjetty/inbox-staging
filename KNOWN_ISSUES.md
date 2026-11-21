@@ -50,3 +50,11 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 33. **No maintainer or security contact is named** in `SECURITY.md` yet.
 34. **Publishing is your yes.** Only the private backup exists.
 35. The planning note on file says the inbox is a module inside the CRM product and that only the owner names open-source projects. This repo was started on the order relayed to the build session. If that order was not yours, say so.
+
+## Privacy tools (August)
+
+36. **The audit chain cannot see rows cut off the end of the trail.** It finds a changed, removed or blanked row in the middle. To catch a shortened trail, keep the `head` value from an export somewhere else and compare. Someone with full database access and the code could also rebuild the whole chain; the check is against quiet edits, not against an owner of the machine.
+37. **Hiding of personal data is narrow on purpose.** It removes card numbers (by the card check digit), international bank account numbers, United States social security numbers and card security codes written next to the word for them. It does not remove names, street addresses, dates of birth, ID numbers of other countries, or anything inside an attached file or a picture. It will miss a card number split across two messages.
+38. **Deleting a person** removes their conversations, messages, notes, files, agreement records and waiting mail, and blanks the audit rows about those conversations. It does not reach backups, copies already sent to a webhook or an outside system, a mailbox on the mail provider, or the model provider's own logs. Model call counts stay, with no link to the conversation.
+39. **Retention** runs once a day while the server is up, 500 conversations per account per run, and only counts time since the last message on a solved or closed conversation.
+40. **A data folder made by an older version does not gain new columns.** The schema is created only when missing. Start from a fresh data folder until upgrades are built (October tasks).

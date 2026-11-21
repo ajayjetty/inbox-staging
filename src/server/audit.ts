@@ -1,4 +1,5 @@
 /** The audit trail: who did what, and when. Written in the same transaction as the thing it records where possible. */
+import { createHash } from "node:crypto";
 import { withAccount, type Q } from "./db";
 
 export type Actor = { kind: "person"; userId: number } | { kind: "model" } | { kind: "customer" } | { kind: "system" };
@@ -18,9 +19,69 @@ export type AuditAction =
   | "person_added" | "role_changed" | "person_deactivated" | "signed_out_everywhere" | "two_step_on" | "two_step_off" | "sso_saved" | "session_rules_saved" | "refused_by_role"
   | "retention_deleted" | "person_deleted" | "person_exported" | "audit_exported";
 
+/** What a row's hash covers: the row before it, and everything the row says. */
+export function rowHash(prev: string | null, r: { accountId: number; at: string; actor: string; action: string; conversationId: number | null; detailText: string }): string {
+  return createHash("sha256").update([prev ?? "start", r.accountId, r.at, r.actor, r.action, r.conversationId ?? "", r.detailText].join("\u001f")).digest("hex");
+}
+
+/**
+ * Write one row. Each row carries the hash of the row before it in the same account, so a row that is later
+ * changed, or removed from the middle, no longer fits the chain and `verifyAudit` says where.
+ */
 export async function auditIn(q: Q, accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {
-  await q.query(`INSERT INTO audit (account_id, actor, action, conversation_id, detail) VALUES ($1,$2,$3,$4,$5)`,
-    [accountId, actorText(actor), action, conversationId, JSON.stringify(detail)]);
+  const prev = (await q.query<{ hash: string | null }>(`SELECT hash FROM audit ORDER BY id DESC LIMIT 1`)).rows[0]?.hash ?? null;
+  const at = new Date().toISOString(), detailText = JSON.stringify(detail), who = actorText(actor);
+  await q.query(`INSERT INTO audit (account_id, at, actor, action, conversation_id, detail, detail_text, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [accountId, at, who, action, conversationId, detailText, detailText, prev, rowHash(prev, { accountId, at, actor: who, action, conversationId, detailText })]);
+}
+
+export type AuditCheck = { ok: boolean; rows: number; erased: number; head: string | null; firstBadId?: number; why?: string };
+
+/**
+ * Walk the chain from the first row and check every link. A row erased on purpose (a person's data was deleted, or
+ * a conversation passed its retention time) keeps its hash and its place, and must be named by the erasure event
+ * that blanked it. What this cannot see: rows cut off the END of the trail. Keep the `head` value from an export
+ * somewhere else, and a shorter trail will no longer end in it.
+ */
+export async function verifyAudit(accountId: number): Promise<AuditCheck> {
+  return withAccount(accountId, async (q) => {
+    const rows = (await q.query(`SELECT id, at, actor, action, conversation_id, detail, detail_text, prev_hash, hash, erased FROM audit ORDER BY id`)).rows;
+    const allowed = new Set<number>();
+    for (const r of rows) if (r.action === "person_deleted" || r.action === "retention_deleted") for (const id of (r.detail?.auditRows ?? []) as number[]) allowed.add(id);
+    let prev: string | null = null, erased = 0;
+    for (const r of rows) {
+      const bad = (why: string): AuditCheck => ({ ok: false, rows: rows.length, erased, head: null, firstBadId: r.id, why });
+      if ((r.prev_hash ?? null) !== prev) return bad("this row does not follow the row before it: a row was removed or changed");
+      if (r.erased) {
+        if (!allowed.has(r.id)) return bad("this row was blanked, but no erasure on record names it");
+        erased++;
+      } else {
+        const at = new Date(r.at).toISOString();
+        if (r.hash !== rowHash(prev, { accountId, at, actor: r.actor, action: r.action, conversationId: r.conversation_id, detailText: r.detail_text ?? "" })) return bad("this row was changed after it was written");
+        // The readable copy of the detail must say the same as the hashed text.
+        if (JSON.stringify(sortKeys(r.detail)) !== JSON.stringify(sortKeys(JSON.parse(r.detail_text ?? "{}")))) return bad("this row's detail was changed after it was written");
+      }
+      prev = r.hash;
+    }
+    return { ok: true, rows: rows.length, erased, head: prev };
+  });
+}
+function sortKeys(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(sortKeys);
+  if (v && typeof v === "object") return Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])]));
+  return v;
+}
+
+/** Blank the detail of audit rows that hold a person's data. The rows keep their place and their hash. Returns the ids. */
+export async function blankAuditRows(q: Q, conversationIds: number[]): Promise<number[]> {
+  if (!conversationIds.length) return [];
+  return (await q.query<{ id: number }>(`UPDATE audit SET detail = '{"erased":true}'::jsonb, detail_text = NULL, erased = true WHERE conversation_id = ANY($1::int[]) AND NOT erased RETURNING id`, [conversationIds])).rows.map((r) => r.id).sort((a, b) => a - b);
+}
+
+/** The whole trail with its hashes, for keeping somewhere else. */
+export async function exportAudit(accountId: number): Promise<{ head: string | null; rows: Array<Record<string, unknown>> }> {
+  const rows = (await withAccount(accountId, (q) => q.query(`SELECT id, at, actor, action, conversation_id, detail, prev_hash, hash, erased FROM audit ORDER BY id`))).rows;
+  return { head: rows.length ? rows[rows.length - 1].hash : null, rows };
 }
 
 export async function audit(accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {

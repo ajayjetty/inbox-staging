@@ -1,6 +1,7 @@
 /** The staff API: everything the inbox screen calls. Every address here needs a signed-in person. */
 import type { Express, Request, Response } from "express";
-import { audit, auditFor } from "./audit";
+import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
+import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
 import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed } from "./auth";
 import { ROLE_LABEL, ROLES, RULES, type Role } from "./roles";
 import { addPerson, changePerson, listPeople, saveSessionRules, sessionRules, signOutPerson, twoStepConfirm, twoStepDisable, twoStepStart } from "./people";
@@ -256,6 +257,12 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/review-samples", wrap(async (req, res) => res.json({ samples: await listSamples(req.staff), scores: await sampleScores(req.staff) })));
   app.post("/api/desk/review-samples", wrap(async (req, res) => res.json(await sampleAnswers(req.staff, req.body?.count))));
   app.post("/api/desk/review-samples/:id", wrap(async (req, res) => res.json(await scoreSample(req.staff, idOf(req), String(req.body?.verdict ?? ""), String(req.body?.note ?? "")))));
+  app.get("/api/desk/audit/verify", wrap(async (req, res) => res.json(await verifyAudit(req.staff.accountId))));
+  app.get("/api/desk/audit/export", wrap(async (req, res) => { const out = await exportAudit(req.staff.accountId); await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "audit_exported", null, { rows: out.rows.length }); res.set("Content-Disposition", 'attachment; filename="inbox-audit.json"').json(out); }));
+  app.get("/api/desk/retention", wrap(async (req, res) => res.json({ days: (await withAccount(req.staff.accountId, (q) => q.query<{ retention_days: number | null }>(`SELECT retention_days FROM account_settings LIMIT 1`))).rows[0]?.retention_days ?? null })));
+  app.post("/api/desk/retention", wrap(async (req, res) => { const out = await saveRetention(req.staff, req.body?.days); res.json(req.body?.runNow === true && out.ok ? { ...out, ran: await applyRetention(req.staff.accountId, new Date()) } : out); }));
+  app.get("/api/desk/customers/:id/export", wrap(async (req, res) => { const out = await exportPerson(req.staff, idOf(req)); if (!out) return res.status(404).json({ error: "There is no such customer." }); res.set("Content-Disposition", `attachment; filename="customer-${idOf(req)}.json"`).json(out); }));
+  app.post("/api/desk/customers/:id/erase", wrap(async (req, res) => { if (req.body?.confirm !== "delete") return res.json({ ok: false, why: 'To delete everything about this person, send confirm: "delete". It cannot be undone.' }); res.json(await erasePerson(req.staff, idOf(req))); }));
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
   app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));
   app.get("/api/desk/alerts", wrap(async (req, res) => res.json({ alerts: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, kind, body, conversation_id, seen, created_at FROM alerts ORDER BY id DESC LIMIT 50`))).rows })));

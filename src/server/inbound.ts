@@ -29,6 +29,7 @@ import { consentByWriting, isStartWord, optBackIn, recordConsent, revokeConsent 
 import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, type Media, type ProviderRequest, type StatusUpdate } from "./channels";
 import { readToken } from "./secrets";
 import { emitLater } from "./events";
+import { redact } from "./privacy";
 import { confirms } from "./analytics";
 import { proposeFromMessage } from "./actions";
 import { recordGap } from "./reviews";
@@ -211,7 +212,7 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
     const notes = [quiet ? `No draft: ${quiet}.` : null, rating ? "A satisfaction rating. The ticket stays solved." : null, refusedFiles.length ? `Not kept: ${refusedFiles.join("; ")}.` : null].filter(Boolean).join(" ");
     const mid = await addMessage(q, conversation, "customer", body, { note: notes || null });
     if (mid != null) {
-      await q.query(`UPDATE messages SET full_body = $2, html_safe = $3, cc = $4, email_message_id = $5 WHERE id = $1`, [mid, full === body ? null : full, htmlSafe, cc.length ? cc : null, ownId]);
+      await q.query(`UPDATE messages SET full_body = $2, html_safe = $3, cc = $4, email_message_id = $5 WHERE id = $1`, [mid, full === body ? null : redact(full).text, htmlSafe ? redact(htmlSafe).text : null, cc.length ? cc : null, ownId]);
       if (ownId) await q.query(`INSERT INTO email_ids (account_id, conversation_id, message_id, direction) VALUES ($1,$2,$3,'in') ON CONFLICT DO NOTHING`, [account.id, conversation.id, ownId]);
       for (const f of files) await q.query(`INSERT INTO attachments (account_id, conversation_id, message_id, filename, mime, size, content) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [account.id, conversation.id, mid, f.filename, f.mime, f.bytes.length, f.bytes]);
     }

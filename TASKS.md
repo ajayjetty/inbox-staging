@@ -173,15 +173,15 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 141. [code] Roles: owner, admin, agent, read-only, with a rule table. Proof: a test per role and action.
 - [x] 142. [code] Single sign-on by OpenID Connect. Proof: test with a local identity server.
 - [x] 143. [code] Two-step sign-in. Proof: test.
-- [ ] 144. [code] Audit trail export and a tamper check (each row carries the hash of the one before). Proof: test that a changed row is detected.
-- [ ] 145. [code] Retention rules: delete conversations after a set time. Proof: fake-clock test.
-- [ ] 146. [code] Delete a person on request, across all tables, with a receipt. Proof: test that nothing remains.
-- [ ] 147. [code] Export a person's data on request. Proof: test.
-- [ ] 148. [code] Hide personal data (card numbers, ids) before text goes to the model, and in stored text. Proof: test set.
+- [x] 144. [code] Audit trail export and a tamper check (each row carries the hash of the one before). Proof: test that a changed row is detected.
+- [x] 145. [code] Retention rules: delete conversations after a set time. Proof: fake-clock test.
+- [x] 146. [code] Delete a person on request, across all tables, with a receipt. Proof: test that nothing remains.
+- [x] 147. [code] Export a person's data on request. Proof: test.
+- [x] 148. [code] Hide personal data (card numbers, ids) before text goes to the model, and in stored text. Proof: test set.
 - [x] 149. [code] Session rules: time-out, sign out everywhere, allowed networks. Proof: test.
-- [ ] 150. [code] Keys for outside services stored encrypted, never shown again. Proof: test.
+- [x] 150. [code] Keys for outside services stored encrypted, never shown again. Proof: test.
 - [ ] 151. [test] A written threat model and a security review of every public address. Proof: `docs/security/review.md` with findings and fixes.
-- [ ] 152. [test] The wall test extended to every new table; a new table without row rules fails the build. Proof: test.
+- [x] 152. [test] The wall test extended to every new table; a new table without row rules fails the build. Proof: test.
 - [ ] 153. [docs] Guide: "Running Inbox for many client accounts" (agencies and IT providers). Proof: file.
 - [ ] 154. [docs] A plain statement of what Inbox does and does not do for privacy laws, with no claim of certification. Proof: file.
 - [ ] 155. [use case] Enterprise angle: a regulated team that needs every send approved and logged. Proof: `docs/use-cases/regulated.md`.

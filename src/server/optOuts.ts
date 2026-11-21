@@ -23,7 +23,10 @@ export async function optedOut(accountId: number): Promise<{ hasEmail(v: unknown
     if (c.opt_out_email && addressKey(c.email)) emails.add(addressKey(c.email));
     if (c.opt_out_text && phoneKey(c.phone)) lines.add(phoneKey(c.phone));
   }
-  return { hasEmail: (v) => emails.has(addressKey(v)), hasLine: (v) => { const k = phoneKey(v as string); return !!k && lines.has(k); } };
+  // An address whose owner's data was deleted on request keeps a one-way mark if they had opted out. It still counts.
+  const { suppressed } = await import("./privacy");
+  const marks = await withAccount(accountId, (q) => suppressed(q, accountId));
+  return { hasEmail: (v) => emails.has(addressKey(v)) || marks.hasEmail(v), hasLine: (v) => { const k = phoneKey(v as string); return (!!k && lines.has(k)) || marks.hasLine(v); } };
 }
 
 /** A whole message that is one of the standard stop words. */

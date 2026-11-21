@@ -4,6 +4,7 @@
  */
 import { withAccount, type Q, type Row } from "./db";
 import { phoneKey } from "./phone";
+import { redact } from "./privacy";
 
 export type Sender = "customer" | "ai" | "person" | "system";
 /** "web", "email" and "text" are built in. A channel plug-in adds its own name. */
@@ -29,8 +30,11 @@ export async function conversationFor(q: Q, accountId: number, channel: Channel,
 
 export async function addMessage(q: Q, c: Row, sender: Sender, body: string,
   src: { articleId?: number | null; passage?: string | null; note?: string | null } = {}): Promise<number | null> {
-  const text = String(body ?? "").trim();
+  // Card numbers, bank account numbers and ID numbers are taken out before the message is stored, whoever wrote it.
+  const cleaned = redact(String(body ?? "").trim());
+  const text = cleaned.text;
   if (!text) return null;
+  if (cleaned.removed.length) src = { ...src, note: [src.note, `Removed before storing: ${[...new Set(cleaned.removed)].map((k) => ({ card: "a card number", bank: "a bank account number", id: "an ID number", code: "a card security code" })[k]).join(", ")}.`].filter(Boolean).join(" ") };
   const row = (await q.query<{ id: number }>(
     `INSERT INTO messages (account_id, conversation_id, sender, body, source_article_id, source_passage, note) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
     [c.account_id, c.id, sender, text, src.articleId ?? null, src.passage ?? null, src.note ?? null])).rows[0];
