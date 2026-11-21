@@ -6,8 +6,10 @@
 import { withAccount, type Row } from "./db";
 import { auditIn } from "./audit";
 import { conversationById, lastCustomerMessageId, messagesOf, promptTail } from "./conversations";
-import { lexemesOf, MIN_SCORE, searchIn, sentencesOf, type Passage } from "./knowledge";
-import { askModel, standIn, type ModelAnswer } from "./model";
+import { lexemesOf, MIN_SCORE, search, searchIn, sentencesOf, type Passage } from "./knowledge";
+import { askModel, standIn, translateText, type ModelAnswer } from "./model";
+import { ENV } from "./env";
+import { LANG_NAME, type CustomerLang } from "./language";
 import { withMeaning } from "./embeddings";
 import { phrasesIn, rulesOf } from "./rules";
 import { recordGap } from "./reviews";
@@ -85,13 +87,34 @@ export async function makeDraft(account: { id: number; name: string }, conversat
   });
   if (!ctx) return null;
   // The model is asked outside any transaction, so a slow model never holds the database.
-  const found = await answerFrom(account, "draft", ctx.question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), ctx.passages, ctx.c.visitor_name, conversationId);
+  // A customer who wrote in another language, and a real model to hand: the question is put into English so the
+  // articles can be searched, the answer is written and checked in English as always, and then the checked answer
+  // is translated for the person who will read it and decide. The translation itself is not checked by code, except
+  // that it may not change a number; the draft says so, and the checked English is kept beside it.
+  const lang = (ctx.c.language ?? null) as CustomerLang | null;
+  const meter = { accountId: account.id, conversationId, kind: "draft" };
+  let question = ctx.question, passages = ctx.passages, translated: { to: CustomerLang; checked: string } | null = null;
+  const flags: string[] = [];
+  const canTranslate = !!lang && lang !== "en" && ENV.modelProvider !== "stand-in";
+  if (canTranslate) {
+    const english = await translateText(ctx.question, "English", meter).catch(() => null);
+    if (english) { question = english; passages = await search(account.id, english); }
+  }
+  const found = await answerFrom(account, "draft", question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), passages, ctx.c.visitor_name, conversationId);
+  if (canTranslate && found.answer.knew) {
+    const there = await translateText(found.answer.text, LANG_NAME[lang!], meter).catch(() => null);
+    const numbers = (t: string) => (t.match(/\d+(?:[.,]\d+)?/g) ?? []).sort().join(" ");
+    if (there && numbers(there) === numbers(found.answer.text)) { translated = { to: lang!, checked: found.answer.text }; found.answer = { ...found.answer, text: there }; }
+    else flags.push(there ? `The model's ${LANG_NAME[lang!]} translation changed a number, so the draft was left in English.` : `The model gave no ${LANG_NAME[lang!]} translation, so the draft is in English.`);
+  }
+  if (flags.length) found.unsupported = [...(found.unsupported ?? []), ...flags];
   return withAccount(account.id, async (q) => {
     await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' AND made_by = 'model'`, [conversationId]);
     const id = (await q.query<{ id: number }>(
       `INSERT INTO drafts (account_id, conversation_id, in_reply_to, body, made_by, source_article_id, source_passage) VALUES ($1,$2,$3,$4,'model',$5,$6) RETURNING id`,
       [account.id, conversationId, ctx.inReplyTo, found.answer.text, found.source?.articleId ?? null, found.source?.passage ?? null])).rows[0].id;
     if (found.unsupported?.length) await q.query(`UPDATE drafts SET unsupported = $2 WHERE id = $1`, [id, found.unsupported]);
+    if (translated) await q.query(`UPDATE drafts SET checked_text = $2, translated_to = $3 WHERE id = $1`, [id, translated.checked, translated.to]);
     if (!found.source) await recordGap(q, account.id, conversationId, ctx.question);
     await auditIn(q, account.id, { kind: "model" }, "draft_made", conversationId, { draftId: id, by: found.answer.by, knew: found.answer.knew, articleId: found.source?.articleId ?? null, unsupported: found.unsupported?.length ?? 0 });
     return id;

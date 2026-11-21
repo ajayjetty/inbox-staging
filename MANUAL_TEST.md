@@ -120,6 +120,8 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 74 | Open `/c/demo-harbor-bikes?lang=fr`, type a question and press Enter | A plain page with French labels; your question and the answer appear after the page reloads. View the page source: there is no script in it |
 | 75 | On **People and security**, under "Signed-in visitors on the chat", press "Make the secret" | A secret, shown once. Follow `docs/chat-identity.md` to make a token with it and put it on the chat script tag: that chat shows "Signed in as ..." in the desk |
 | 76 | On **Setup**, under "Bring history in from another desk", pick Zendesk, choose `examples/import/zendesk.json`, press "Look first", then "Import" | "This file has 4 tickets, 8 messages and 1 internal note. Nothing was written." Then "Filed ...". The tickets are in the list with their 2027 dates. No draft, no alert, nothing under Sent |
+| 77 | Pick **Español** in the menu at the top of the desk | The tabs, filters, statuses and the buttons of a conversation are in Spanish. What customers wrote is unchanged. Pick English to go back |
+| 78 | On the demo site chat, write "Hola, ¿puedo alquilar un kayak para el fin de semana con mi familia?" | The chat answers in Spanish that it does not know and a person will reply. In the desk the conversation is tagged "Wrote in Spanish" |
 
 ## What was walked by the build session (2026-11-21)
 
@@ -132,3 +134,5 @@ API keys, on the demo in a browser (by script in the page): made a read key, lis
 Chat options, on the demo in a browser (typed and clicked): step 73 as written, then asked for the opening hours and got the answer; step 74 as written. Seen on the way: the demo page used to suggest "Can I return a helmet?", which the chat does not answer since the search was made stricter. The page and step 8 now suggest questions it does answer, and say so.
 
 Import screen, on the demo in a browser (by script in the page, with a one-ticket made-up file): looked first, imported, and saw the ticket in the list as Solved with its original date. A stray word ("false") showed under the result and was fixed; the fix was not walked again.
+
+Languages, on the demo in a browser: step 77 as written (tabs, filters, a conversation's buttons and the draft label in Spanish; the customer's English message unchanged; some labels such as Unassigned, Snooze and Attach still English, as the guide says). Step 78 was not walked; it is covered by a test.

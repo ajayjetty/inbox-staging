@@ -5,6 +5,7 @@
 import { withAccount, type Q, type Row } from "./db";
 import { phoneKey } from "./phone";
 import { redact } from "./privacy";
+import { detectLanguage } from "./language";
 
 export type Sender = "customer" | "ai" | "person" | "system";
 /** "web", "email" and "text" are built in. A channel plug-in adds its own name. */
@@ -39,6 +40,8 @@ export async function addMessage(q: Q, c: Row, sender: Sender, body: string,
   const row = (await q.query<{ id: number }>(
     `INSERT INTO messages (account_id, conversation_id, sender, body, source_article_id, source_passage, note) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
     [c.account_id, c.id, sender, text, src.articleId ?? null, src.passage ?? null, src.note ?? null])).rows[0];
+  // Which language the customer is writing in, when it can be told. The latest sure guess stands.
+  if (sender === "customer") { const lang = detectLanguage(text); if (lang) { await q.query(`UPDATE conversations SET language = $2 WHERE id = $1`, [c.id, lang]); c.language = lang; } }
   // A customer writing again brings a ticket back to us, whatever state it was in (reopen on reply). It also wakes a
   // snoozed ticket, and makes a merged-away ticket its own ticket again so the new message is not hidden.
   await q.query(`UPDATE conversations SET last_message_at = now()${sender === "customer" ? ", snoozed_until = NULL, merged_into = NULL, solved_at = NULL, status = CASE WHEN status = 'open' THEN 'open' ELSE 'waiting_us' END" : ""} WHERE id = $1`, [c.id]);

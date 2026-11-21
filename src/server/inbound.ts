@@ -32,6 +32,7 @@ import { emitLater } from "./events";
 import { redact } from "./privacy";
 import { CHAT_TEXT, chatLang } from "./chatText";
 import { checkIdentityToken, type Identity } from "./chatIdentity";
+import { inLanguage } from "./language";
 import { confirms } from "./analytics";
 import { proposeFromMessage } from "./actions";
 import { recordGap } from "./reviews";
@@ -89,6 +90,8 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
       await auditIn(q, account.id, sender === "ai" ? { kind: "model" } : { kind: "system" }, action, c.id, src ? { articleId: src.articleId } : {});
     });
 
+  // The language the visitor is writing in, when it can be told: the chat's own fixed lines are said in it.
+  const lang = (await withAccount(account.id, (q) => q.query<{ language: string | null }>(`SELECT language FROM conversations WHERE id = $1`, [c.id]))).rows[0]?.language ?? null;
   // A person has taken this chat, or the visitor asked for one: the AI stays quiet.
   if (c.taken_over_by != null || c.ai_paused) return { reply: "", by: "system", needsPerson: true, conversationId: c.id };
 
@@ -96,7 +99,7 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
   // closed, and the ticket gets the reason, a summary and the facts gathered.
   const handOver = async (sender: "ai" | "system", line: string, reason: HandoffReason, pause: boolean, action: "ai_did_not_know" | "status_changed") => {
     const schedule = await settingsOf(account.id);
-    const text = `${line}${closedLine(schedule, now)}`;
+    const text = `${inLanguage(line, lang)}${closedLine(schedule, now)}`;
     await say(sender, text, { needsPerson: true, pause }, action);
     await withAccount(account.id, (q) => recordHandoff(q, account.id, c, reason, message, filed.passages.map((p) => p.title), now));
     await suggestFor(account, c.id, message).catch((e) => console.error("[suggest]", (e as Error)?.message));
@@ -105,8 +108,8 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
 
   // A closing thank-you is not a question. It gets a fixed line, not a search, a "do not know" or a hand-off.
   if (confirms(message) && filed.rows.some((r) => r.sender === "ai" || r.sender === "person")) {
-    await say("system", GLAD, {}, "thanked");
-    return { reply: GLAD, by: "system", needsPerson: !!c.needs_person, conversationId: c.id };
+    await say("system", inLanguage(GLAD, lang), {}, "thanked");
+    return { reply: inLanguage(GLAD, lang), by: "system", needsPerson: !!c.needs_person, conversationId: c.id };
   }
   // Topics the account has said always go to a person: the AI does not try.
   if (phrasesIn(message, (await rulesOf(account.id)).alwaysPerson).length) return handOver("system", PERSON_FOR_TOPIC, "topic", false, "status_changed");

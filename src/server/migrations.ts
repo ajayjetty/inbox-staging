@@ -133,9 +133,19 @@ async function jobsAndApiDrafts(db: Raw, notes: string[]): Promise<void> {
   if (fixed) notes.push(`${fixed} draft(s) left through the API were re-marked so they are no longer treated as satisfaction questions`);
 }
 
+/** Step 3: the language a customer writes in, and the checked text behind a translated draft. */
+async function languageColumns(db: Raw): Promise<void> {
+  await db.exec(`
+    ALTER TABLE conversations ADD COLUMN language text;
+    ALTER TABLE drafts ADD COLUMN checked_text text;
+    ALTER TABLE drafts ADD COLUMN translated_to text;
+  `);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
+  { version: 3, name: "the customer's language on a conversation; the checked text behind a translated draft", up: languageColumns },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 
