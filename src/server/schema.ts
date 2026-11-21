@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   visitor_key text NOT NULL,
   customer_id int REFERENCES customers(id),
   visitor_name text, visitor_email text, visitor_phone text,
+  verified_identity jsonb,
   subject text,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','waiting_us','waiting_customer','solved','closed')),
   assigned_to int REFERENCES users(id),
@@ -308,7 +309,9 @@ CREATE TABLE IF NOT EXISTS account_settings (
   stop_approved_at timestamptz,
   idle_minutes int,
   allowed_networks text[] NOT NULL DEFAULT '{}',
-  retention_days int
+  retention_days int,
+  identity_secret_enc text,
+  identity_secret_at timestamptz
 );
 CREATE TABLE IF NOT EXISTS teams (
   id serial PRIMARY KEY,

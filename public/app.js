@@ -259,7 +259,7 @@ async function openConversation(id, keepNotice) {
     el("button", { class: c.junk ? "" : "danger", text: c.junk ? "Not junk" : "Junk", onclick: async () => { await post("junk", { junk: !c.junk }); await loadList(true); } }),
     el("button", { id: "add-note", text: "Add internal note", onclick: () => { noteMode = true; draw(); } }));
   $("#thread").replaceChildren(...[
-    el("div", { class: "thread-head" }, el("h2", {}, c.customer_id ? el("button", { class: "linkish", title: "Open the customer page", text: who, onclick: () => showCustomer(c.customer_id) }) : who), el("span", { class: "tag", text: CHANNEL[c.channel] }),
+    el("div", { class: "thread-head" }, el("h2", {}, c.customer_id ? el("button", { class: "linkish", title: "Open the customer page", text: who, onclick: () => showCustomer(c.customer_id) }) : who), c.verified_identity && el("span", { class: "tag", title: `Your own site vouched for this visitor with a signed token, last at ${when(c.verified_identity.at)}${c.verified_identity.id ? `. Their id on your site: ${c.verified_identity.id}` : ""}`, text: `Signed in as ${c.verified_identity.email}` }), c.channel === "web" && !c.verified_identity && c.visitor_email && el("span", { class: "muted small", title: "Anyone can type any email into a chat. Check before sharing anything private.", text: "email typed by the visitor, not checked" }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
       c.subject && el("span", { class: "muted", text: c.subject }), el("span", { class: "spacer" }),
       c.channel === "web" && el("button", { text: c.taken_over_by ? "Hand back to the AI" : "Take over from the AI", onclick: async () => { await api(`/api/desk/conversations/${id}/takeover`, { take: !c.taken_over_by }); await openConversation(id); await loadList(true); } }),
       el("span", { class: "muted small", text: `Ticket ${c.id}` })),
@@ -584,6 +584,19 @@ async function loadSecurity() {
         shown.replaceChildren(el("div", { class: "notice ok" }, "Copy this key now. It is shown once and cannot be read back: ", el("code", { text: out.key, style: "user-select:all;word-break:break-all" })));
         name.value = ""; said.textContent = "";
       } })), said, shown));
+  }
+
+  const ident = await tryGet("/api/desk/chat-identity");
+  if (ident) {
+    const said = saidLine(), shown = el("div", {});
+    parts.push(el("div", { class: "card wide" }, el("h3", { text: "Signed-in visitors on the chat" }),
+      el("p", { class: "muted", text: "When a visitor is signed in on your own site, your server can vouch for them with a signed token, and the desk shows who they are as checked. Without it, a name or email typed into a chat is only what the visitor says. How to make the token: docs/chat-identity.md in the repository." }),
+      el("p", { text: ident.set ? `A secret was made on ${when(ident.madeAt)}.` : "No secret has been made yet, so every token is refused." }),
+      el("div", { class: "row" }, el("button", { class: ident.set ? "danger" : "primary", text: ident.set ? "Replace the secret" : "Make the secret", onclick: async () => {
+        if (ident.set && !confirm("Replacing the secret ends every token made with the old one. Your site must be given the new secret before signed-in visitors are recognised again.")) return;
+        const out = await api("/api/desk/chat-identity/secret", {});
+        shown.replaceChildren(el("div", { class: "notice ok" }, "Give this secret to your server only. Never put it in a web page. It is shown once: ", el("code", { text: out.secret, style: "user-select:all;word-break:break-all" })));
+      } }), said), shown));
   }
 
   const keep = await tryGet("/api/desk/retention");

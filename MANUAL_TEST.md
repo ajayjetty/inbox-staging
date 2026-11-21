@@ -118,6 +118,7 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 72 | On **People and security**, under API keys, name a key and press "Make a key". Copy it and run the `curl` line from `docs/api/README.md` | The key is shown once. The call lists conversations. After a reload the key is not on the page, only its last four characters |
 | 73 | Open `/demo-site.html?color=%230a7d4f&position=left&language=es&greeting=Hola&title=Harbor%20Bikes` and open the chat | A green button in the bottom left, the heading "Harbor Bikes", the greeting as the first line, Spanish labels ("Enviar") |
 | 74 | Open `/c/demo-harbor-bikes?lang=fr`, type a question and press Enter | A plain page with French labels; your question and the answer appear after the page reloads. View the page source: there is no script in it |
+| 75 | On **People and security**, under "Signed-in visitors on the chat", press "Make the secret" | A secret, shown once. Follow `docs/chat-identity.md` to make a token with it and put it on the chat script tag: that chat shows "Signed in as ..." in the desk |
 
 ## What was walked by the build session (2026-11-21)
 

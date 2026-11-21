@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 459 tests, no key, no network, 2 workers at most
+npm test            # 466 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -45,6 +45,7 @@ Stop the demo with Ctrl+C.
 - September tasks 157 to 159: a public API at `/api/v1` with keys per account (made in the desk, shown once, stored as a hash, `read` and `write`). Twelve addresses: list and read conversations, messages, customers and articles; create and replace articles; file a customer's message from another system (safe to retry by `external_id`); add an internal note; leave a draft. No address sends to a customer, and a test holds that. The description file (`docs/api/openapi.json`, OpenAPI 3.0) and the reference page are built from the server's own list by `npm run api-docs`; a test fails if they drift, checks the file with an OpenAPI validator, and makes every described call for real, checking each answer against its described shape (`tests/public-api.test.ts`).
 - September task 160: a written study of an optional auto-send mode (`docs/decisions/auto-send.md`). Nothing was built. It recommends not building it now, and says what limits, shadow run and tests would be needed first. The decision is the owner's.
 - September task 161: the chat script takes options on its tag (colour with readable text, left or right, heading, greeting, labels in English, Spanish, French or German, or following the browser), and the chat also exists as a plain page with no script at `/c/<chat key>` for a link in an email or a site that allows no outside script. Walked in a browser and held by `tests/chat-options.test.ts`.
+- September task 162: a business's own server can vouch for a signed-in chat visitor with a signed token (`docs/chat-identity.md`). The desk marks that chat "Signed in as ..." and any other chat with a typed email as "not checked". A checked visitor's chat is tied to the person, and can be read only with a valid token. Twelve kinds of forged, edited, expired or wrong-account token are refused with nothing filed (`tests/chat-identity.test.ts`). The screen for making the secret was not walked in a browser.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -71,7 +72,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- September, task 162: identify a signed-in visitor to the chat safely (a signed token made by the business's own server; a forged one is refused). Then 163 to 166 (importers), 167 (client library), 168 (tool server), 169 to 172 (guide, example, use case, blog).
+- September, tasks 163 to 166: importers for made-up exports in the Zendesk, Intercom and Chatwoot shapes, and a mailbox file (mbox). Then 167 (client library), 168 (tool server), 169 to 172 (guide, example, use case, blog).
 
 ## Skipped because they need a key, a carrier or the owner
 

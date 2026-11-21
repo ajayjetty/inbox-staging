@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { ENV } from "./env";
 import { sys, withAccount, type Q, type Row } from "./db";
-import { auditIn } from "./audit";
+import { audit, auditIn } from "./audit";
 import { raiseAlert } from "./alerts";
 import { answerFrom, asksForPerson, makeDraft } from "./answerer";
 import { addMessage, conversationFor, isVisitorKey, messagesOf, noteContact, promptTail, whoOf } from "./conversations";
@@ -31,6 +31,7 @@ import { readToken } from "./secrets";
 import { emitLater } from "./events";
 import { redact } from "./privacy";
 import { CHAT_TEXT, chatLang } from "./chatText";
+import { checkIdentityToken, type Identity } from "./chatIdentity";
 import { confirms } from "./analytics";
 import { proposeFromMessage } from "./actions";
 import { recordGap } from "./reviews";
@@ -395,14 +396,22 @@ export function registerInbound(app: Express): void {
     try {
       const account = await accountByChatKey(req.body?.key);
       if (!account) return res.status(404).json({ error: "This chat is not set up." });
-      const visitorKey = req.body?.visitorKey;
+      let visitorKey = req.body?.visitorKey;
       const message = clean(req.body?.message, CHAT_MAX_CHARS + 1);
-      if (!isVisitorKey(visitorKey)) return res.status(400).json({ error: "Bad visitor key." });
+      // A visitor the business's own server vouches for. A token that does not check out stops the message here.
+      let identity: Identity | null = null;
+      if (req.body?.identity != null && req.body.identity !== "") {
+        const checked = await checkIdentityToken(account.id, req.body.identity);
+        if (!checked.ok) { await audit(account.id, { kind: "customer" }, "inbound_refused", null, { channel: "web", why: checked.why }); return res.status(401).json({ error: checked.why }); }
+        identity = checked.identity; visitorKey = checked.visitorKey;
+      }
+      else if (!isVisitorKey(visitorKey)) return res.status(400).json({ error: "Bad visitor key." });
       if (!message) return res.status(400).json({ error: "Say something first." });
       if (message.length > CHAT_MAX_CHARS) return res.status(400).json({ error: `Please keep it under ${CHAT_MAX_CHARS} characters.` });
       if (!limiters.chat.allow(ipOf(req), account.id)) return res.status(429).json({ error: "Too many messages just now. Please try again in a few minutes." });
       const email = clean(req.body?.email, 320);
-      const out = await takeChatMessage(account, visitorKey, message, { name: clean(req.body?.name, 120) || undefined, email: EMAIL_RE.test(email) ? email : undefined });
+      const out = await takeChatMessage(account, visitorKey, message, identity ? { name: identity.name ?? undefined, email: identity.email } : { name: clean(req.body?.name, 120) || undefined, email: EMAIL_RE.test(email) ? email : undefined });
+      if (identity) await withAccount(account.id, (q) => q.query(`UPDATE conversations SET verified_identity = $2 WHERE id = $1`, [out.conversationId, JSON.stringify({ email: identity!.email, name: identity!.name, id: identity!.id, at: new Date().toISOString() })]));
       res.json({ reply: out.reply, by: out.by, needsPerson: out.needsPerson, source: out.source?.title ?? null });
     } catch (e) {
       console.error("[chat]", (e as Error)?.message);
@@ -414,8 +423,11 @@ export function registerInbound(app: Express): void {
   app.get("/api/public/chat", async (req: Request, res: Response) => {
     try {
       const account = await accountByChatKey(req.query.key);
-      const visitorKey = req.query.visitorKey;
-      if (!account || !isVisitorKey(visitorKey)) return res.status(404).json({ messages: [] });
+      let visitorKey = req.query.visitorKey;
+      if (!account) return res.status(404).json({ messages: [] });
+      // A checked visitor's chat can be read only with a token that checks out, never by its key alone.
+      if (req.query.identity) { const checked = await checkIdentityToken(account.id, req.query.identity); if (!checked.ok) return res.status(401).json({ messages: [], error: checked.why }); visitorKey = checked.visitorKey; }
+      else if (!isVisitorKey(visitorKey)) return res.status(404).json({ messages: [] });
       if (!limiters.chatRead.allow(ipOf(req), account.id)) return res.status(429).json({ messages: [] });
       const after = Number(req.query.after) || 0;
       const rows = await withAccount(account.id, async (q) => {

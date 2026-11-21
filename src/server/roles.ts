@@ -28,6 +28,7 @@ export const RULES: Rule[] = [
   ["*", /^\/retention$/, "admin", "set how long conversations are kept"],
   ["*", /^\/mailboxes(\/.*)?$/, "admin", "connect a mailbox"],
   ["*", /^\/webhooks$/, "admin", "set up webhooks"],
+  ["*", /^\/chat-identity(\/secret)?$/, "admin", "set up checking of signed-in chat visitors"],
   ["*", /^\/api-keys(\/.*)?$/, "admin", "create and revoke API keys"],
   ["POST", /^\/(connector|custom-actions|action-limits)$/, "admin", "connect another system and set limits"],
   ["POST", /^\/(settings|rules|teams|routing-rules|fields|acknowledgement|stop-confirmation)$/, "admin", "change how the desk works"],

@@ -1,6 +1,7 @@
 /** The staff API: everything the inbox screen calls. Every address here needs a signed-in person. */
 import type { Express, Request, Response } from "express";
 import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
+import { identitySecretState, newIdentitySecret } from "./chatIdentity";
 import { createApiKey, listApiKeys, revokeApiKey, SCOPES } from "./publicApi";
 import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
 import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed } from "./auth";
@@ -137,6 +138,8 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/action-limits", wrap(async (req, res) => res.json(await saveLimit(req.staff, String(req.body?.action ?? ""), req.body?.maxAmount, req.body?.maxPerDay))));
   app.post("/api/desk/connector", wrap(async (req, res) => res.json(await saveConnector(req.staff, String(req.body?.baseUrl ?? ""), String(req.body?.secret ?? "")))));
   app.post("/api/desk/custom-actions", wrap(async (req, res) => res.json(await saveCustomAction(req.staff, req.body ?? {}))));
+  app.get("/api/desk/chat-identity", wrap(async (req, res) => res.json(await identitySecretState(req.staff))));
+  app.post("/api/desk/chat-identity/secret", wrap(async (req, res) => res.json(await newIdentitySecret(req.staff))));
   app.get("/api/desk/api-keys", wrap(async (req, res) => res.json({ keys: await listApiKeys(req.staff), scopes: SCOPES })));
   app.post("/api/desk/api-keys", wrap(async (req, res) => res.json(await createApiKey(req.staff, req.body ?? {}))));
   app.post("/api/desk/api-keys/:id/revoke", wrap(async (req, res) => res.json(await revokeApiKey(req.staff, idOf(req)))));

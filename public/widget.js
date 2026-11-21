@@ -5,6 +5,8 @@
 //   data-position="left"        which bottom corner (right is the default)
 //   data-title="Ask Harbor Bikes"   the heading of the panel
 //   data-greeting="Hi. Ask about orders, returns or repairs."   a first line shown when the chat opens
+//   data-identity="TOKEN"       for a visitor signed in on your site: a token your SERVER made (see docs/chat-identity.md).
+//                               The desk then shows who they are as checked, and they get the same chat on any device.
 //   data-language="es"          the chat's own labels: en, es, fr or de; "auto" follows the visitor's browser
 // The language option changes buttons and labels only. Answers come from your articles, in the language they are written in.
 // No script on your site? Link to https://your-inbox.example/c/YOUR-KEY instead: the same chat as a plain page.
@@ -69,6 +71,7 @@
   try { visitorKey = window.localStorage.getItem(store) || ""; } catch (e) { visitorKey = ""; }
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(visitorKey)) { visitorKey = newKey(); try { window.localStorage.setItem(store, visitorKey); } catch (e) { /* private mode */ } }
 
+  var identity = opt("identity");
   var lastId = 0, open = false, busy = false, poll = null;
   function add(kind, text) { var m = make("div", "", text); m.className = "ibx-msg " + kind; msgs.appendChild(m); msgs.scrollTop = msgs.scrollHeight; }
   function show(m) {
@@ -77,7 +80,7 @@
     add(m.from === "customer" ? "ibx-me" : m.from === "system" ? "ibx-note" : "ibx-them", m.body);
   }
   function read() {
-    return fetch(apiBase + "/api/public/chat?key=" + encodeURIComponent(chatKey) + "&visitorKey=" + encodeURIComponent(visitorKey) + "&after=" + lastId)
+    return fetch(apiBase + "/api/public/chat?key=" + encodeURIComponent(chatKey) + "&visitorKey=" + encodeURIComponent(visitorKey) + "&after=" + lastId + (identity ? "&identity=" + encodeURIComponent(identity) : ""))
       .then(function (r) { return r.json(); }).then(function (d) { (d.messages || []).forEach(show); }).catch(function () { /* try again on the next tick */ });
   }
   btn.addEventListener("click", function () {
@@ -89,7 +92,7 @@
     var text = input.value.trim();
     if (!text || busy) return;
     busy = true; send.disabled = true; input.value = "";
-    fetch(apiBase + "/api/public/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: chatKey, visitorKey: visitorKey, message: text }) })
+    fetch(apiBase + "/api/public/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(identity ? { key: chatKey, visitorKey: visitorKey, message: text, identity: identity } : { key: chatKey, visitorKey: visitorKey, message: text }) })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) { if (!res.ok) add("ibx-note", res.d.error || T.failed); return read(); })
       .catch(function () { add("ibx-note", T.failed); })
