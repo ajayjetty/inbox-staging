@@ -17,11 +17,14 @@ import { accountOf, bareAddress, bodySignatureOk, displayName, htmlToText, sende
 import { publicArticles, searchIn } from "./knowledge";
 import { isOptOutRequest, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
+import { phrasesIn, rulesOf } from "./rules";
+import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
 export const CHAT_MAX_CHARS = 800;
 export const PERSON_WILL_REPLY = "Thanks. A person on the team will reply here.";
 export const ASKED_FOR_PERSON = "I have asked a person on the team to reply here.";
+export const PERSON_FOR_TOPIC = "A person on the team will reply to this here.";
 
 export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound) };
 
@@ -69,6 +72,12 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
 
   // A person has taken this chat, or the visitor asked for one: the AI stays quiet.
   if (c.taken_over_by != null || c.ai_paused) return { reply: "", by: "system", needsPerson: true, conversationId: c.id };
+  // Topics the account has said always go to a person: the AI does not try.
+  const topics = phrasesIn(message, (await rulesOf(account.id)).alwaysPerson);
+  if (topics.length) {
+    await say("system", PERSON_FOR_TOPIC, { needsPerson: true }, "status_changed");
+    return { reply: PERSON_FOR_TOPIC, by: "system", needsPerson: true, conversationId: c.id };
+  }
   if (asksForPerson(message)) {
     await say("system", ASKED_FOR_PERSON, { needsPerson: true, pause: true }, "status_changed");
     return { reply: ASKED_FOR_PERSON, by: "system", needsPerson: true, conversationId: c.id };
@@ -83,6 +92,7 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
   if (found.refused) await withAccount(account.id, (q) => auditIn(q, account.id, { kind: "system" }, "ai_answer_refused", c.id, { why: found.refused, sentences: found.unsupported }));
   if (!found.answer.knew || !found.source) {
     await say("ai", found.answer.text, { needsPerson: true }, "ai_did_not_know");
+    await withAccount(account.id, (q) => recordGap(q, account.id, c.id, message));
     return { reply: found.answer.text, by: "ai", needsPerson: true, conversationId: c.id };
   }
   await say("ai", found.answer.text, {}, "ai_answered", { articleId: found.source.articleId, passage: found.source.passage });

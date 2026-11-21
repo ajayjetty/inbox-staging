@@ -7,6 +7,7 @@
  * lives in embeddings.ts.
  */
 import { withAccount, type Q } from "./db";
+import { ENV } from "./env";
 
 export type Passage = { articleId: number; title: string; passage: string; score: number; passageId?: number };
 
@@ -29,6 +30,8 @@ function cover(qs: string[], inPassage: Set<string>, inTitle: Set<string>): numb
   if (!qs.length) return 0;
   let hit = 0;
   for (const w of qs) hit += inPassage.has(w) ? 1 : inTitle.has(w) ? 0.75 : 0;
+  // A question of two meaningful words must match on both. One shared common word ("bike") is not an answer.
+  if (qs.length === 2 && hit < 2) return (hit / 2) * 0.9;
   return hit / qs.length;
 }
 
@@ -91,6 +94,10 @@ export async function saveArticle(accountId: number, a: ArticleInput, savedBy = 
     await q.query(`DELETE FROM passages WHERE article_id = $1`, [id]);
     const parts = passagesOf(body);
     for (let i = 0; i < parts.length; i++) await q.query(`INSERT INTO passages (account_id, article_id, ord, body) VALUES ($1,$2,$3,$4)`, [accountId, id, i, parts[i]]);
+    return id;
+  }).then(async (id) => {
+    // With meaning search on, new passages get their vectors now. A failure here never fails the save.
+    if (ENV.embeddingsUrl) await (await import("./embeddings")).embedMissing(accountId);
     return id;
   });
 }

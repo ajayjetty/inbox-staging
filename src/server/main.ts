@@ -13,6 +13,7 @@ const { openDb } = await import("./db");
 const { buildApp } = await import("./app");
 const { DEMO, seedDemo } = await import("./seed");
 const { inboxAddressFor } = await import("./emailAddress");
+const { modelName } = await import("./model");
 
 await openDb();
 let lines: string[] = [];
@@ -26,7 +27,7 @@ if (demo) {
     `  Second account  ${DEMO.b.user.email}   password: ${DEMO.b.user.password}`,
     `  Demo website    http://localhost:${ENV.port}/demo-site.html  (the chat a visitor sees)`,
     `  Forwarding      ${inboxAddressFor({ id: accountA, name: DEMO.a.name })}`,
-    `  Model           ${ENV.anthropicKey ? ENV.model : "stand-in (no key set)"}`,
+    `  Model           ${modelName()}`,
     `  Sending         ${ENV.liveSend ? "LIVE" : "local catcher: nothing leaves this machine"}`,
     "  Pretend to be a customer:  node scripts/simulate.mjs email   |   node scripts/simulate.mjs text",
     "",

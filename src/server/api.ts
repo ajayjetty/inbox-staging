@@ -5,11 +5,14 @@ import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } fr
 import { sys, withAccount } from "./db";
 import { approveAndSend, discardDraft, readConversation, replyAsPerson, takeOver } from "./desk";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
+import { rulesOf, saveRules } from "./rules";
+import { articleFromTicket, closeReview, gaps, listReviews, markWrong } from "./reviews";
 import { makeSummary, markJunk, nowViewing, snooze } from "./workflow";
 import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, searchConversations, setPriority, setStatus, tag, teamOf, ticketExtras } from "./tickets";
 import { makeDraft } from "./answerer";
 import { inboxAddressFor } from "./emailAddress";
 import { ENV } from "./env";
+import { modelName } from "./model";
 import { listArticles, restoreVersion, saveArticle, versionsOf } from "./knowledge";
 import { fromUrl, importArticle, MAX_IMPORT_BYTES, readFile } from "./imports";
 import { LIMITS, makeLimiter } from "./rateLimit";
@@ -44,7 +47,7 @@ export function registerApi(app: Express): void {
     const acct = { id: staff.accountId, name: staff.accountName };
     res.json({
       name: staff.name, email: staff.email, account: staff.accountName, textLine: staff.textLine, chatKey: await chatKeyOf(staff.accountId),
-      forwardingAddress: inboxAddressFor(acct), model: ENV.anthropicKey ? ENV.model : "stand-in (no key set)",
+      forwardingAddress: inboxAddressFor(acct), model: modelName(),
       sending: ENV.liveSend ? "live" : "catcher (nothing leaves this machine)",
     });
   });
@@ -117,6 +120,20 @@ export function registerApi(app: Express): void {
       res.json({ ok: true, id, title: imported.title, state: "draft" });
     } catch (e) { res.status(400).json({ ok: false, why: (e as Error).message }); }
   }));
+  app.get("/api/desk/rules", wrap(async (req, res) => {
+    const mode = (await sys((q) => q.query<{ web_chat_mode: string }>(`SELECT web_chat_mode FROM accounts WHERE id = $1`, [req.staff.accountId]))).rows[0]?.web_chat_mode ?? "answer";
+    res.json({ ...(await rulesOf(req.staff.accountId)), webChatMode: mode });
+  }));
+  app.post("/api/desk/rules", wrap(async (req, res) => {
+    const saved = await saveRules(req.staff.accountId, req.body ?? {});
+    await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "rules_saved", null, { neverSay: saved.neverSay.length, alwaysPerson: saved.alwaysPerson.length, webChatMode: saved.webChatMode });
+    res.json({ ok: true, ...saved });
+  }));
+  app.post("/api/desk/messages/:id/wrong", wrap(async (req, res) => res.json(await markWrong(req.staff, idOf(req), String(req.body?.reason ?? "")))));
+  app.get("/api/desk/reviews", wrap(async (req, res) => res.json({ reviews: await listReviews(req.staff, "wrong") })));
+  app.post("/api/desk/reviews/:id/done", wrap(async (req, res) => res.json(await closeReview(req.staff, idOf(req)))));
+  app.get("/api/desk/gaps", wrap(async (req, res) => res.json({ gaps: await gaps(req.staff) })));
+  app.post("/api/desk/conversations/:id/article", wrap(async (req, res) => res.json(await articleFromTicket(req.staff, idOf(req)))));
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
   app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));
   app.get("/api/desk/alerts", wrap(async (req, res) => res.json({ alerts: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, kind, body, conversation_id, seen, created_at FROM alerts ORDER BY id DESC LIMIT 50`))).rows })));

@@ -10,14 +10,14 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 4. **The text signature check follows the carrier's published scheme but was only tested against our own implementation of it,** not against a real request from the carrier.
 5. **Not hand-tested by the owner.** The build session walked part of `MANUAL_TEST.md` in a browser (listed there). The rest is covered by automated tests only.
 6. **Only tried on one laptop** (macOS, Node 22). Not tried on Linux, Windows or Node 20.
-7. **Answer quality is not measured.** There is no question set and no score yet (task 50).
+7. **Answer quality is measured only on a small set we wrote ourselves:** 40 questions about the demo shop. Measured on 2026-11-21 with word search and the stand-in model: 31 right, 0 wrong answers, 9 answerable questions handed to a person because they were worded differently from the article. It has not been run with a real model or with meaning search.
 
 ## Limits of what exists
 
-8. **Search is by words only,** done in Postgres with English stemming. A question phrased with different words from the article ("refund" is found, "money back" is not) will get "I do not know". No meaning search yet (task 47). English only.
+8. **Search is by words only,** done in Postgres with English stemming. A question phrased with different words from the article ("refund" is found, "money back" is not) will get "I do not know". Meaning search exists but is off unless an embeddings server is set, has only been run against a fake server, compares vectors in the Node process (fine for hundreds of passages, not for very many), and its threshold (`EMBEDDINGS_MIN`) is a guess that depends on the model. English only.
 9. **The stand-in model repeats a passage word for word.** It is for demos and tests, not for real use.
 10. **With a real model, each sentence of an answer is checked against the passages by shared word stems and by numbers.** That catches added claims and invented numbers. It does not catch a sentence that reuses the article's words to say the opposite ("cannot" turned into "can"). The check has only been run against a fake model server.
-11. **Website chat answers without a per-message yes** in the default `answer` mode, using only published articles. Set `web_chat_mode` to `draft` to approve every answer. There is no screen for this setting yet; it is a database column.
+11. **Website chat answers without a per-message yes** in the default mode, using only published articles. The Setup tab can switch it so every chat answer waits for a person. The rules form, the gap list, the review list and the "this answer was wrong" button were not walked by hand.
 12. **Plain-language opt-out detection is a short list of English patterns.** It will miss some requests. A person can see every message, but there is no button yet to mark someone opted out by hand, and no way to opt back in (tasks 94, 95).
 13. **No confirmation text is sent after a stop request.** The rules allow one; Inbox sends nothing.
 14. **Send-once is keyed on the words and the customer message being answered.** The same words cannot be sent twice in answer to the same message. If a carrier gives no answer, the message is held and must be reworded to send again.

@@ -1,0 +1,91 @@
+/**
+ * Learning from what went wrong: answers a person marked as wrong, and questions the knowledge base could not
+ * answer (gaps), grouped so the most asked gap is on top. A solved ticket can be turned into a draft article.
+ */
+import { withAccount, type Q } from "./db";
+import { auditIn } from "./audit";
+import { lexemesOf, saveArticle } from "./knowledge";
+import type { Staff } from "./auth";
+
+const person = (s: Staff) => ({ kind: "person" as const, userId: s.userId });
+
+/** Record a question nothing could answer. Called by the answerer; never fails the caller. */
+export async function recordGap(q: Q, accountId: number, conversationId: number, question: string): Promise<void> {
+  const text = question.trim().slice(0, 500);
+  if (!text) return;
+  await q.query(`INSERT INTO answer_reviews (account_id, conversation_id, question, answer, kind, created_by) VALUES ($1,$2,$3,'','gap','system')`, [accountId, conversationId, text]);
+}
+
+/** "This answer was wrong." The answer, the question before it and the article it used go on the review list. */
+export async function markWrong(staff: Staff, messageId: number, reason: string): Promise<{ ok: boolean; why?: string; id?: number }> {
+  return withAccount(staff.accountId, async (q) => {
+    const m = (await q.query(`SELECT id, conversation_id, sender, body, source_article_id FROM messages WHERE id = $1`, [messageId])).rows[0];
+    if (!m) return { ok: false, why: "There is no such message." };
+    if (m.sender !== "ai") return { ok: false, why: "Only an AI answer can be marked as wrong." };
+    if ((await q.query(`SELECT 1 FROM answer_reviews WHERE message_id = $1 AND kind = 'wrong'`, [messageId])).rows.length) return { ok: false, why: "That answer is already on the review list." };
+    const asked = (await q.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1 AND sender = 'customer' AND id < $2 ORDER BY id DESC LIMIT 1`, [m.conversation_id, messageId])).rows[0]?.body ?? "";
+    const id = (await q.query<{ id: number }>(`INSERT INTO answer_reviews (account_id, message_id, conversation_id, question, answer, article_id, reason, kind, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,'wrong',$8) RETURNING id`,
+      [staff.accountId, messageId, m.conversation_id, asked, m.body, m.source_article_id, String(reason ?? "").trim().slice(0, 500) || null, staff.name])).rows[0].id;
+    await q.query(`UPDATE conversations SET needs_person = true WHERE id = $1`, [m.conversation_id]);
+    await auditIn(q, staff.accountId, person(staff), "answer_marked_wrong", m.conversation_id, { messageId, reviewId: id, articleId: m.source_article_id });
+    return { ok: true, id };
+  });
+}
+
+export async function listReviews(staff: Staff, kind: "wrong" | "gap" = "wrong") {
+  return (await withAccount(staff.accountId, (q) => q.query(`
+    SELECT r.id, r.kind, r.question, r.answer, r.reason, r.status, r.created_by, r.created_at, r.conversation_id, r.article_id, a.title AS article_title
+    FROM answer_reviews r LEFT JOIN articles a ON a.id = r.article_id WHERE r.kind = $1 AND r.status = 'open' ORDER BY r.id DESC LIMIT 200`, [kind]))).rows;
+}
+
+export async function closeReview(staff: Staff, id: number): Promise<{ ok: boolean }> {
+  return withAccount(staff.accountId, async (q) => {
+    const r = (await q.query(`UPDATE answer_reviews SET status = 'done' WHERE id = $1 AND status = 'open' RETURNING conversation_id`, [id])).rows[0];
+    if (!r) return { ok: false };
+    await auditIn(q, staff.accountId, person(staff), "review_closed", r.conversation_id, { reviewId: id });
+    return { ok: true };
+  });
+}
+
+export type GapGroup = { key: string; count: number; example: string; questions: string[]; reviewIds: number[]; conversationIds: number[] };
+
+/** Open gaps, grouped by the words that carry the question, most asked first. */
+export async function gaps(staff: Staff): Promise<GapGroup[]> {
+  return withAccount(staff.accountId, async (q) => {
+    const rows = (await q.query<{ id: number; question: string; conversation_id: number }>(`SELECT id, question, conversation_id FROM answer_reviews WHERE kind = 'gap' AND status = 'open' ORDER BY id`)).rows;
+    const lex = await lexemesOf(q, rows.map((r) => r.question));
+    const groups = new Map<string, GapGroup>();
+    rows.forEach((r, i) => {
+      const key = [...new Set(lex[i] ?? [])].sort().join(" ") || r.question.toLowerCase();
+      const g = groups.get(key) ?? { key, count: 0, example: r.question, questions: [], reviewIds: [], conversationIds: [] };
+      g.count++; g.reviewIds.push(r.id);
+      if (!g.questions.includes(r.question)) g.questions.push(r.question);
+      if (!g.conversationIds.includes(r.conversation_id)) g.conversationIds.push(r.conversation_id);
+      groups.set(key, g);
+    });
+    return [...groups.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  });
+}
+
+/**
+ * Turn a ticket a person answered into a DRAFT article: the customer's question as the title, the team's last reply
+ * as the body. A person edits it and makes it live. Open gaps from that ticket are closed.
+ */
+export async function articleFromTicket(staff: Staff, conversationId: number): Promise<{ ok: boolean; why?: string; id?: number }> {
+  const got = await withAccount(staff.accountId, async (q) => {
+    const c = (await q.query(`SELECT id, subject FROM conversations WHERE id = $1`, [conversationId])).rows[0];
+    if (!c) return null;
+    const reply = (await q.query<{ id: number; body: string }>(`SELECT id, body FROM messages WHERE conversation_id = $1 AND sender = 'person' ORDER BY id DESC LIMIT 1`, [conversationId])).rows[0];
+    const asked = reply ? (await q.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1 AND sender = 'customer' AND id < $2 ORDER BY id DESC LIMIT 1`, [conversationId, reply.id])).rows[0] : undefined;
+    return { c, reply, asked };
+  });
+  if (!got) return { ok: false, why: "There is no such conversation." };
+  if (!got.reply) return { ok: false, why: "Nobody on the team has replied on this ticket yet, so there is no answer to write up." };
+  const title = (got.asked?.body ?? got.c.subject ?? "New article").replace(/\s+/g, " ").trim().split(/(?<=[.?!])\s/)[0].slice(0, 120);
+  const id = await saveArticle(staff.accountId, { title, body: got.reply.body, state: "draft", source: `ticket ${conversationId}` }, staff.name);
+  await withAccount(staff.accountId, async (q) => {
+    await q.query(`UPDATE answer_reviews SET status = 'done', article_id = $2 WHERE conversation_id = $1 AND kind = 'gap' AND status = 'open'`, [conversationId, id]);
+    await auditIn(q, staff.accountId, person(staff), "article_saved", conversationId, { articleId: id, from: "ticket" });
+  });
+  return { ok: true, id };
+}

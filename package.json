@@ -13,7 +13,8 @@
     "start": "tsx src/server/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "scan": "node scripts/scan-names.mjs"
+    "scan": "node scripts/scan-names.mjs",
+    "eval": "tsx scripts/eval.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

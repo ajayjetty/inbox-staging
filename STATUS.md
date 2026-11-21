@@ -9,8 +9,9 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 137 tests, no key, no network, 2 workers at most
+npm test            # 161 tests, no key, no network, 2 workers at most
 npm run typecheck
+npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
 ```
 
@@ -24,6 +25,7 @@ Stop the demo with Ctrl+C.
 - January tasks 32, 33, 35, 37, 38, 39: customer page across channels, merge customers and merge tickets with undo, collision guard (who else is looking; two people cannot both answer the same message without a warning), snooze, thread summary, junk. Proof: `tests/customers-workflow.test.ts`.
 - January tasks 36, 40, 41, 42: keyboard use for the whole queue (walked by hand with no mouse, see `MANUAL_TEST.md` 24 to 27), `docs/a-day-on-the-desk.md` with two screenshots, `docs/use-cases/shop.md`, `docs/blog/why-nothing-leaves-without-a-yes.md`. **January is complete.**
 - February tasks 43, 44, 45, 46, 48, 49, 53: article versions with restore; import from Markdown, text and PDF files and from a web page (private addresses refused); word search done in Postgres with English stemming; every answer and draft carries its article and passage; a model answer the articles do not back is refused in code (chat) or flagged sentence by sentence (drafts); public help page of live articles. Proof: `tests/knowledge.test.ts`.
+- February tasks 47, 50, 51, 52, 54, 55, 57: optional meaning search (fake embeddings server; falls back to words); scored question set (`npm run eval`: measured 31 of 40 right, 0 wrong answers, 9 handed to a person, words only, stand-in model); "this answer was wrong" review list; knowledge gaps grouped, and an article from an answered ticket; tone, never-say and always-a-person rules checked in code; injection test set of 15 attacks; a second model shape (chat completions, covers local servers). Proof: `tests/quality.test.ts`, `tests/eval.test.ts`.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -50,11 +52,11 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- February, task 47 (optional meaning search behind an interface, tested with a fake embeddings server), then 50 (question set and score), 51, 52, 54, 55, 56, 57, 58 to 60.
+- February, task 56 (read the code of two open desks and update the unknowns in the research file), then 58 to 60 (guide, use case, blog draft). Then March from task 61.
 
 ## Skipped because they need a key, a carrier or the owner
 
-- None yet. (Running a real model, a real carrier and the owner's hand test are listed in `KNOWN_ISSUES.md` 1 to 5; no task so far depended on them.)
+- No task has been skipped outright. These were done against fake servers only, and need the owner's key to be proven for real: the model call in both shapes (tasks 5, 49, 57), meaning search (47), and the injection set against a live model (55). The eval score (50) is for the stand-in model and word search; run `npm run eval` with a key to measure a real model.
 
 ## Notes for whoever continues
 

@@ -144,6 +144,12 @@ async function openConversation(id, keepNotice) {
     SENDER[m.sender] && el("span", { class: "meta", text: `${SENDER[m.sender]} · ${when(m.created_at)}` }),
     m.body,
     m.source_passage && el("span", { class: "src", text: "Answered from the knowledge base." }),
+    m.sender === "ai" && el("button", { class: "linkish small", style: "display:block;margin-top:4px", text: "This answer was wrong", onclick: async () => {
+      const reason = prompt("What was wrong with it? (optional)");
+      if (reason === null) return;
+      const out = await api(`/api/desk/messages/${m.id}/wrong`, { reason });
+      notice = { ok: out.ok, text: out.ok ? "Added to the review list on the Knowledge tab." : out.why }; await openConversation(id, true);
+    } }),
     m.note && el("span", { class: "src", text: m.note }))));
   const sel = (label, options, value, onchange) => el("select", { "aria-label": label, onchange: (e) => onchange(e.target.value) }, options.map(([v, text]) => el("option", { value: v, text, selected: String(v) === String(value) })));
   const tagBox = el("input", { id: "add-tag", placeholder: "Add a tag", "aria-label": "Add a tag", size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
@@ -166,6 +172,10 @@ async function openConversation(id, keepNotice) {
       if (!out.ok) return alert(out.why);
       notice = { ok: true, text: `Ticket ${id} was merged into this one.`, undo: out.mergeId };
       await loadList(true); await openConversation(into, true);
+    } }),
+    el("button", { text: "Write an article from this", title: "Turn the team's last reply into a draft article", onclick: async () => {
+      const out = await api(`/api/desk/conversations/${id}/article`, {});
+      notice = { ok: out.ok, text: out.ok ? "A draft article was made. Read it on the Knowledge tab and make it live." : out.why }; await openConversation(id, true);
     } }),
     el("button", { class: c.junk ? "" : "danger", text: c.junk ? "Not junk" : "Junk", onclick: async () => { await post("junk", { junk: !c.junk }); await loadList(true); } }),
     el("button", { id: "add-note", text: "Add internal note", onclick: () => { noteMode = true; draw(); } }));
@@ -207,6 +217,19 @@ async function loadArticles() {
       a.source && el("div", { class: "muted small", text: `Imported from ${a.source}` }),
       el("div", { text: a.body }), history);
   }));
+  await loadLearning();
+}
+async function loadLearning() {
+  const [{ gaps }, { reviews }] = await Promise.all([api("/api/desk/gaps"), api("/api/desk/reviews")]);
+  $("#gaps").replaceChildren(...(gaps.length ? gaps.map((g) => el("div", { class: "article" },
+    el("h3", {}, el("span", { text: g.example }), el("span", { class: "tag warn", text: `Asked ${g.count} time${g.count === 1 ? "" : "s"}` })),
+    g.questions.length > 1 && el("div", { class: "muted small", text: `Also: ${g.questions.slice(1, 4).join(" · ")}` }),
+    el("div", { class: "row", style: "margin-top:6px" }, el("button", { text: "Write the article", onclick: () => { clearArticle(); $("#article-title").value = g.example; $("#article-live").checked = true; $("#article-body").focus(); } }),
+      g.conversationIds.slice(0, 3).map((cid) => el("button", { text: `Open ticket ${cid}`, onclick: () => goConversation(cid) }))))) : [el("p", { class: "muted", text: "No open gaps. Every question so far was covered by an article or closed." })]));
+  $("#reviews").replaceChildren(...(reviews.length ? reviews.map((r) => el("div", { class: "article" },
+    el("div", { class: "muted small", text: `Marked wrong by ${r.created_by} · ${when(r.created_at)}${r.article_title ? ` · from the article: ${r.article_title}` : ""}` }),
+    el("div", {}, el("strong", { text: "Asked: " }), r.question), el("div", {}, el("strong", { text: "Answered: " }), r.answer), r.reason && el("div", {}, el("strong", { text: "Why wrong: " }), r.reason),
+    el("div", { class: "row", style: "margin-top:6px" }, el("button", { text: "Done", onclick: async () => { await api(`/api/desk/reviews/${r.id}/done`, {}); await loadLearning(); } }), el("button", { text: `Open ticket ${r.conversation_id}`, onclick: () => goConversation(r.conversation_id) })))) : [el("p", { class: "muted", text: "No answers are waiting for review." })]));
 }
 async function importArticle(body) {
   const out = await fetch("/api/desk/articles/import", { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -316,10 +339,21 @@ async function loadAudit() {
 
 async function loadSetup() {
   const origin = location.origin;
+  const rules = await api("/api/desk/rules");
+  const tone = el("input", { "aria-label": "Tone", placeholder: "For example: warm and brief", maxlength: "300" }); tone.value = rules.tone || "";
+  const never = el("textarea", { rows: "3", "aria-label": "Never say" }); never.value = rules.neverSay.join("\n");
+  const always = el("textarea", { rows: "3", "aria-label": "Always a person" }); always.value = rules.alwaysPerson.join("\n");
+  const mode = el("select", { "aria-label": "Website chat" }, el("option", { value: "answer", text: "Answer visitors from live articles", selected: rules.webChatMode === "answer" }), el("option", { value: "draft", text: "Every chat answer waits for a person's yes", selected: rules.webChatMode === "draft" }));
+  const said = el("span", { class: "muted", role: "status" });
+  const lines = (t) => t.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  const rulesForm = el("div", { class: "card wide" }, el("label", {}, "Tone (style only; it adds no facts)", tone), el("label", {}, "Never say (a phrase here stops an answer that uses it)", never),
+    el("label", {}, "Always a person (the AI does not answer a message that mentions one of these)", always), el("label", {}, "Website chat", el("div", {}, mode)),
+    el("div", { class: "row" }, el("button", { class: "primary", text: "Save rules", onclick: async () => { const out = await api("/api/desk/rules", { tone: tone.value, neverSay: lines(never), alwaysPerson: lines(always), webChatMode: mode.value }); said.textContent = out.ok ? "Saved." : "Not saved."; } }), said));
   $("#setup").replaceChildren(
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
     el("p", {}, el("a", { href: "/demo-site.html", target: "_blank", text: "Open the demo website" })),
+    el("h3", { text: "Rules for the AI" }), el("p", { class: "muted", text: "These are checked in code after the AI answers. One phrase or topic per line." }), rulesForm,
     el("h3", { text: "Help page" }), el("p", { class: "muted", text: "A public page of your live articles, with search. Link to it from your site." }),
     el("p", {}, el("a", { href: `/help.html?key=${encodeURIComponent(me.chatKey)}`, target: "_blank", text: `${origin}/help.html?key=${me.chatKey}` })),
     el("h3", { text: "Email" }), el("p", { class: "muted", text: "Forward your support address to this signed address. Mail to it lands here as a conversation with a draft." }),

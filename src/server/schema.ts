@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS passages (
   article_id int NOT NULL REFERENCES articles(id),
   ord int NOT NULL,
   body text NOT NULL,
+  embedding float8[],
   tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', body)) STORED
 );
 CREATE INDEX IF NOT EXISTS passages_tsv ON passages USING gin (tsv);

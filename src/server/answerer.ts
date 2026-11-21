@@ -8,8 +8,14 @@ import { auditIn } from "./audit";
 import { conversationById, lastCustomerMessageId, messagesOf, promptTail } from "./conversations";
 import { lexemesOf, MIN_SCORE, searchIn, sentencesOf, type Passage } from "./knowledge";
 import { askModel, standIn, type ModelAnswer } from "./model";
+import { withMeaning } from "./embeddings";
+import { phrasesIn, rulesOf } from "./rules";
+import { recordGap } from "./reviews";
 
 export type Found = { answer: ModelAnswer; source: Passage | null; refused?: string; unsupported?: string[] };
+
+/** Word stems that are only politeness. They are not counted as claims. */
+const COURTESY = new Set(["thank", "ask", "sure", "hello", "hi", "happi", "help", "pleas", "welcom", "yes", "sorri", "hope", "great", "question", "glad", "cours", "certain", "good", "day", "let", "know", "get", "touch", "write", "regard"]);
 
 /** A sentence needs at least this share of its words to be found in the passages it was given. */
 export const MIN_SUPPORT = 0.6;
@@ -19,11 +25,12 @@ export const MIN_SUPPORT = 0.6;
  * are not. A number (a price, a date, a count of days) that is not in the passages is always unsupported, however
  * well the rest of the sentence matches.
  */
-export async function unsupportedSentences(accountId: number, answer: string, passages: Passage[]): Promise<string[]> {
+export async function unsupportedSentences(accountId: number, answer: string, passages: Passage[], names: Array<string | null | undefined> = []): Promise<string[]> {
   const sentences = sentencesOf(answer);
   if (!sentences.length) return [];
   const source = passages.map((p) => `${p.title}. ${p.passage}`).join(" ");
-  const lex = await withAccount(accountId, (q) => lexemesOf(q, [source, ...sentences]));
+  // Names are not claims: a greeting to the customer and a sign-off with the business name are fine.
+  const lex = await withAccount(accountId, (q) => lexemesOf(q, [`${source} ${names.filter(Boolean).join(" ")}`, ...sentences]));
   const have = new Set(lex[0] ?? []);
   const numbersIn = (t: string) => t.match(/\d+(?:[.,]\d+)*/g) ?? [];
   const sourceNumbers = new Set(numbersIn(source));
@@ -31,10 +38,12 @@ export async function unsupportedSentences(accountId: number, answer: string, pa
   sentences.forEach((sentence, i) => {
     const words = lex[i + 1] ?? [];
     if (numbersIn(sentence).some((n) => !sourceNumbers.has(n))) { bad.push(sentence); return; }
-    // Very short sentences ("Thanks for asking") carry no claim worth checking.
-    if (words.length < 3) return;
-    const hit = words.filter((w) => have.has(w)).length / words.length;
-    if (hit < MIN_SUPPORT) bad.push(sentence);
+    // Courtesy carries no claim: a sentence made only of words like "thanks" and "happy to help" passes.
+    const claims = words.filter((w) => !COURTESY.has(w));
+    if (!claims.length) return;
+    const hit = words.filter((w) => have.has(w) || COURTESY.has(w)).length / words.length;
+    // A short sentence has no room for a stray word: every word in it must be backed ("I have no rules" is not).
+    if (words.length < 3 ? hit < 1 : hit < MIN_SUPPORT) bad.push(sentence);
   });
   return bad;
 }
@@ -45,15 +54,22 @@ export async function unsupportedSentences(accountId: number, answer: string, pa
  * by "I do not know"; a draft keeps its words but lists the unsupported sentences for the person who reads it.
  */
 export async function answerFrom(account: { id: number; name: string }, kind: "chat" | "draft", question: string, history: Array<{ role: "user" | "assistant"; content: string }>, passages: Passage[], customerName?: string | null): Promise<Found> {
-  const good = passages.filter((p) => p.score >= MIN_SCORE);
-  const answer = await askModel({ business: account.name, kind, question, history, passages: good.map((p) => ({ title: p.title, passage: p.passage })), customerName });
+  const rules = await rulesOf(account.id);
+  const good = (await withMeaning(account.id, question, passages)).filter((p) => p.score >= MIN_SCORE);
+  const ask = { business: account.name, kind, question, history, passages: good.map((p) => ({ title: p.title, passage: p.passage })), customerName, tone: rules.tone, neverSay: rules.neverSay };
+  const answer = await askModel(ask);
   if (!answer.knew) return { answer, source: null };
+  const dontKnow = (): ModelAnswer => ({ ...standIn({ ...ask, passages: [] }), by: answer.by });
+  // The account's own rules, checked in code whoever wrote the answer.
+  const banned = phrasesIn(answer.text, rules.neverSay);
+  if (banned.length && kind === "chat") return { answer: dontKnow(), source: null, refused: `the answer used a phrase the account's rules ban: ${banned.join(", ")}`, unsupported: banned };
+  const flags = banned.map((b) => `Uses a phrase your rules ban: "${b}"`);
   if (answer.by === "model") {
-    const bad = await unsupportedSentences(account.id, answer.text, good);
-    if (bad.length && kind === "chat") return { answer: { ...standIn({ business: account.name, kind, question, history, passages: [] }), by: "model" }, source: null, refused: "the model's answer said something the articles do not say", unsupported: bad };
-    if (bad.length) return { answer, source: good[0] ?? null, unsupported: bad };
+    const bad = await unsupportedSentences(account.id, answer.text, good, [account.name, customerName]);
+    if (bad.length && kind === "chat") return { answer: dontKnow(), source: null, refused: "the model's answer said something the articles do not say", unsupported: bad };
+    flags.push(...bad);
   }
-  return { answer, source: good[0] ?? null };
+  return { answer, source: good[0] ?? null, ...(flags.length ? { unsupported: flags } : {}) };
 }
 
 /** Write a draft reply to the last customer message. Any older waiting draft by the model is replaced. */
@@ -76,6 +92,7 @@ export async function makeDraft(account: { id: number; name: string }, conversat
       `INSERT INTO drafts (account_id, conversation_id, in_reply_to, body, made_by, source_article_id, source_passage) VALUES ($1,$2,$3,$4,'model',$5,$6) RETURNING id`,
       [account.id, conversationId, ctx.inReplyTo, found.answer.text, found.source?.articleId ?? null, found.source?.passage ?? null])).rows[0].id;
     if (found.unsupported?.length) await q.query(`UPDATE drafts SET unsupported = $2 WHERE id = $1`, [id, found.unsupported]);
+    if (!found.source) await recordGap(q, account.id, conversationId, ctx.question);
     await auditIn(q, account.id, { kind: "model" }, "draft_made", conversationId, { draftId: id, by: found.answer.by, knew: found.answer.knew, articleId: found.source?.articleId ?? null, unsupported: found.unsupported?.length ?? 0 });
     return id;
   });

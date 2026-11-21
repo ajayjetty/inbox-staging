@@ -33,7 +33,9 @@ One file. Copy `.env.example` to `.env`.
 
 | Setting | What it does |
 |---|---|
-| `ANTHROPIC_API_KEY`, `INBOX_MODEL` | Use a real model for wording. It is still given only the passages found in your articles |
+| `ANTHROPIC_API_KEY`, `INBOX_MODEL` | Use a real model for wording. It is still given only the passages found in your articles, and its answer is checked against them in code |
+| `MODEL_BASE_URL`, `MODEL_API_KEY` | Or any server that speaks the chat completions shape, including a local model server |
+| `EMBEDDINGS_BASE_URL` and friends | Optional meaning search on top of word search |
 | `INBOX_DATA_DIR` | Keep the database on disk (the demo keeps it in memory) |
 | `INBOX_SECRET` | Signs forwarding addresses and inbound mail. Set a long random value |
 | `INBOX_LIVE_SEND=yes` plus `RESEND_API_KEY`, `INBOX_FROM_EMAIL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Real sending. Off unless switched on by name. **Not yet run against a live carrier, see `KNOWN_ISSUES.md`** |
@@ -61,7 +63,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-137 tests, no key needed, no network. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+161 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 
