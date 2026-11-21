@@ -9,18 +9,27 @@
  */
 import { PGlite } from "@electric-sql/pglite";
 import { ENV } from "./env";
-import { SCHEMA_SQL, WALLED_TABLES } from "./schema";
+import { WALLED_TABLES } from "./schema";
+import { migrate, type MigrateResult, type Raw } from "./migrations";
 
 export type Row = Record<string, any>;
 export type Q = { query<T = Row>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> };
 
 let db: PGlite | null = null;
+let lastMigration: MigrateResult = { from: 0, to: 0, ran: [], notes: [] };
+/** What the last start did to the database: which steps ran and anything worth telling the person who runs it. */
+export const migrationReport = (): MigrateResult => lastMigration;
 
 export async function openDb(dir: string = ENV.dataDir): Promise<PGlite> {
   if (db) return db;
   const made = dir ? new PGlite(dir) : new PGlite();
-  await made.exec(SCHEMA_SQL);
-  await made.exec(wallSql());
+  // Build a new database or upgrade an old one, then put the wall up. Both are safe to run at every start.
+  try {
+    lastMigration = await migrate((fn) => made.transaction((tx) => fn(tx as unknown as Raw)) as Promise<any>);
+    await made.exec(wallSql());
+  } catch (e) { await made.close().catch(() => undefined); throw e; }
+  if (lastMigration.ran.length && lastMigration.from > 0) console.log(`[database] upgraded from step ${lastMigration.from} to ${lastMigration.to}`);
+  for (const n of lastMigration.notes) console.log(`[database] ${n}`);
   db = made;
   return made;
 }

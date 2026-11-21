@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 493 tests, no key, no network, 2 workers at most
+npm test            # 499 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -50,6 +50,7 @@ Stop the demo with Ctrl+C.
 - September task 167: a JavaScript client for the public API in one file with no dependencies (`clients/js/`), with types. Every method runs against a real server in `tests/client.test.ts`, and a test checks it has a method for every address in the API description. It has no way to send. Not published to a package registry.
 - September task 168: a tool server (`tools/inbox-mcp.mjs`, Model Context Protocol over standard input and output, no dependencies) with seven tools: list and read conversations, find a customer, list and read articles, leave a draft, add a note. No tool sends or changes an article. Tested by starting it and talking to it with a scripted client, including a planted message that orders the AI to send (`tests/tool-server.test.ts`). Not connected to a real AI app.
 - September tasks 169 to 172, and September is complete (157 to 172): the guide `docs/build-on-inbox.md`; a custom channel in one 74-line file, loaded at start by `INBOX_PLUGINS` (`examples/custom-channel/`, `src/server/plugins.ts`, `tests/example-custom-channel.test.ts`, also started for real once and seen to load and to refuse an unsigned request); the agency use case; the blog draft on moving off a paid desk. 172 of 200 tasks are ticked.
+- October task 175: database migrations (`src/server/migrations.ts`). A new database is built, and a database made by any earlier copy is upgraded, in numbered steps, each in one transaction. Tested by upgrading the schema of the very first commit (13 tables, with rows) and comparing every column, rule and index with a new database: the same. A failed step changes nothing; a database from a newer copy is refused untouched. The schema file is now frozen by a fingerprint test: a change is a new step.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -76,7 +77,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- October, task 173: self-hosting and scale. Read the October list in `TASKS.md` (173 to 186): Docker, a real Postgres server in place of the built-in one, background jobs, backups and a restore, upgrades of an existing database (see `KNOWN_ISSUES.md` item 40), more languages, an accessibility check list, a load test with numbers written down as measured.
+- October: a real Postgres server behind the same code (set `DATABASE_URL`), proven by running the whole test suite against a local Postgres 17 server; then 174 (job queue), 176 (backup and restore), 178 (health, metrics, logs), 182 (upgrade guide), 173 (Docker files: cannot be run here, there is no Docker on this machine), 179 to 181 (languages, accessibility, phone layout), 177 (load test), 183 to 186 (docs).
 
 ## Skipped because they need a key, a carrier or the owner
 
