@@ -280,3 +280,65 @@ describe("the public help page (task 53)", () => {
     expect(page).not.toMatch(/innerHTML/);
   });
 });
+
+describe("the account's own word list, and words that ask but name nothing (task 213)", () => {
+  const ask = async (q: string, visitor: string) => { t.limiters.chat.reset(); return (await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: visitor, message: q })).body; };
+
+  it("the two questions the demo could not answer are answered now, from the right article", async () => {
+    // "helmet" is not in any article; the shop's word list says a helmet is an item.
+    expect(await ask("Can I return a helmet?", "word-list-visitor-00001")).toMatchObject({ source: "Returns", needsPerson: false });
+    // "get" asks but names nothing, so the question is judged on "refund".
+    expect(await ask("Can I get a refund?", "word-list-visitor-00002")).toMatchObject({ source: "Returns", needsPerson: false });
+    // A phrase in the question, a single word in the article.
+    expect(await ask("How do I get my money back?", "word-list-visitor-00003")).toMatchObject({ source: "Returns" });
+    // Still no guessing: something the articles do not cover is not answered, with or without the list.
+    expect((await ask("Do you rent kayaks?", "word-list-visitor-00004")).source).toBeNull();
+    expect((await ask("Can I return a kayak?", "word-list-visitor-00005")).source).toBeNull();
+
+  });
+
+  it("the list changes what is found, not what is said, and only for the account that wrote it", async () => {
+    const out = await ask("Can I return a lock?", "word-list-visitor-00007");
+    expect(out.reply).toBe("You can return an unused item within 30 days with the receipt for a full refund to the card you paid with.");
+    const { search } = await import("../src/server/knowledge");
+    expect((await search(t.accountA, "Can I return a helmet?"))[0]).toMatchObject({ title: "Returns" });
+    expect((await search(t.accountA, "Can I return a helmet?"))[0].score).toBeGreaterThanOrEqual(0.5);
+    // The other account has no such list: the same question finds nothing good enough there.
+    expect((await search(t.accountB, "Can I return a helmet?")).filter((p) => p.score >= 0.5)).toEqual([]);
+    expect((await t.call(t.cookieB, "/api/desk/word-list")).body).toEqual({ groups: [] });
+    expect((await t.call(t.cookieA, "/api/desk/word-list")).body.groups).toEqual([["item", "helmet", "lock", "light", "pump", "bell"], ["refund", "money back"]]);
+  });
+
+  it("is saved from the Knowledge page, tidied, and refuses a line that says nothing", async () => {
+    const save = (groups: unknown) => t.call(t.cookieA, "/api/desk/word-list", { groups }).then((r) => r.body);
+    expect(await save([["Tyre", " tire ", "TYRE"], "puncture, flat , flat tyre"])).toMatchObject({ ok: true, groups: [["tyre", "tire"], ["puncture", "flat", "flat tyre"]] });
+    expect(await save([["alone"]])).toMatchObject({ ok: false, why: expect.stringMatching(/alone on its line/) });
+    expect(await save([Array.from({ length: 13 }, (_, i) => `w${i}`)])).toMatchObject({ ok: false });
+    expect(await save([["a", "x".repeat(41)]])).toMatchObject({ ok: false });
+    expect(await save("refund, money back")).toMatchObject({ ok: false });
+    expect(await save([])).toMatchObject({ ok: true, groups: [] });
+    // With the list emptied, the helmet question is unknown again: it was the list that found it.
+    expect((await ask("Can I return a helmet?", "word-list-visitor-00008")).source).toBeNull();
+    expect((await save([["item", "helmet", "lock", "light", "pump", "bell"], ["refund", "money back"]])).ok).toBe(true);
+    const { refusal } = await import("../src/server/roles");
+    expect(refusal("agent", "POST", "/word-list")).toBeTruthy();
+    expect(refusal("agent", "GET", "/word-list")).toBeNull();
+  });
+
+  it("scoring: a listed word counts only when another whole phrase of its line is in the passage", async () => {
+    const { scoreLexemes } = await import("../src/server/knowledge");
+    const alt = new Map([["helmet", [["item"]]], ["refund", [["money", "back"]]]]);
+    expect(scoreLexemes([], ["return", "helmet"], ["return", "unus", "item", "day"], [], alt)).toBeGreaterThanOrEqual(1);
+    expect(scoreLexemes([], ["return", "helmet"], ["return", "unus", "item", "day"], [])).toBeLessThan(0.5); // without the list
+    expect(scoreLexemes([], ["refund", "late"], ["money", "back", "late"], [], alt)).toBeGreaterThanOrEqual(1);
+    expect(scoreLexemes([], ["refund", "late"], ["money", "late"], [], alt)).toBeLessThan(0.5); // half a phrase is not the phrase
+    // One word found only through the list is not enough to answer on: "I need to know about a helmet" is not a
+    // question about returns just because a helmet is an "item". With a word of its own in the passage, it is.
+    expect(scoreLexemes([], ["need", "know", "helmet"], ["return", "unus", "item", "day"], [], alt)).toBeLessThan(0.5);
+    expect(scoreLexemes([], ["need", "know", "helmet"], ["helmet", "fit", "snug"], [], alt)).toBeGreaterThanOrEqual(1);
+    // Filler words are left out, but a question made only of them is still judged on them.
+    expect(scoreLexemes([], ["get", "refund"], ["refund", "card"], [])).toBeGreaterThanOrEqual(1);
+    expect(scoreLexemes([], ["get", "need"], ["refund", "card"], [])).toBe(0);
+  });
+});
+

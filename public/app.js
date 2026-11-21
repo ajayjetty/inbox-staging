@@ -134,7 +134,7 @@ for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", (
   document.body.classList.remove("show-thread");
   for (const t of document.querySelectorAll(".tab")) { t.classList.toggle("on", t === b); if (t === b) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); }
   for (const m of document.querySelectorAll("main")) m.hidden = m.id !== `tab-${b.dataset.tab}`;
-  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, security: loadSecurity, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => say(e.message));
+  ({ knowledge: async () => { await loadArticles(); await loadWordList().catch(() => {}); }, sent: loadSent, audit: loadAudit, setup: loadSetup, security: loadSecurity, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => say(e.message));
 });
 
 const TARGET = labels({ met: "met", ok: "on time", warning: "close", missed: "missed" });
@@ -403,6 +403,20 @@ async function loadArticles() {
   }));
   await loadLearning();
 }
+// The account's own word list: other ways its customers say what its articles say.
+async function loadWordList() {
+  const { groups } = await api("/api/desk/word-list");
+  const box = el("textarea", { rows: "5", "aria-label": T("Your own words"), placeholder: "One line for each set of words that mean the same to you, with commas.\nrefund, money back\nitem, helmet, lock, light" });
+  box.value = groups.map((g) => g.join(", ")).join("\n");
+  const said = el("span", { class: "muted", role: "status" });
+  $("#word-list").replaceChildren(el("div", { class: "card wide" },
+    el("p", { class: "muted", text: "Search is by words. If your article says \"item\" and a customer asks about a \"helmet\", it will not be found unless you say here that, to you, they mean the same. One line for each set, with commas. It changes what is found, never what is said: answers still come only from your articles." }),
+    box, el("div", { class: "row" }, el("button", { class: "primary", text: T("Save"), onclick: async () => {
+      const out = await api("/api/desk/word-list", { groups: box.value.split("\n").map((l) => l.split(",").map((w) => w.trim()).filter(Boolean)).filter((g) => g.length) }).catch((e) => ({ ok: false, why: e.message }));
+      said.textContent = out.ok ? `Saved ${out.groups.length} line${out.groups.length === 1 ? "" : "s"}.` : out.why;
+    } }), said)));
+}
+
 async function loadLearning() {
   const [{ gaps }, { reviews }] = await Promise.all([api("/api/desk/gaps"), api("/api/desk/reviews")]);
   $("#gaps").replaceChildren(...(gaps.length ? gaps.map((g) => el("div", { class: "article" },

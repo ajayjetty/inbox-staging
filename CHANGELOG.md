@@ -80,6 +80,8 @@ Everything below, taken together. See `docs/release/1.0-rc.md` for the one-page 
 - New messages are announced once to screen readers. Single-key shortcuts can be switched off.
 - **Changed for anyone forwarding mail in:** a post to the inbound mail addresses must now carry `x-inbox-time`, and the signature covers the time and the body. A post more than five minutes old is refused.
 - A visitor key must be 16 to 64 characters with at least six different ones.
+- API keys: a `draft_only` kind that cannot change what customers are told, end dates, and a list of what each key wrote.
+- Search: an account's own word list ("item, helmet"), and filler words left out of scoring. 32 of 40 on the question set, 0 wrong.
 
 ## Not done
 

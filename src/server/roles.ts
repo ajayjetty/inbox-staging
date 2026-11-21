@@ -34,7 +34,7 @@ export const RULES: Rule[] = [
   ["*", /^\/chat-identity(\/secret)?$/, "admin", "set up checking of signed-in chat visitors"],
   ["*", /^\/api-keys(\/.*)?$/, "admin", "create and revoke API keys"],
   ["POST", /^\/(connector|custom-actions|action-limits)$/, "admin", "connect another system and set limits"],
-  ["POST", /^\/(settings|rules|teams|routing-rules|fields|acknowledgement|stop-confirmation)$/, "admin", "change how the desk works"],
+  ["POST", /^\/(settings|rules|teams|routing-rules|fields|acknowledgement|stop-confirmation|word-list)$/, "admin", "change how the desk works"],
   ["POST", new RegExp(`^/channels/[a-z0-9_]+/line$`), "admin", "set a channel's line"],
   ["POST", new RegExp(`^/articles(/import|/${ID}/restore)?$`), "admin", "change the knowledge base"],
   ["POST", new RegExp(`^/forms(/${ID}/links)?$`), "admin", "upload and link forms"],

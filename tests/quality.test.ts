@@ -41,6 +41,11 @@ async function withModel(reply: string | ((body: any) => string), run: (seen: an
 }
 
 describe("meaning search is optional and falls back to words (task 47)", () => {
+  // These tests are about search by meaning against search by words. The demo shop's own word list would answer
+  // "money back" by words, so it is put aside here and put back afterwards.
+  let kept: unknown;
+  beforeAll(async () => { kept = (await t.call(t.cookieA, "/api/desk/word-list")).body.groups; await t.call(t.cookieA, "/api/desk/word-list", { groups: [] }); });
+  afterAll(async () => { await t.call(t.cookieA, "/api/desk/word-list", { groups: kept }); });
   it("by words alone, a question in other words gets 'I do not know'", async () => {
     const r = await ask("Can I get my money back?");
     expect(r.needsPerson).toBe(true); expect(r.source).toBeNull();

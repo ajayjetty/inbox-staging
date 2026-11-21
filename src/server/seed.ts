@@ -7,7 +7,7 @@ import { sys } from "./db";
 import { hashPassword } from "./auth";
 import { accountById, takeChatMessage, takeEmail, takeText } from "./inbound";
 import { inboxAddressFor } from "./emailAddress";
-import { saveArticle } from "./knowledge";
+import { saveWordGroups, saveArticle } from "./knowledge";
 
 export const DEMO = {
   a: { name: "Harbor Bikes", chatKey: "demo-harbor-bikes", textLine: "+12025550100", user: { name: "Maya", email: "maya@harborbikes.example", password: "demo-harbor-bikes" },
@@ -45,6 +45,8 @@ export async function seedDemo(): Promise<{ accountA: number; accountB: number }
   const [a, b] = ids;
   for (const art of ARTICLES_A) await saveArticle(a, art);
   for (const art of ARTICLES_B) await saveArticle(b, art);
+  // The shop's own words: its articles say "item", its customers say what the item is.
+  await saveWordGroups(a, [["item", "helmet", "lock", "light", "pump", "bell"], ["refund", "money back"]]);
 
   const A = (await accountById(a))!, B = (await accountById(b))!;
   // Website chat: one question the knowledge base answers, one it cannot.

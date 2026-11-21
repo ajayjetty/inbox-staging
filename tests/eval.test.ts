@@ -9,6 +9,6 @@ describe("the scored question set (task 50)", () => {
     expect(Number(m![2])).toBe(40);
     expect(Number(m![3])).toBe(0);
     // A floor, so a change that makes search worse is noticed. Raise it when search gets better.
-    expect(Number(m![1])).toBeGreaterThanOrEqual(31);
+    expect(Number(m![1])).toBeGreaterThanOrEqual(32);
   });
 });

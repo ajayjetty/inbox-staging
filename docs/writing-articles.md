@@ -46,3 +46,15 @@ Some things should always go to a person: complaints, injuries, anything legal o
 ## What it cannot do yet
 
 It does not combine two passages into one answer, it reads English only, and word search will miss a question phrased in words your articles do not use. See `KNOWN_ISSUES.md`.
+
+## Your own words
+
+Search is by words. If your article says "item" and a customer asks about a "helmet", the article is not found, and the chat says it does not know. Two ways to fix that:
+
+1. Write the article in the words customers use. This is the better fix when one article is about one thing.
+2. Tell the desk which words mean the same to you: Knowledge, "Your own words", one line for each set, with commas (`item, helmet, lock, light`; `refund, money back`). This is the fix when one article covers many things by a general name.
+
+The list changes what is found, never what is said: the answer is still the article's own text. One word found only through the list is not enough to answer on, so "tell me about helmets" does not get the returns policy.
+
+The Knowledge page lists the questions nobody could answer. Each is either a missing article or a missing line here.
+

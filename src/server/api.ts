@@ -4,6 +4,7 @@ import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
 import { IMPORT_SOURCES, importHistory, parseExport, type ImportSource } from "./importers";
 import { EXAMPLE_DESKS, firstRun, loadExampleDesk, removeExampleData, type ExampleDesk } from "./exampleDesk";
 import { identitySecretState, newIdentitySecret } from "./chatIdentity";
+import { saveWordGroups, wordGroupsOf } from "./knowledge";
 import { apiKeyActivity, createApiKey, listApiKeys, revokeApiKey, SCOPES } from "./publicApi";
 import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
 import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed, isBackground, sessionIdle, touchSession } from "./auth";
@@ -169,6 +170,9 @@ export function registerApi(app: Express): void {
   }));
   app.post("/api/desk/example", wrap(async (req, res) => res.json(await loadExampleDesk(req.staff, String(req.body?.name ?? "") as ExampleDesk))));
   app.post("/api/desk/example/remove", wrap(async (req, res) => res.json(await removeExampleData(req.staff))));
+  // The account's own list of words that mean the same thing, used by search.
+  app.get("/api/desk/word-list", wrap(async (req, res) => res.json({ groups: await wordGroupsOf(req.staff.accountId) })));
+  app.post("/api/desk/word-list", wrap(async (req, res) => { const out = await saveWordGroups(req.staff.accountId, req.body?.groups); if (out.ok) await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "settings_saved", null, { wordList: out.groups.length }); res.json(out); }));
   app.get("/api/desk/api-keys", wrap(async (req, res) => res.json({ keys: await listApiKeys(req.staff), scopes: SCOPES })));
   app.post("/api/desk/api-keys", wrap(async (req, res) => res.json(await createApiKey(req.staff, req.body ?? {}))));
   app.get("/api/desk/api-keys/:id/activity", wrap(async (req, res) => res.json(await apiKeyActivity(req.staff, idOf(req)))));

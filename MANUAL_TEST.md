@@ -13,7 +13,7 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 5 | Open the email from Lena Fischer, change the draft's words, press Send | The changed words are what appears in the thread and in Sent |
 | 6 | Open the text from +12025550143, press **Discard draft** | The draft is gone. Nothing new in Sent |
 | 7 | Open the text from +12025550177 (it says STOP), type a reply, press Send | An orange line: this person has asked not to be contacted. Nothing new in Sent |
-| 8 | Open http://localhost:4100/demo-site.html in a second tab, open the chat, ask "Can I return an unused item?" | An answer taken from the Returns article. (Ask "Can I return a helmet?" and it says it does not know: the article never mentions helmets, and the word search will not guess. See `KNOWN_ISSUES.md` item 8) |
+| 8 | Open http://localhost:4100/demo-site.html in a second tab, open the chat, ask "Can I return a helmet?" | An answer taken from the Returns article. The article says "item", not "helmet": the demo shop's own word list (Knowledge, "Your own words") says they mean the same. Remove that line from the list and ask again: it says it does not know |
 | 9 | In the same chat ask "Do you rent kayaks?" | "I do not know that yet, and I will not guess. A person on the team will reply here." |
 | 10 | Back in the inbox, open that website chat (tagged "Needs a person"), type a reply, press Send | Within a few seconds the reply appears in the chat on the demo site |
 | 11 | In the inbox press **Take over from the AI** on that chat, then ask the chat "What are your opening hours?" | No AI answer arrives. Press "Hand back to the AI", ask again, and the AI answers |

@@ -7,9 +7,9 @@ The set is 40 questions about the made-up demo shop (`docs/eval/questions.json`)
 | | Count |
 |---|---|
 | Questions | 40 |
-| Right (right article, or rightly said it does not know) | 31 |
+| Right (right article, or rightly said it does not know) | 32 |
 | Wrong answers given to a visitor | 0 |
-| Said "I do not know" although an article covers it | 9 of 28 answerable |
+| Said "I do not know" although an article covers it | 8 of 28 answerable |
 
 A wrong answer is the costly kind of mistake. A missed answer costs a person's time: the chat hands off.
 
@@ -24,7 +24,7 @@ A wrong answer is the costly kind of mistake. A missed answer costs a person's t
 | Can I return an unused item? | Returns | Returns | right article |
 | I bought a helmet last week and it is too small. Can I return it? | Returns | Returns | right article |
 | How many days do I have to return something? | Returns | Returns | right article |
-| Can I get my money back? | Returns | (said it does not know) | said it does not know, but an article covers it |
+| Can I get my money back? | Returns | Returns | right article |
 | I rode the bike once, can I send it back? | Returns | (said it does not know) | said it does not know, but an article covers it |
 | Do I need the receipt for a refund? | Returns | Returns | right article |
 | Do you ship parts? | Shipping | Shipping | right article |
