@@ -49,6 +49,18 @@ Each row is an address that answers without a staff sign-in. A test (`tests/secu
 | `POST /api/inbound/text` | The text carrier | The carrier's own request signature; refused always when no token is set | 60 a minute | Fine |
 | `POST /api/inbound/channel/:name` | A messaging provider | The plug-in's own check; refused when it cannot be checked, and nothing in the request is read | 60 a minute | Finding F19, fixed. See F11 |
 | `GET /api/inbound/channel/:name` | A provider proving it owns the address when a line is set up | The plug-in's own challenge check; refused when the plug-in has none | None | Fine. Reads and changes nothing |
+| `GET /api/v1/conversations` | Another program, for the account | An API key in the Authorization header. The key names its account, so every query runs behind the wall as that account. Only the key's hash is stored | 300 a minute per key; 30 wrong keys per caller per 10 minutes; body 200 kB | Fine. The same holds for every `/api/v1` address below |
+| `POST /api/v1/conversations` | The same | Key that may write | The same | Fine. Files a message as from a customer; sends nothing |
+| `GET /api/v1/conversations/:id` | The same | Key that may read | The same | Fine |
+| `GET /api/v1/conversations/:id/messages` | The same | Key that may read | The same | Fine |
+| `POST /api/v1/conversations/:id/notes` | The same | Key that may write | The same | Fine. Notes are never sent |
+| `POST /api/v1/conversations/:id/drafts` | The same | Key that may write | The same | Fine. Leaves a draft that waits for a person's yes. No `/api/v1` address sends to a customer (tested) |
+| `GET /api/v1/customers` | The same | Key that may read | The same | Fine |
+| `GET /api/v1/customers/:id` | The same | Key that may read | The same | Fine |
+| `GET /api/v1/articles` | The same | Key that may read | The same | Fine |
+| `POST /api/v1/articles` | The same | Key that may write | The same | See F20 |
+| `GET /api/v1/articles/:id` | The same | Key that may read | The same | Fine |
+| `PUT /api/v1/articles/:id` | The same | Key that may write | The same | See F20 |
 
 Static files (`/`, `/app.js`, `/widget.js`, `/help.html`, `/demo-site.html` and the rest of `public/`) are served to anyone. They hold no data. Hidden files are not served.
 
@@ -79,8 +91,9 @@ Severity is the reviewer's judgement: **high** means a promise could be broken, 
 | F17 | Formatted email shown to staff. | Medium | **Handled.** The HTML is cleaned on the way in, shown in a frame that may run no script, and the desk page's own rules now block outside pictures too. | `tests/email-threads.test.ts`, F1 |
 | F18 | Addresses the server is asked to fetch (page imports, webhooks, the connector, custom actions, single sign-on). | High if missed | **Handled.** One guard refuses private, local and link-local addresses after looking the name up, and redirects are not followed. | `tests/knowledge.test.ts`, `tests/actions.test.ts`, `tests/roles.test.ts` |
 | F19 | The channel intake answered every kind of request (PUT, DELETE and thirty more), not only the two it needs. Each was still checked by the plug-in, so nothing got in, but an address should answer only what it is for. | Low | **Fixed.** GET and POST only. | the address list test |
+| F20 | A key that may write can change live articles, and live articles are what the AI answers website visitors from. A stolen write key could therefore put words in the chat's mouth without a person's yes. It cannot send email or text. | Medium | **Open, by design for now.** Give write keys only to systems that need them; every change is in the audit trail with the key's id, and the version before can be restored. Setting website chat to wait for a yes closes it. A key that may write articles only as drafts is a possible next step. | |
 
-Packages: `npm audit --omit=dev` reported no known problems on the review date. That says only that none were published yet.
+Packages: `npm audit --omit=dev` reported no known problems in what the server runs, on the review date. That says only that none were published yet. The test tools (the test runner and what it is built on) do have published advisories about their own development server; they are not part of a running install, and the fix is a major upgrade that has not been done.
 
 ## What was not looked at
 

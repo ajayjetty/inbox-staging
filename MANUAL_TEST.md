@@ -115,9 +115,12 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 69 | In the demo site chat, type a made-up card number such as 4242 4242 4242 4242 | In the desk the message reads "[card number removed]" and a note says a card number was removed before storing |
 | 70 | Sign in as the second account (`sam@quill.example`) in a private window, next to the first | Different conversations, customers, articles, people and audit trail. Nothing of Harbor Bikes anywhere |
 | 71 | On **People and security**, press "Change my password", give the current and a new one | You are asked to sign in again; the old password no longer works |
+| 72 | On **People and security**, under API keys, name a key and press "Make a key". Copy it and run the `curl` line from `docs/api/README.md` | The key is shown once. The call lists conversations. After a reload the key is not on the page, only its last four characters |
 
 ## What was walked by the build session (2026-11-21)
 
 In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script), and steps 58 and 59 (seen in a screenshot). Step 62 was run in a terminal. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48, 50, 52 to 57, 60 and 61 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
 
 August screens, on the demo in a browser (by script in the page, not typed): signed in, opened People and security (five cards, both people listed), saved a retention time, ran the audit check (passed), started two-step set-up and saw a wrong code refused, deleted the last customer on the list and read the receipt, then ran the audit check again (passed, two rows blanked). Not walked: steps 63, 64 past the wrong code, 66 and 69, and single sign-on against a real sign-in system.
+
+API keys, on the demo in a browser (by script in the page): made a read key, listed conversations with it (two returned, with a next page), saw the same key refused for a write (403), and after reloading saw only its last four characters.

@@ -570,6 +570,22 @@ async function loadSecurity() {
       el("div", { class: "row" }, el("button", { class: "primary", text: "Save session rules", onclick: async () => tell(said, await api("/api/desk/session-rules", { idleMinutes: idle.value, allowedNetworks: nets.value.split("\n").map((x) => x.trim()).filter(Boolean) })) }), said)));
   }
 
+  const apiKeys = await tryGet("/api/desk/api-keys");
+  if (apiKeys) {
+    const said = saidLine(), shown = el("div", {}), name = el("input", { "aria-label": "What uses this key", placeholder: "What uses this key, for example: shop order form" });
+    const boxes = apiKeys.scopes.map((sc) => { const b = el("input", { type: "checkbox", value: sc }); b.checked = sc === "read"; return el("label", { class: "row" }, b, sc === "read" ? "May read" : "May write (articles, notes, drafts, filing a message)"); });
+    parts.push(el("div", { class: "card wide" }, el("h3", { text: "API keys" }),
+      el("p", { class: "muted" }, "For another program to read this desk or leave drafts in it. A key can never send to a customer: a reply left with a key waits here for a person's yes. ", "The reference is docs/api/README.md in the repository."),
+      el("table", {}, el("thead", {}, el("tr", {}, ["Name", "Ends in", "May", "Last used", ""].map((h) => el("th", { text: h })))), el("tbody", {}, apiKeys.keys.length ? apiKeys.keys.map((k) => el("tr", {}, el("td", { text: k.name }), el("td", {}, el("code", { text: k.hint })), el("td", { text: k.scopes.join(", ") }), el("td", { text: k.revoked_at ? `Switched off ${when(k.revoked_at)}` : k.last_used_at ? when(k.last_used_at) : "Never" }),
+        el("td", {}, !k.revoked_at && el("button", { class: "danger", text: "Switch off", onclick: async () => { if (!confirm(`Switch off the key "${k.name}"? Whatever uses it stops working at once.`)) return; const out = await api(`/api/desk/api-keys/${k.id}/revoke`, {}); if (!out.ok) return tell(said, out); await loadSecurity(); } })))) : [el("tr", {}, el("td", { colspan: "5", class: "muted", text: "No keys yet." }))])),
+      el("div", { class: "row", style: "margin-top:12px" }, name, ...boxes, el("button", { class: "primary", text: "Make a key", onclick: async () => {
+        const out = await api("/api/desk/api-keys", { name: name.value, scopes: boxes.map((b) => b.querySelector("input")).filter((i) => i.checked).map((i) => i.value) });
+        if (!out.ok) return tell(said, out);
+        shown.replaceChildren(el("div", { class: "notice ok" }, "Copy this key now. It is shown once and cannot be read back: ", el("code", { text: out.key, style: "user-select:all;word-break:break-all" })));
+        name.value = ""; said.textContent = "";
+      } })), said, shown));
+  }
+
   const keep = await tryGet("/api/desk/retention");
   if (keep) {
     const said = saidLine(), days = el("input", { "aria-label": "Days", type: "number", min: "1", max: "3650", placeholder: "Forever" }); days.value = keep.days ?? "";

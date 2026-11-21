@@ -1,5 +1,6 @@
 /** Puts the server together: body reading, the public and inbound addresses, the staff API, and the screens. */
 import express, { type Express } from "express";
+import { registerPublicApi } from "./publicApi";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerApi } from "./api";
@@ -37,6 +38,7 @@ export function buildApp(extra?: (app: Express) => void): Express {
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
   registerInbound(app);
   registerApi(app);
+  registerPublicApi(app);
   extra?.(app);
   app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
   app.use("/api", (_req, res) => res.status(404).json({ error: "No such address." }));

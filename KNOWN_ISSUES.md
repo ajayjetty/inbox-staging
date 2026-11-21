@@ -61,3 +61,8 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 41. **Many accounts on one install.** Accounts are made with a command while the server is stopped. There is no screen for a provider to list or create accounts, no per-account model or carrier keys, no per-account backup, no way to move an account to another install, and no invoices for usage. One email address belongs to one account.
 42. **For regulated teams, not built:** a hold that keeps a conversation past its retention time, an archive step before deletion, a second approver for chosen subjects, and field-level hiding inside a conversation.
 43. **A forgotten password** can only be reset by an owner adding the person again or by whoever runs the server. There is no "forgot my password" email, because the desk sends nothing without a yes and has no mail of its own.
+
+## Platform (September)
+
+44. **The public API is small on purpose.** It cannot send, change a ticket's status, assign, tag, delete anything, or read internal notes, files or the audit trail. A list of articles is not paged. A key that may write can change live articles (see finding F20 in `docs/security/review.md`). Keys have two permissions only, and no end date.
+45. **The test tools have published advisories** about their own development server (the test runner and what it is built on). They are not part of a running install. The fix is a major upgrade of the test runner, not yet done.

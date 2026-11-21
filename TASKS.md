@@ -189,9 +189,9 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## September 2027: Platform (157 to 172)
 
-- [ ] 157. [code] Public API for conversations, messages, customers and articles, with keys per account. Proof: tests generated from the API description.
-- [ ] 158. [docs] API description file (OpenAPI) and reference pages. Proof: file validates.
-- [ ] 159. [code] Incoming webhooks: create a conversation from any system. Proof: test.
+- [x] 157. [code] Public API for conversations, messages, customers and articles, with keys per account. Proof: tests generated from the API description.
+- [x] 158. [docs] API description file (OpenAPI) and reference pages. Proof: file validates.
+- [x] 159. [code] Incoming webhooks: create a conversation from any system. Proof: test.
 - [ ] 160. [research] Study of an optional auto-send mode for chosen low-risk topics: risks, limits, what the test would be. Ships OFF; the owner decides. Proof: `docs/decisions/auto-send.md`.
 - [ ] 161. [code] Chat script options: colours, position, greeting, languages, and a script-free link. Proof: manual walk.
 - [ ] 162. [code] Identify a signed-in visitor to the chat safely (signed token). Proof: test that a forged token is refused.

@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 438 tests, no key, no network, 2 workers at most
+npm test            # 455 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -42,6 +42,7 @@ Stop the demo with Ctrl+C.
 - August tasks 144 to 148, 150, 152: the audit trail is a chain of hashes with a check and an export (a changed, removed or blanked row is found and named); retention deletes finished conversations after the time an account sets, never an open one; one person's data can be exported, or deleted from every table with a receipt, and an opt-out outlives the deletion as a one-way mark; card numbers, bank account numbers, United States social security numbers and card security codes are removed before a message is stored and again before any model call; keys for outside services are stored encrypted and no staff address gives them back; the wall test names a new table that was added without row rules (`tests/privacy.test.ts`, `tests/wall.test.ts`).
 - August task 151: a threat model and a review of every public address (`docs/security/review.md`), written by the build session and not independent. Nineteen findings: eight fixed in code with a test each (framing and script rules for the desk, body size on public addresses, plain error answers, a read limit on chat, equal sign-in timing, the audit chain, hiding card numbers, channel intake limited to two request kinds), three handled with stated limits, two accepted, six left open and listed. A test fails if a public address is added that the review does not list.
 - August tasks 153 to 156, and August is complete (141 to 156): a guide for running many client accounts (`docs/many-accounts.md`), with a command that makes a new empty account and its owner (`scripts/new-account.mts`) and a way for anyone to change their own password; a plain statement of what the privacy tools do and do not do, with no claim of compliance (`docs/privacy.md`); a use case for a regulated team (`docs/use-cases/regulated.md`); a blog draft on the wall and its test (`docs/blog/the-wall-between-accounts.md`). 156 of 200 tasks are ticked.
+- September tasks 157 to 159: a public API at `/api/v1` with keys per account (made in the desk, shown once, stored as a hash, `read` and `write`). Twelve addresses: list and read conversations, messages, customers and articles; create and replace articles; file a customer's message from another system (safe to retry by `external_id`); add an internal note; leave a draft. No address sends to a customer, and a test holds that. The description file (`docs/api/openapi.json`, OpenAPI 3.0) and the reference page are built from the server's own list by `npm run api-docs`; a test fails if they drift, checks the file with an OpenAPI validator, and makes every described call for real, checking each answer against its described shape (`tests/public-api.test.ts`).
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -68,7 +69,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- September, task 157: a public API for conversations, messages, customers and articles with keys per account, then 158 (OpenAPI description), 159 (incoming webhooks), 160 (auto-send study, a document only; it ships off), 161 onward (widget options, signed visitor identity, importers, client library, tool server).
+- September, task 160: a written study of an optional auto-send mode (`docs/decisions/auto-send.md`; a document only, nothing is built and it ships off). Then 161 (chat script options), 162 (signed visitor identity), 163 to 166 (importers), 167 (client library), 168 (tool server), 169 to 172 (guide, example, use case, blog).
 
 ## Skipped because they need a key, a carrier or the owner
 
