@@ -225,17 +225,17 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## November 2027: Release 1.0 (187 to 200)
 
-- [ ] 187. [docs] Full documentation site source: start, guides, reference. Proof: builds locally.
+- [x] 187. [docs] Full documentation site source: start, guides, reference. Proof: builds locally.
 - [x] 188. [example] Three complete example desks (shop, software, service business) with seed data and tests. Proof: `examples/`.
-- [ ] 189. [docs] "What you can build on Inbox": ten concrete products. Proof: file.
-- [ ] 190. [test] Every task above is ticked or moved to `KNOWN_ISSUES.md` with a reason. Proof: script that checks the two files.
+- [x] 189. [docs] "What you can build on Inbox": ten concrete products. Proof: file.
+- [x] 190. [test] Every task above is ticked or moved to `KNOWN_ISSUES.md` with a reason. Proof: script that checks the two files.
 - [ ] 191. [test] Full manual test walked from a clean clone on a second machine. Proof: recorded result.
 - [x] 192. [test] Secret scan, name scan and licence check of every package. Proof: all pass; no copyleft package.
-- [ ] 193. [docs] Comparison page against other desks, sourced, with "unknown" where unchecked. Proof: file.
-- [ ] 194. [docs] `CHANGELOG.md` and a release note. Proof: files.
+- [x] 193. [docs] Comparison page against other desks, sourced, with "unknown" where unchecked. Proof: file.
+- [x] 194. [docs] `CHANGELOG.md` and a release note. Proof: files.
 - [x] 195. [code] Sample data reset and a guided first-run screen. Proof: manual walk.
 - [ ] 196. [docs] A named maintainer, a support promise and how to report a problem. Proof: files.
-- [ ] 197. [use case] Consumer angle: a community group answering member questions. Proof: `docs/use-cases/community.md`.
-- [ ] 198. [blog] Draft: "Inbox 1.0: an open desk where a person always says yes". Proof: draft.
-- [ ] 199. [blog] Draft: "A year of building in the open: what worked and what did not". Proof: draft.
-- [ ] 200. [docs] Release candidate handed to the owner with a one-page summary; publishing waits for the owner's yes. Proof: the summary and a tag on the private repo.
+- [x] 197. [use case] Consumer angle: a community group answering member questions. Proof: `docs/use-cases/community.md`.
+- [x] 198. [blog] Draft: "Inbox 1.0: an open desk where a person always says yes". Proof: draft.
+- [x] 199. [blog] Draft: "A year of building in the open: what worked and what did not". Proof: draft.
+- [x] 200. [docs] Release candidate handed to the owner with a one-page summary; publishing waits for the owner's yes. Proof: the summary and a tag on the private repo.

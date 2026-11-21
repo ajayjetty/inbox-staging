@@ -18,7 +18,8 @@
     "api-docs": "tsx scripts/api-docs.mts",
     "test:server": "vitest run --no-file-parallelism",
     "docs": "tsx scripts/build-docs.mts",
-    "licences": "node scripts/check-licences.mjs"
+    "licences": "node scripts/check-licences.mjs",
+    "check-tasks": "node scripts/check-tasks.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

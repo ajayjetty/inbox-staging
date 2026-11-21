@@ -1,0 +1,82 @@
+# Changelog
+
+Inbox has not been published. This file records what each stretch of the build added, in the order of the roadmap. The roadmap's months are targets on a plan; the work itself was done by a build session over a much shorter time, and every entry points at the tests that hold it. Nothing here has been used by a real team.
+
+## 1.0.0, release candidate 1 (not published)
+
+Everything below, taken together. See `docs/release/1.0-rc.md` for the one-page summary and what is left for the owner.
+
+### Release (roadmap: November 2027)
+
+- Three complete example desks (shop, software, service business), each loaded and questioned by a test.
+- A first-run guide for an empty account, and removing example data again.
+- A documentation site that builds locally from the repository's own Markdown (`npm run docs`).
+- A licence check of every installed package (no copyleft), with the secret and name scans, as a test.
+- Fixed: a subject on the "always a person" list still got an AI draft on email and text. It now gets none on any channel.
+
+### Self-hosting and scale (roadmap: October 2027)
+
+- The same code on a Postgres server (`DATABASE_URL`); the whole suite passes against Postgres 17 as an ordinary role.
+- Database migrations in numbered steps; a database from the first commit upgrades to the shape of a new one.
+- A job queue in the database, so more than one process can share background work; a send interrupted half way is not sent twice.
+- Backup and restore that work for both databases, and move a desk between them.
+- A health address, key-protected metrics, and logs scrubbed of personal data.
+- The desk's labels in English or Spanish; the customer's language guessed; translated drafts for a person to approve.
+- An accessibility walk with sixteen findings, seven fixed; a phone-sized layout.
+- A load test with every number written down. It found the desk's list taking 2.8 seconds at 2,000 tickets; indexes took it to 70 ms.
+- Docker and compose files, and a one-click deploy file. **Not run**: there was no Docker on the build machine.
+
+### Platform (roadmap: September 2027)
+
+- A public API with keys per account, described in OpenAPI, with a JavaScript client. It cannot send to a customer.
+- A tool server so another AI app can read and leave drafts.
+- Chat script options, the chat as a plain page with no script, and a signed token for signed-in visitors.
+- Importers for three export shapes and mailbox files.
+- A channel plug-in loaded at start; an example channel in one 74-line file.
+
+### Enterprise controls (roadmap: August 2027)
+
+- Roles with one rule table, two-step sign-in, single sign-on, session rules.
+- An audit trail chained by hash, retention, export and deletion of one person, removal of card and ID numbers.
+- A threat model and a review of every public address, with findings and fixes.
+
+### Analytics (roadmap: July 2027)
+
+- Honest resolution counts, reply and resolve times, repeat contacts, an event export, labelled charts, model cost, review by sample, and four analysis notebooks that recover ten planted effects.
+
+### Actions and forms (roadmap: June 2027)
+
+- Actions proposed in words and run once on a person's approval; a connector; webhooks; custom fields; limits.
+- A business's own PDF form filled from the ticket with no model call.
+
+### Text and messaging (roadmap: May 2027)
+
+- Consent records, stop and start handling, quiet hours, message sizes, delivery reports, pictures; a channel plug-in shape with a second channel behind it.
+
+### Email (roadmap: April 2027)
+
+- A connected mailbox, threading, safe formatted view, attachments, signatures, bounces, one-click unsubscribe, an acknowledgement on a standing approval, send later and undo.
+
+### Hand-off and routing (roadmap: March 2027)
+
+- Teams, routing rules, business hours, reply-time targets with warnings and escalation, hand-off from the AI to a person with a summary.
+
+### Knowledge and answer quality (roadmap: February 2027)
+
+- Articles with versions, import from files and web pages, answers that name their source and are checked against it, "I do not know" otherwise, a public help page, a scored question set.
+
+### The working desk (roadmap: January 2027)
+
+- Tickets with status, owner, priority, tags, internal notes, saved replies, search, merges with undo, snooze, keyboard use.
+
+### Foundation (roadmap: December 2026)
+
+- One command starts a demo with made-up data and no key. Website chat, email and text in one list. A drafted reply waits for a yes. The wall between accounts, send-once and opt-out, each held by a test.
+
+## Not done
+
+- Task 173: Docker has not been run.
+- Task 191: the manual test has not been walked on a second machine.
+- Task 196: no maintainer has been named.
+
+`KNOWN_ISSUES.md` has the rest.
