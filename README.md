@@ -76,7 +76,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-481 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+487 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 
@@ -86,6 +86,7 @@ npm test
 - `docs/security/review.md`: the threat model, every public address, and the findings. `docs/privacy.md`: what the privacy tools do and do not do. `docs/many-accounts.md`: one install for several businesses.
 - `docs/api/README.md`: the public API (read the desk, write articles, file a message from another system, leave a draft). `docs/api/openapi.json` is the description file. It cannot send to a customer.
 - `docs/importing.md`: moving history in from another desk or a mailbox file. `docs/chat-identity.md`: telling the chat who a signed-in visitor is.
+- `clients/js/`: a JavaScript client for the API. `docs/tool-server.md`: a tool server so another AI app can read and leave drafts (it cannot send).
 - `KNOWN_ISSUES.md`: what does not work yet. Read it before relying on anything.
 - `STATUS.md`: where the build is today.
 

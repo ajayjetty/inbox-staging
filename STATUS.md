@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 481 tests, no key, no network, 2 workers at most
+npm test            # 487 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -48,6 +48,7 @@ Stop the demo with Ctrl+C.
 - September task 162: a business's own server can vouch for a signed-in chat visitor with a signed token (`docs/chat-identity.md`). The desk marks that chat "Signed in as ..." and any other chat with a typed email as "not checked". A checked visitor's chat is tied to the person, and can be read only with a valid token. Twelve kinds of forged, edited, expired or wrong-account token are refused with nothing filed (`tests/chat-identity.test.ts`). The screen for making the secret was not walked in a browser.
 - September tasks 163 to 166: importers for history in the Zendesk, Intercom and Chatwoot shapes and for a mailbox file (`docs/importing.md`, `src/server/importers.ts`, made-up files in `examples/import/`). An import keeps dates, who said what, internal notes, tags and customers; it sends, drafts and alerts nothing; a second run files nothing; imported open tickets do not set off reply-time warnings. From the Setup screen (look first, then import) or by command for large files. Not run on an export from a real account of any of those products (`tests/importers.test.ts`).
 - September task 167: a JavaScript client for the public API in one file with no dependencies (`clients/js/`), with types. Every method runs against a real server in `tests/client.test.ts`, and a test checks it has a method for every address in the API description. It has no way to send. Not published to a package registry.
+- September task 168: a tool server (`tools/inbox-mcp.mjs`, Model Context Protocol over standard input and output, no dependencies) with seven tools: list and read conversations, find a customer, list and read articles, leave a draft, add a note. No tool sends or changes an article. Tested by starting it and talking to it with a scripted client, including a planted message that orders the AI to send (`tests/tool-server.test.ts`). Not connected to a real AI app.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -74,11 +75,12 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- September, task 168: a tool server so other AI apps can read and draft in Inbox, with sending still held for a yes. Then 169 to 172 (guide, custom-channel example, agency use case, blog draft). Then October from task 173.
+- September, tasks 169 to 172: the guide "Build your own product on Inbox", a custom channel example in under 100 lines with a test, the agency use case, and the blog draft on moving off a paid desk. Then October from task 173 (Docker, a real Postgres server, background jobs, backups, upgrades, languages, accessibility).
 
 ## Skipped because they need a key, a carrier or the owner
 
 - No task has been skipped outright. These were done against fake or local test servers only, and need the owner's key, mailbox or carrier to be proven for real:
+  - the tool server (168): tested with a scripted client only, never with a real AI app;
   - the importers (163 to 166): proven on made-up files in each product's published shape, never on an export from a real account;
   - the model call in both shapes (tasks 5, 49, 57), meaning search (47), the injection set against a live model (55), suggestions from a model (69);
   - the eval score (50) is for the stand-in model and word search; run `npm run eval` with a key to measure a real model;
