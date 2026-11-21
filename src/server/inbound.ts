@@ -30,6 +30,7 @@ import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, ty
 import { readToken } from "./secrets";
 import { emitLater } from "./events";
 import { redact } from "./privacy";
+import { CHAT_TEXT, chatLang } from "./chatText";
 import { confirms } from "./analytics";
 import { proposeFromMessage } from "./actions";
 import { recordGap } from "./reviews";
@@ -426,6 +427,57 @@ export function registerInbound(app: Express): void {
       console.error("[chat-read]", (e as Error)?.message);
       res.status(500).json({ messages: [] });
     }
+  });
+
+  // The chat as a plain page, for a link in an email signature or on a site that allows no outside script.
+  // No script runs on it: a form posts the message and the page is drawn again. The visitor is remembered by a
+  // cookie that only this page reads.
+  const plainCookie = (key: string) => `ibx_v_${key.replace(/[^A-Za-z0-9_-]/g, "")}`;
+  const plainVisitor = (req: Request, res: Response, key: string): string => {
+    const name = plainCookie(key), had = new RegExp(`(?:^|; )${name}=([A-Za-z0-9_-]{24,64})`).exec(String(req.headers.cookie ?? ""))?.[1];
+    if (had) return had;
+    const made = crypto.randomBytes(24).toString("base64url");
+    res.append("Set-Cookie", `${name}=${made}; Path=/c/; HttpOnly; SameSite=Lax; Max-Age=${180 * 86400}${ENV.publicUrl.startsWith("https") ? "; Secure" : ""}`);
+    return made;
+  };
+  const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+  const plainPage = async (req: Request, res: Response, said?: string) => {
+    const account = await accountByChatKey(req.params.key);
+    res.set("Content-Type", "text/html; charset=utf-8").set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'").set("Cache-Control", "no-store");
+    if (!account) return res.status(404).send(`<!doctype html><meta charset="utf-8"><title>Chat</title><body style="font:16px system-ui;max-width:480px;margin:15vh auto;padding:0 16px"><h1 style="font-size:22px">This chat is not set up.</h1></body>`);
+    const lang = chatLang(req.query.lang ?? req.headers["accept-language"]), T = CHAT_TEXT[lang];
+    const visitorKey = plainVisitor(req, res, account.chat_key);
+    const rows = await withAccount(account.id, async (q) => {
+      const c = (await q.query(`SELECT id FROM conversations WHERE channel = 'web' AND visitor_key = $1`, [visitorKey])).rows[0];
+      return c ? messagesOf(q, c.id, 0) : [];
+    });
+    const self = `/c/${encodeURIComponent(account.chat_key)}${req.query.lang ? `?lang=${lang}` : ""}`;
+    res.status(said ? 400 : 200).send(`<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(account.name)}</title>
+<body style="font:16px/1.45 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:20px 16px;color:#15181d;background:#fff">
+<h1 style="font-size:22px;margin:0 0 4px">${esc(account.name)}</h1><p style="color:#5b6472;margin:0 0 16px">${esc(T.sub)}</p>
+${rows.map((m) => `<p style="margin:0 0 10px;padding:8px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:${m.sender === "customer" ? "#e7eeff" : m.sender === "system" ? "transparent" : "#eef1f6"}${m.sender === "system" ? ";color:#5b6472;font-size:14px" : ""}">${m.sender === "system" ? "" : `<strong>${esc(m.sender === "customer" ? T.you : T.us)}:</strong> `}${esc(m.body)}</p>`).join("\n")}
+${said ? `<p role="alert" style="color:#b42318">${esc(said)}</p>` : ""}
+<form method="post" action="${esc(self)}" style="display:flex;gap:8px;margin-top:16px"><input name="message" required maxlength="${CHAT_MAX_CHARS}" placeholder="${esc(T.placeholder)}" aria-label="${esc(T.placeholder)}" autofocus style="flex:1;font:inherit;padding:10px 12px;border:1px solid #c9ced6;border-radius:8px"><button style="font:inherit;padding:10px 16px;border:0;border-radius:8px;background:#1f5eff;color:#fff">${esc(T.send)}</button></form>
+<p style="margin-top:14px"><a href="${esc(self)}">${esc(T.check)}</a></p></body></html>`);
+  };
+  app.get("/c/:key", async (req: Request, res: Response) => {
+    try {
+      if (!limiters.chatRead.allow(`plain:${ipOf(req)}`, 0)) return res.status(429).send("Too many requests just now.");
+      await plainPage(req, res);
+    } catch (e) { console.error("[chat-page]", (e as Error)?.message); res.status(500).send("Something went wrong."); }
+  });
+  app.post("/c/:key", async (req: Request, res: Response) => {
+    try {
+      const account = await accountByChatKey(req.params.key);
+      if (!account) return plainPage(req, res);
+      const T = CHAT_TEXT[chatLang(req.query.lang ?? req.headers["accept-language"])];
+      const message = clean(req.body?.message, CHAT_MAX_CHARS + 1);
+      if (!message || message.length > CHAT_MAX_CHARS) return plainPage(req, res, T.failed);
+      if (!limiters.chat.allow(ipOf(req), account.id)) return plainPage(req, res, "Too many messages just now. Please try again in a few minutes.");
+      await takeChatMessage(account, plainVisitor(req, res, account.chat_key), message);
+      // Back to the page by GET, so a reload does not post the message again.
+      res.redirect(303, `/c/${encodeURIComponent(account.chat_key)}${req.query.lang ? `?lang=${chatLang(req.query.lang)}` : ""}`);
+    } catch (e) { console.error("[chat-page]", (e as Error)?.message); res.status(500).send("Something went wrong."); }
   });
 
   // The public help page: live articles only, with search. Drafts are never shown.

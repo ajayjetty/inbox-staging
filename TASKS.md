@@ -193,7 +193,7 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 158. [docs] API description file (OpenAPI) and reference pages. Proof: file validates.
 - [x] 159. [code] Incoming webhooks: create a conversation from any system. Proof: test.
 - [x] 160. [research] Study of an optional auto-send mode for chosen low-risk topics: risks, limits, what the test would be. Ships OFF; the owner decides. Proof: `docs/decisions/auto-send.md`.
-- [ ] 161. [code] Chat script options: colours, position, greeting, languages, and a script-free link. Proof: manual walk.
+- [x] 161. [code] Chat script options: colours, position, greeting, languages, and a script-free link. Proof: manual walk.
 - [ ] 162. [code] Identify a signed-in visitor to the chat safely (signed token). Proof: test that a forged token is refused.
 - [ ] 163. [code] Importer: a made-up export in the Zendesk shape. Proof: test.
 - [ ] 164. [code] Importer: a made-up export in the Intercom shape. Proof: test.

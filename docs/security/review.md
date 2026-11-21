@@ -61,6 +61,8 @@ Each row is an address that answers without a staff sign-in. A test (`tests/secu
 | `POST /api/v1/articles` | The same | Key that may write | The same | See F20 |
 | `GET /api/v1/articles/:id` | The same | Key that may read | The same | Fine |
 | `PUT /api/v1/articles/:id` | The same | Key that may write | The same | See F20 |
+| `GET /c/:key` | A visitor following a link | The account's public chat key; the visitor is a random cookie only this page reads; the page runs no script and every message is escaped | Shares the chat read limit | Fine. A message with markup in it is shown as text (tested) |
+| `POST /c/:key` | The same visitor, sending a message | The same. A form on another site cannot use the visitor's cookie, so it can only start a new chat, as anyone can | The chat limits: 15 per caller per 10 minutes, 300 per account per day, 800 characters | Fine |
 
 Static files (`/`, `/app.js`, `/widget.js`, `/help.html`, `/demo-site.html` and the rest of `public/`) are served to anyone. They hold no data. Hidden files are not served.
 

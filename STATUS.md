@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 455 tests, no key, no network, 2 workers at most
+npm test            # 459 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -44,6 +44,7 @@ Stop the demo with Ctrl+C.
 - August tasks 153 to 156, and August is complete (141 to 156): a guide for running many client accounts (`docs/many-accounts.md`), with a command that makes a new empty account and its owner (`scripts/new-account.mts`) and a way for anyone to change their own password; a plain statement of what the privacy tools do and do not do, with no claim of compliance (`docs/privacy.md`); a use case for a regulated team (`docs/use-cases/regulated.md`); a blog draft on the wall and its test (`docs/blog/the-wall-between-accounts.md`). 156 of 200 tasks are ticked.
 - September tasks 157 to 159: a public API at `/api/v1` with keys per account (made in the desk, shown once, stored as a hash, `read` and `write`). Twelve addresses: list and read conversations, messages, customers and articles; create and replace articles; file a customer's message from another system (safe to retry by `external_id`); add an internal note; leave a draft. No address sends to a customer, and a test holds that. The description file (`docs/api/openapi.json`, OpenAPI 3.0) and the reference page are built from the server's own list by `npm run api-docs`; a test fails if they drift, checks the file with an OpenAPI validator, and makes every described call for real, checking each answer against its described shape (`tests/public-api.test.ts`).
 - September task 160: a written study of an optional auto-send mode (`docs/decisions/auto-send.md`). Nothing was built. It recommends not building it now, and says what limits, shadow run and tests would be needed first. The decision is the owner's.
+- September task 161: the chat script takes options on its tag (colour with readable text, left or right, heading, greeting, labels in English, Spanish, French or German, or following the browser), and the chat also exists as a plain page with no script at `/c/<chat key>` for a link in an email or a site that allows no outside script. Walked in a browser and held by `tests/chat-options.test.ts`.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -70,7 +71,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- September, task 161: chat script options (colours, position, greeting, languages, and a link that works with no script). Then 162 (signed visitor identity), 163 to 166 (importers), 167 (client library), 168 (tool server), 169 to 172 (guide, example, use case, blog).
+- September, task 162: identify a signed-in visitor to the chat safely (a signed token made by the business's own server; a forged one is refused). Then 163 to 166 (importers), 167 (client library), 168 (tool server), 169 to 172 (guide, example, use case, blog).
 
 ## Skipped because they need a key, a carrier or the owner
 

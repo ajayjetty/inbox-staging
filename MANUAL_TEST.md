@@ -13,7 +13,7 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 5 | Open the email from Lena Fischer, change the draft's words, press Send | The changed words are what appears in the thread and in Sent |
 | 6 | Open the text from +12025550143, press **Discard draft** | The draft is gone. Nothing new in Sent |
 | 7 | Open the text from +12025550177 (it says STOP), type a reply, press Send | An orange line: this person has asked not to be contacted. Nothing new in Sent |
-| 8 | Open http://localhost:4100/demo-site.html in a second tab, open the chat, ask "Can I return a helmet?" | An answer taken from the Returns article |
+| 8 | Open http://localhost:4100/demo-site.html in a second tab, open the chat, ask "Can I return an unused item?" | An answer taken from the Returns article. (Ask "Can I return a helmet?" and it says it does not know: the article never mentions helmets, and the word search will not guess. See `KNOWN_ISSUES.md` item 8) |
 | 9 | In the same chat ask "Do you rent kayaks?" | "I do not know that yet, and I will not guess. A person on the team will reply here." |
 | 10 | Back in the inbox, open that website chat (tagged "Needs a person"), type a reply, press Send | Within a few seconds the reply appears in the chat on the demo site |
 | 11 | In the inbox press **Take over from the AI** on that chat, then ask the chat "What are your opening hours?" | No AI answer arrives. Press "Hand back to the AI", ask again, and the AI answers |
@@ -116,6 +116,8 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 70 | Sign in as the second account (`sam@quill.example`) in a private window, next to the first | Different conversations, customers, articles, people and audit trail. Nothing of Harbor Bikes anywhere |
 | 71 | On **People and security**, press "Change my password", give the current and a new one | You are asked to sign in again; the old password no longer works |
 | 72 | On **People and security**, under API keys, name a key and press "Make a key". Copy it and run the `curl` line from `docs/api/README.md` | The key is shown once. The call lists conversations. After a reload the key is not on the page, only its last four characters |
+| 73 | Open `/demo-site.html?color=%230a7d4f&position=left&language=es&greeting=Hola&title=Harbor%20Bikes` and open the chat | A green button in the bottom left, the heading "Harbor Bikes", the greeting as the first line, Spanish labels ("Enviar") |
+| 74 | Open `/c/demo-harbor-bikes?lang=fr`, type a question and press Enter | A plain page with French labels; your question and the answer appear after the page reloads. View the page source: there is no script in it |
 
 ## What was walked by the build session (2026-11-21)
 
@@ -124,3 +126,5 @@ In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the
 August screens, on the demo in a browser (by script in the page, not typed): signed in, opened People and security (five cards, both people listed), saved a retention time, ran the audit check (passed), started two-step set-up and saw a wrong code refused, deleted the last customer on the list and read the receipt, then ran the audit check again (passed, two rows blanked). Not walked: steps 63, 64 past the wrong code, 66 and 69, and single sign-on against a real sign-in system.
 
 API keys, on the demo in a browser (by script in the page): made a read key, listed conversations with it (two returned, with a next page), saw the same key refused for a write (403), and after reloading saw only its last four characters.
+
+Chat options, on the demo in a browser (typed and clicked): step 73 as written, then asked for the opening hours and got the answer; step 74 as written. Seen on the way: the demo page used to suggest "Can I return a helmet?", which the chat does not answer since the search was made stricter. The page and step 8 now suggest questions it does answer, and say so.
