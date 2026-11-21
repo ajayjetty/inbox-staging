@@ -64,6 +64,7 @@ Stop the demo with Ctrl+C.
 - November tasks 188 and 195: three complete example desks (`examples/desks/`: shop, software, service) with settings, teams, routing, articles, saved replies and made-up conversations, each loaded into a new account and asked its own questions in `tests/example-desks.test.ts`; a first-run guide for an empty account with six steps ticked from the account's own data, loading an example from the screen, and removing the example conversations again. Walked in a browser on a brand-new account on a real (not demo) server in a throwaway data folder. Found and fixed on the way: a subject on the "always a person" list got no AI answer on chat but still got an AI draft on email and text; it now gets none on any channel.
 - November, start of 187: the documentation site builds locally (`npm run docs`, 54 pages into `site/`); its test waits on the remaining November documents.
 - November, release candidate 1: tasks 187, 189, 190, 192, 193, 194, 197 to 200. The documentation site builds locally into 62 pages with every link checked (`npm run docs`, `tests/release.test.ts`). A licence check of all 307 installed packages finds no copyleft one (`docs/licences.md`). `scripts/check-tasks.mjs` holds `TASKS.md` and `KNOWN_ISSUES.md` to each other. Written: ten products to build, a sourced comparison page, the changelog, a release note, the community use case, two blog drafts, `SUPPORT.md` (maintainer not named), and the one-page summary for the owner (`docs/release/1.0-rc.md`). **197 of 200 tasks are ticked.** Not done, each with its reason in `KNOWN_ISSUES.md`: 173 (Docker never run), 191 (no second machine), 196 (no maintainer named). The tag `v1.0.0-rc.1` is on the private repository only. Nothing is published.
+- After the release candidate: `TASKS-NEXT.md` holds the next list, tasks 201 to 240, written from `KNOWN_ISSUES.md` and the open review findings. Ten of them (231 to 240) need the owner, a key or a host and are skipped until then. A clean clone of the private repository installed from the lock file, passed its tests (560 passed, 5 skipped) and started its demo.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -90,8 +91,8 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- The 200-task list is finished as far as a build session can take it. What is left on it needs the owner: run Docker once (173), walk the manual test on a second machine (191), name a maintainer (196). `docs/release/1.0-rc.md` is the one page to read.
-- The standing order is that a build session does not go idle: the next list is written from `KNOWN_ISSUES.md` as `TASKS-NEXT.md`, and work continues from its first unticked task. If that file does not exist yet, writing it is the next task. Good first candidates from `KNOWN_ISSUES.md`: search that understands meaning without an outside server, proper dialogs in place of browser pop-up boxes, a provider screen for accounts, rate limits shared between processes, a legal hold, announcing new messages to screen readers, the rest of the Spanish labels, and a run against a real model the moment a key is available.
+- `TASKS-NEXT.md`, task 201: proper dialogs in place of the browser's confirm, prompt and alert boxes. Then down that list in order. Skip 231 to 240 (they need the owner, a key or a host) and say so here.
+- For the owner: `docs/release/1.0-rc.md` is the one page to read. Three tasks of the first 200 wait on you: run Docker once (173), walk the manual test on a second machine (191), name a maintainer (196).
 
 ## Skipped because they need a key, a carrier or the owner
 
