@@ -26,6 +26,7 @@ Stop the demo with Ctrl+C.
 - January tasks 36, 40, 41, 42: keyboard use for the whole queue (walked by hand with no mouse, see `MANUAL_TEST.md` 24 to 27), `docs/a-day-on-the-desk.md` with two screenshots, `docs/use-cases/shop.md`, `docs/blog/why-nothing-leaves-without-a-yes.md`. **January is complete.**
 - February tasks 43, 44, 45, 46, 48, 49, 53: article versions with restore; import from Markdown, text and PDF files and from a web page (private addresses refused); word search done in Postgres with English stemming; every answer and draft carries its article and passage; a model answer the articles do not back is refused in code (chat) or flagged sentence by sentence (drafts); public help page of live articles. Proof: `tests/knowledge.test.ts`.
 - February tasks 47, 50, 51, 52, 54, 55, 57: optional meaning search (fake embeddings server; falls back to words); scored question set (`npm run eval`: measured 31 of 40 right, 0 wrong answers, 9 handed to a person, words only, stand-in model); "this answer was wrong" review list; knowledge gaps grouped, and an article from an answered ticket; tone, never-say and always-a-person rules checked in code; injection test set of 15 attacks; a second model shape (chat completions, covers local servers). Proof: `tests/quality.test.ts`, `tests/eval.test.ts`.
+- February tasks 56, 58, 59, 60: licence files and code of two open desks read through the GitHub API (`docs/STATE-OF-THE-ART.md` section 3a); `docs/writing-articles.md`; `docs/use-cases/software-support.md`; `docs/blog/how-we-score-answers.md`. **February is complete.**
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -52,7 +53,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- February, task 56 (read the code of two open desks and update the unknowns in the research file), then 58 to 60 (guide, use case, blog draft). Then March from task 61.
+- March, task 61: teams and queues. Then 62 onward in order (routing rules, assignment methods, business hours, reply-time targets, hand-off).
 
 ## Skipped because they need a key, a carrier or the owner
 

@@ -67,11 +67,11 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 53. [code] Public help page listing live articles, with search. Proof: manual walk; test that drafts are not shown.
 - [x] 54. [code] Tone and rules per account (what the AI may and may not say), checked in code after the model answers. Proof: test that a banned promise is caught.
 - [x] 55. [test] Prompt-injection test set: text in a customer message or an article cannot change the rules or leak another customer's data. Proof: test set passes with the stand-in and is ready for a live model.
-- [ ] 56. [research] Read the code of two open desks to check how they gate sending and wall accounts; update the unknowns in `docs/STATE-OF-THE-ART.md`. Proof: the file, with links to the lines read.
+- [x] 56. [research] Read the code of two open desks to check how they gate sending and wall accounts; update the unknowns in `docs/STATE-OF-THE-ART.md`. Proof: the file, with links to the lines read.
 - [x] 57. [code] Support for a second model vendor and a local model address behind one interface. Proof: test with fake servers.
-- [ ] 58. [docs] Guide: "Writing articles the answerer can use". Proof: file.
-- [ ] 59. [use case] Enterprise angle: a software company's support team with a large help center. Proof: `docs/use-cases/software-support.md`.
-- [ ] 60. [blog] Draft: "How we score answers, and what the score does not tell you". Proof: draft.
+- [x] 58. [docs] Guide: "Writing articles the answerer can use". Proof: file.
+- [x] 59. [use case] Enterprise angle: a software company's support team with a large help center. Proof: `docs/use-cases/software-support.md`.
+- [x] 60. [blog] Draft: "How we score answers, and what the score does not tell you". Proof: draft.
 
 ## March 2027: Hand-off and routing (61 to 76)
 

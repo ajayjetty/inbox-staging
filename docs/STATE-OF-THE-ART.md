@@ -39,19 +39,41 @@ What the paid leaders share, from the pages above:
 
 | Project | License | What it is | AI | Source |
 |---|---|---|---|---|
-| Chatwoot | MIT for the core. An `enterprise/` folder has its own commercial license (secondary source) | Shared inbox across web chat, email, social and messaging apps, with a help center | "Captain" AI agent. Whether Captain is in the free self-hosted build is **disputed between sources**; check the repo | [Repo](https://github.com/chatwoot/chatwoot), secondary: [eesel](https://www.eesel.ai/blog/chatwoot-pricing), [dev.to teardown](https://dev.to/beton/chatwoot-pricing-teardown-2026-a7g) |
+| Chatwoot | MIT for the core. An `enterprise/` folder has its own commercial license (secondary source) | Shared inbox across web chat, email, social and messaging apps, with a help center | "Captain" AI agent. Its code is under the commercial `enterprise/` licence (checked, see 3a) | [Repo](https://github.com/chatwoot/chatwoot), secondary: [eesel](https://www.eesel.ai/blog/chatwoot-pricing), [dev.to teardown](https://dev.to/beton/chatwoot-pricing-teardown-2026-a7g) |
 | Zammad | AGPL-3.0 (secondary source) | Ticketing over chat, email, phone and social | Unknown | [selfhosting comparison](https://dev.to/selfhostingsh/helpdesk-1681) |
 | FreeScout | AGPL-3.0 (secondary source) | Lightweight email-first shared inbox | Unknown | same comparison, [FreeScout](https://freescout.net/blog/open-source-helpdesk-system/) |
 | osTicket | GPL-2.0 (secondary source) | Long-established ticket system | Unknown | same comparison |
-| Libredesk | AGPL-3.0 | Single binary support desk: live chat and email. Go and Vue | Unknown | [Repo](https://github.com/abhinavxd/libredesk) |
+| Libredesk | AGPL-3.0 (checked, see 3a) | Single binary support desk: live chat and email. Go and Vue | Yes: assistants, a knowledge base and tools appear in its code (see 3a) | [Repo](https://github.com/abhinavxd/libredesk) |
 | Helper (antiwork) | MIT per README copies; the original LICENSE file was **not opened by us** | AI answers from your docs over chat and email, with a dashboard for escalation to a person | Built in | [Repo](https://github.com/antiwork/helper) |
 | UVdesk, Helpy, Papercups | License and current state: **unknown** (not confirmed in this pass) | Helpdesks; Papercups was an open Intercom alternative | Unknown | n/a |
+
+### 3a. What reading the code showed (2026-11-21)
+
+Read through the GitHub API on 2026-11-21. This is a narrow reading: licence files, repository facts, code search counts, and the method names of one file. It is not an audit, and "no match" in a search does not prove a thing is absent.
+
+**Chatwoot** ([repo](https://github.com/chatwoot/chatwoot))
+
+- The root [LICENSE](https://github.com/chatwoot/chatwoot/blob/develop/LICENSE) says: content under `enterprise/` is under `enterprise/LICENSE`; the rest is MIT. The [enterprise licence](https://github.com/chatwoot/chatwoot/blob/develop/enterprise/LICENSE) says that software may only be used in production with a valid Chatwoot Enterprise subscription. This settles the dispute in the table above about the licence terms.
+- The Captain AI code is under `enterprise/`: a code search for "Captain" limited to that folder returned 382 matches, including [`enterprise/app/jobs/captain/conversation/response_builder_job.rb`](https://github.com/chatwoot/chatwoot/blob/develop/enterprise/app/jobs/captain/conversation/response_builder_job.rb). So Captain falls under the enterprise licence, not MIT.
+- That job builds the assistant's response and has methods that create an outgoing message and hand the conversation to a person (`create_outgoing_message`, `create_handoff_message`, `bot_handoff!`). We saw no step in it that waits for a person's approval before the assistant's message is created. We read method names only, so whether an approval mode exists elsewhere is **unknown**.
+- A code search for "ROW LEVEL SECURITY" returned 0 matches; "Current.account" returned 83 matches under `app/controllers`. So accounts appear to be kept apart in application code, not by database row rules. That is a common design and not a flaw in itself.
+- Repository facts from the API: 40,298 stars, last push 2026-11-20.
+
+**Libredesk** ([repo](https://github.com/abhinavxd/libredesk))
+
+- Licence AGPL-3.0 (from the API). 3,189 stars, last push 2026-11-14.
+- It has AI: [`internal/ai/ai.go`](https://github.com/abhinavxd/libredesk/blob/main/internal/ai/ai.go) describes itself as integrating with OpenAI-compatible providers, with completions and embeddings, and [`schema.sql`](https://github.com/abhinavxd/libredesk/blob/main/schema.sql) has tables named `ai_assistants`, `ai_knowledge_base`, `ai_tools` and `ai_faq_suggestions`. Whether its assistant sends on its own or waits for a person: **unknown** (not read).
+- A code search for "ROW LEVEL SECURITY" returned 0 matches, and our search of the schema for a table named after tenants, accounts or organisations found none. It looks like one workspace per install. **Unverified** beyond that search.
+
+**Helper (antiwork)**
+
+- On 2026-11-21 the GitHub API answered "Not Found" for `antiwork/helper`, and a search of that organisation for "helper" returned nothing. The repository may have moved, been renamed or been made private: **unknown**. Its row in the table above rests on secondary sources only.
 
 Reading of the open shelf:
 
 - The mature projects (Zammad, FreeScout, osTicket, Libredesk) are copyleft. A company that wants to build a closed product on top cannot simply take them.
-- The two permissive ones are Chatwoot (MIT core with a commercial folder) and Helper (MIT).
-- None of the pages read here states that a model-written message is **always** held for a person's yes, that the same message **cannot** be sent twice, or that the wall between accounts is enforced in the database. That does not prove they lack these; it is **unknown**, and worth checking by reading their code (task in `TASKS.md`).
+- Chatwoot's core is MIT, but its AI agent is under a commercial licence. We could not find a second permissive desk with AI that we could verify.
+- In what we read, neither Chatwoot nor Libredesk enforces the wall between accounts in the database, and Chatwoot's assistant creates its own outgoing messages. Whether either can be set to hold every AI message for a person's yes, and whether either guards against sending the same message twice, is still **unknown**.
 
 ## 4. The rules a desk has to respect
 
@@ -97,7 +119,7 @@ Gaps in the market that Inbox can fill (G), and gaps in Inbox against the market
 
 **G. What the market leaves open**
 
-1. G1. **A permissive, finished AI desk.** Mature open desks are copyleft; the permissive ones are open core or young. A plain MIT desk that runs in one command is rare.
+1. G1. **A permissive, finished AI desk.** Mature open desks are copyleft, and the one large MIT desk keeps its AI agent under a commercial licence (section 3a). A plain MIT desk with its AI included, that runs in one command, is rare.
 2. G2. **A person's yes as the default, proven by a test.** The paid leaders send on their own and bill for it. A desk where nothing leaves without a yes, with the test in the repo, is a different promise for regulated and careful teams.
 3. G3. **Send-once and opt-out as code, not policy.** Stated plainly, tested, and visible in the audit trail.
 4. G4. **Honest resolution counting.** Silence is not proof of a happy customer. Count "confirmed resolved", "went quiet" and "came back within N days" separately.
