@@ -19,7 +19,9 @@ label.row input { width:auto; margin:0 6px 0 0; }
 header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
 nav { display:flex; gap:4px; flex-wrap:wrap; } .tab { border-color:transparent; background:transparent; } .tab.on { background:var(--bubble); font-weight:600; }
 .pill { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--ok-bg); color:var(--ok); } .pill.warn { background:var(--warn-bg); color:var(--warn); }
-.split { display:grid; grid-template-columns:340px 1fr; height:calc(100vh - 54px); }
+#desk:not([hidden]) { display:flex; flex-direction:column; height:100vh; } #desk > main { flex:1; min-height:0; overflow:auto; }
+.split { display:grid; grid-template-columns:340px 1fr; } #desk > main.split { overflow:hidden; }
+.split > * { min-height:0; }
 aside { border-right:1px solid var(--line); overflow:auto; background:var(--panel); }
 #list { list-style:none; margin:0; padding:0; }
 #list li { padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
@@ -41,4 +43,4 @@ aside { border-right:1px solid var(--line); overflow:auto; background:var(--pane
 table { border-collapse:collapse; width:100%; background:var(--panel); font-size:13px; } th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; } td code { font-size:12px; overflow-wrap:anywhere; }
 .article, .sent { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; max-width:720px; white-space:pre-wrap; }
 .article h3 { display:flex; gap:8px; align-items:center; } pre.code { background:var(--bubble); padding:10px; border-radius:8px; overflow:auto; font-size:13px; }
-@media (max-width: 760px) { .split { grid-template-columns:1fr; height:auto; } aside { max-height:38vh; border-right:0; border-bottom:1px solid var(--line); } #thread { min-height:60vh; } .msg { max-width:90%; } }
+@media (max-width: 760px) { #desk:not([hidden]) { height:auto; } #desk > main.split { overflow:visible; } .split { grid-template-columns:1fr; } aside { max-height:38vh; border-right:0; border-bottom:1px solid var(--line); } #thread { min-height:60vh; } .msg { max-width:90%; } }

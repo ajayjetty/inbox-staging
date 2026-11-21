@@ -6,30 +6,30 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## December 2026: Foundation, proven (1 to 24)
 
-- [ ] 1. [code] Copy the conversation, send and channel files out of the parent engine with no history, and list each in `docs/PROVENANCE.md`. Proof: the list, with what was kept, changed or dropped.
-- [ ] 2. [code] Scrub every real name, address, phone, account id and real-data fixture from the copied files. Proof: `scripts/scan-names.mjs` exits 0 and runs in the test suite.
-- [ ] 3. [code] One-command setup: `npm run demo` starts the desk with Postgres inside Node, no Docker and no keys. Proof: a clean clone starts and serves the sign-in page.
-- [ ] 4. [code] Made-up demo data: two accounts, customers, conversations on all three channels, knowledge articles. Proof: seed test counts rows per account.
-- [ ] 5. [code] Stand-in model mode so the demo runs with no key; one file (`.env`) holds the builder's own keys. Proof: test that with no key the stand-in answers and no network call is made.
-- [ ] 6. [test] The wall between accounts is ON by default (database row rules). Proof: `tests/wall.test.ts` shows account B reads zero of account A's rows in every table.
-- [ ] 7. [test] Prove website chat: a visitor asks, the answer comes from the knowledge base, the conversation appears in the list. Proof: `tests/webchat.test.ts`.
-- [ ] 8. [test] Prove email in: a signed forwarding address accepts mail, a bad signature is refused, the mail lands as a conversation. Proof: `tests/email-in.test.ts`.
-- [ ] 9. [test] Prove text in: an inbound text with a valid provider signature lands as a conversation; a bad signature is refused. Proof: `tests/text-in.test.ts`.
-- [ ] 10. [test] Prove the send door: no message leaves without a recorded yes from a signed-in person. Proof: `tests/no-send-without-yes.test.ts`.
-- [ ] 11. [test] Prove send-once: the same approved message cannot go twice, even with two requests at the same moment. Proof: `tests/send-once.test.ts`.
-- [ ] 12. [test] Prove opt-outs: a stop word or a plain-language request blocks later sends; a failed opt-out read sends nothing. Proof: `tests/opt-out.test.ts`.
-- [ ] 13. [code] Model drafts a reply for each inbound message; a person can send, edit or discard. Proof: `tests/draft.test.ts` and a manual walk.
-- [ ] 14. [code] Take over: a person takes a web chat from the AI and the AI stops answering in it. Proof: `tests/takeover.test.ts`.
-- [ ] 15. [code] Local catcher for outgoing email and text, so nothing real is ever sent in demo or tests. Proof: test that with no provider key every send lands in the catcher table.
-- [ ] 16. [code] Audit trail: every draft, yes, send, refusal, opt-out and take-over is written with who and when. Proof: `tests/audit.test.ts`.
-- [ ] 17. [code] The inbox screen: conversation list, thread, draft box with Send, Edit, Discard, and channel labels. Proof: manual walk in a browser, recorded in `MANUAL_TEST.md`.
-- [ ] 18. [code] The embeddable chat script for a website, with a demo page. Proof: manual walk; test that the script only talks to its own account.
-- [ ] 19. [code] Site enquiry form: a public contact form files a conversation and alerts staff. Proof: `tests/enquiry.test.ts`.
-- [ ] 20. [code] Staff alerts on a new conversation, behind an interface, with a local stand-in. Proof: test that an alert row is written and no outside call is made without a key.
-- [ ] 21. [docs] `README.md`, `MANUAL_TEST.md`, `KNOWN_ISSUES.md`, `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` (MIT). Proof: files exist; README steps followed on a clean clone.
-- [ ] 22. [test] Secret scan and banned-words check (no em dashes, no banned phrase) run in the test suite. Proof: the checks pass.
-- [ ] 23. [code] Rate limits on every public address (chat, enquiry, email in, text in). Proof: `tests/rate-limit.test.ts`.
-- [ ] 24. [docs] `STATUS.md` kept current and the private backup verified PRIVATE after each task. Proof: commit history.
+- [x] 1. [code] Copy the conversation, send and channel files out of the parent engine with no history, and list each in `docs/PROVENANCE.md`. Proof: the list, with what was kept, changed or dropped.
+- [x] 2. [code] Scrub every real name, address, phone, account id and real-data fixture from the copied files. Proof: `scripts/scan-names.mjs` exits 0 and runs in the test suite.
+- [x] 3. [code] One-command setup: `npm run demo` starts the desk with Postgres inside Node, no Docker and no keys. Proof: a clean clone starts and serves the sign-in page.
+- [x] 4. [code] Made-up demo data: two accounts, customers, conversations on all three channels, knowledge articles. Proof: seed test counts rows per account.
+- [x] 5. [code] Stand-in model mode so the demo runs with no key; one file (`.env`) holds the builder's own keys. Proof: test that with no key the stand-in answers and no network call is made.
+- [x] 6. [test] The wall between accounts is ON by default (database row rules). Proof: `tests/wall.test.ts` shows account B reads zero of account A's rows in every table.
+- [x] 7. [test] Prove website chat: a visitor asks, the answer comes from the knowledge base, the conversation appears in the list. Proof: `tests/webchat.test.ts`.
+- [x] 8. [test] Prove email in: a signed forwarding address accepts mail, a bad signature is refused, the mail lands as a conversation. Proof: `tests/email-in.test.ts`.
+- [x] 9. [test] Prove text in: an inbound text with a valid provider signature lands as a conversation; a bad signature is refused. Proof: `tests/text-in.test.ts`.
+- [x] 10. [test] Prove the send door: no message leaves without a recorded yes from a signed-in person. Proof: `tests/no-send-without-yes.test.ts`.
+- [x] 11. [test] Prove send-once: the same approved message cannot go twice, even with two requests at the same moment. Proof: `tests/send-once.test.ts`.
+- [x] 12. [test] Prove opt-outs: a stop word or a plain-language request blocks later sends; a failed opt-out read sends nothing. Proof: `tests/opt-out.test.ts`.
+- [x] 13. [code] Model drafts a reply for each inbound message; a person can send, edit or discard. Proof: `tests/draft.test.ts` and a manual walk.
+- [x] 14. [code] Take over: a person takes a web chat from the AI and the AI stops answering in it. Proof: `tests/takeover.test.ts`.
+- [x] 15. [code] Local catcher for outgoing email and text, so nothing real is ever sent in demo or tests. Proof: test that with no provider key every send lands in the catcher table.
+- [x] 16. [code] Audit trail: every draft, yes, send, refusal, opt-out and take-over is written with who and when. Proof: `tests/audit.test.ts`.
+- [x] 17. [code] The inbox screen: conversation list, thread, draft box with Send, Edit, Discard, and channel labels. Proof: manual walk in a browser, recorded in `MANUAL_TEST.md`.
+- [x] 18. [code] The embeddable chat script for a website, with a demo page. Proof: manual walk; test that the script only talks to its own account.
+- [x] 19. [code] Site enquiry form: a public contact form files a conversation and alerts staff. Proof: `tests/enquiry.test.ts`.
+- [x] 20. [code] Staff alerts on a new conversation, behind an interface, with a local stand-in. Proof: test that an alert row is written and no outside call is made without a key.
+- [x] 21. [docs] `README.md`, `MANUAL_TEST.md`, `KNOWN_ISSUES.md`, `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` (MIT). Proof: files exist; README steps followed on a clean clone.
+- [x] 22. [test] Secret scan and banned-words check (no em dashes, no banned phrase) run in the test suite. Proof: the checks pass.
+- [x] 23. [code] Rate limits on every public address (chat, enquiry, email in, text in). Proof: `tests/rate-limit.test.ts`.
+- [x] 24. [docs] `STATUS.md` kept current and the private backup verified PRIVATE after each task. Proof: commit history.
 
 ## January 2027: The working desk (25 to 42)
 

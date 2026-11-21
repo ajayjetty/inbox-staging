@@ -2,19 +2,54 @@
 
 Last updated: 2026-11-21
 
-Inbox (working name) is an open-source (MIT) AI customer service desk. This file lets another person or AI continue from this repo alone.
+Inbox (working name) is an open-source (MIT) AI customer service desk: website chat, email and text in one list; the model drafts; a person sends. This file lets another person or AI continue from this repo alone. Private backup: `ajayjetty/inbox-staging` (checked PRIVATE). Nothing public exists; publishing is the owner's yes.
+
+## How to run it
+
+```bash
+npm install
+npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
+npm test            # 79 tests, no key, no network, 2 workers at most
+npm run typecheck
+npm run scan        # secrets, real-looking contact details, banned words
+```
+
+Stop the demo with Ctrl+C.
 
 ## Done
-- Repo created, private backup at `ajayjetty/inbox-staging`.
 
-## Proven
-- Nothing yet.
+- Step 1: `docs/STATE-OF-THE-ART.md` (sourced, with the gap list and the library section), `ROADMAP.md` (Dec 2026 to Nov 2027), `TASKS.md` (200 tasks).
+- December tasks 1 to 24: all ticked. See "Proven" for what the proof is.
+
+## Proven (by automated test unless it says otherwise)
+
+- The wall between accounts is on by default, in every table, at the database and at the API (`tests/wall.test.ts`).
+- Website chat answers from live articles, says "I do not know" otherwise, hands off to a person (`tests/webchat.test.ts`; also walked in a browser).
+- Email in: signed post and signed address accepted, bad ones refused, draft made, nothing sent (`tests/email-in.test.ts`; also by `scripts/simulate.mjs`).
+- Text in: carrier signature required always, right account by line, draft made (`tests/text-in.test.ts`; also by the simulate script).
+- Nothing is sent without a yes; only the door calls a carrier; the catcher holds everything when no keys are set (`tests/no-send-without-yes.test.ts`).
+- The same message cannot go twice, including four presses at once (`tests/send-once.test.ts`).
+- Opt-outs: stop words, plain requests, strict read (`tests/opt-out.test.ts`).
+- Drafts, take over, audit trail, enquiry form, staff alerts (`tests/desk.test.ts`).
+- Rate limits, stand-in model with no network, model call shape against a fake server, made-up demo data (`tests/limits-and-model.test.ts`).
+- Each of the three send rules was broken on purpose once and the tests failed, then restored.
+- A clean clone of the private repo installs, starts and passes its tests.
+
+## Not proven
+
+See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no real forwarder, not hand-tested by the owner, one laptop only.
 
 ## In progress
-- Step 1: `docs/STATE-OF-THE-ART.md`, `ROADMAP.md`, `TASKS.md` (200 tasks).
+
+- Nothing half-done. The tree is clean at the last commit.
 
 ## Next task
-- Finish Step 1, then build from task 1 in `TASKS.md`.
 
-## How to run
-- Nothing to run yet.
+- January, task 25: ticket status (open, waiting on customer, waiting on us, solved, closed) with rules for each move. Then 26 to 42 in order.
+- Before that, cheap wins from `KNOWN_ISSUES.md`: a button to mark a customer opted out and to opt back in (12), a setting screen for `web_chat_mode` (11), an alert bell (19), refresh of an open thread (20).
+
+## Notes for whoever continues
+
+- Laptop rule: one job at a time, `nice -n 10` on installs and tests, check `uptime` first.
+- Never send a real email or text. Never create a public repo. No long dashes anywhere; `npm run scan` enforces it.
+- The parent engine is read-only reference; see `docs/PROVENANCE.md`.

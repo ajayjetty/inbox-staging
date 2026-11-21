@@ -1,0 +1,50 @@
+# Known issues
+
+Honest list of what does not work, is not proven, or is missing. When a task list is finished, the next list is written from this file.
+
+## Not proven
+
+1. **A real model has never been run.** The model call is tested against a fake server only. The request shape, the model name default (`INBOX_MODEL`) and the quality of real answers are unchecked.
+2. **A real mail or text carrier has never been used.** The live carriers in `src/server/carriers.ts` are untested code. Real sending is off by default for that reason.
+3. **No real forwarder has posted mail to `/api/inbound/email`.** The address expects a simple signed JSON post. Adapters for specific mail services are not written (roadmap, April).
+4. **The text signature check follows the carrier's published scheme but was only tested against our own implementation of it,** not against a real request from the carrier.
+5. **Not hand-tested by the owner.** The build session walked part of `MANUAL_TEST.md` in a browser (listed there). The rest is covered by automated tests only.
+6. **Only tried on one laptop** (macOS, Node 22). Not tried on Linux, Windows or Node 20.
+7. **Answer quality is not measured.** There is no question set and no score yet (task 50).
+
+## Limits of what exists
+
+8. **Search is by words only.** A question phrased with different words from the article will get "I do not know". No meaning search yet (task 47). The stemmer is very small and English only.
+9. **The stand-in model repeats a passage word for word.** It is for demos and tests, not for real use.
+10. **With a real model, the check that an answer stays inside the passages is the prompt plus the "found a passage" rule.** There is no code check that each sentence is supported (tasks 49, 54).
+11. **Website chat answers without a per-message yes** in the default `answer` mode, using only published articles. Set `web_chat_mode` to `draft` to approve every answer. There is no screen for this setting yet; it is a database column.
+12. **Plain-language opt-out detection is a short list of English patterns.** It will miss some requests. A person can see every message, but there is no button yet to mark someone opted out by hand, and no way to opt back in (tasks 94, 95).
+13. **No confirmation text is sent after a stop request.** The rules allow one; Inbox sends nothing.
+14. **Send-once is keyed on the words and the customer message being answered.** The same words cannot be sent twice in answer to the same message. If a carrier gives no answer, the message is held and must be reworded to send again.
+15. **Email threading is by sender address only.** Two topics from one person land in one conversation. No `Message-ID` threading, attachments, cc, signatures or bounce handling (April).
+16. **Phone numbers:** North American formatting only.
+17. **Database runs inside the Node process (PGlite).** One process, one connection. Fine for a demo and a low-traffic desk; not load tested. A real Postgres server option is not built (task 173). `npm run demo` keeps data in memory and loses it on stop; set `INBOX_DATA_DIR` to keep it.
+18. **Rate limits are kept in memory** and reset on restart. They do not work across more than one process. Behind a proxy every caller looks like one address, because proxy headers are not trusted.
+19. **Staff alerts are rows shown in the inbox.** No push, no email to staff, and the inbox screen has no alert bell yet; unread dots and tags carry it.
+20. **The inbox screen polls every five seconds** and redraws the list. An open thread does not refresh by itself when a new message arrives; click it again.
+21. **Stopping the demo:** use Ctrl+C. Killing only the printed process id can leave the `tsx` launcher running.
+
+## Missing against other desks (see the gap list in `docs/STATE-OF-THE-ART.md`)
+
+22. Tickets: only open, waiting, closed. No assignment, priority, tags, notes, saved replies or search (January).
+23. One person per account, one role. No teams, routing, hours or reply-time targets (March).
+24. No public help page (task 53). No article import (tasks 44, 45).
+25. No actions in other systems and no form filling (June).
+26. No analytics (July).
+27. No single sign-on, two-step sign-in, retention rules, export or delete-a-person (August).
+28. No public API, webhooks or importers (September).
+29. No Docker file. No more than English (October).
+30. No account sign-up screen: accounts and people are made by the demo seed only.
+
+## For the owner
+
+31. **Real-name sweep.** `npm run scan` checks for secrets, real-looking addresses and phone numbers. It cannot know which names are real people. Put your own word list in `.scan-words` and run it before any release.
+32. **The name "Inbox" is a working name.**
+33. **No maintainer or security contact is named** in `SECURITY.md` yet.
+34. **Publishing is your yes.** Only the private backup exists.
+35. The planning note on file says the inbox is a module inside the CRM product and that only the owner names open-source projects. This repo was started on the order relayed to the build session. If that order was not yours, say so.

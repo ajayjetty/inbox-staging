@@ -1,0 +1,75 @@
+# Inbox
+
+An open-source AI customer service desk. MIT licensed. Working name.
+
+One place for customer conversations from **website chat, email and text**. The website chat answers visitors from your own knowledge articles. For email and text, the model drafts a reply and a person sends it, edits it or throws it away. A person can take any chat over from the AI.
+
+Three promises, each kept by a test in this repo:
+
+1. **Nothing goes to a customer by email or text without a person's yes.** There is one door for outgoing messages and it refuses anything without a recorded yes (`tests/no-send-without-yes.test.ts`).
+2. **The same message cannot go twice.** A claim is written to the database before sending, so two clicks at the same moment send one message (`tests/send-once.test.ts`).
+3. **Opt-outs are respected, and one account can never see another's.** A stop word or a plain request to stop blocks later sends; if the opt-out list cannot be read, nothing is sent (`tests/opt-out.test.ts`). The wall between accounts is enforced by database row rules and is on by default (`tests/wall.test.ts`).
+
+## Try it in one command
+
+You need Node 20 or newer. No database to install, no Docker, no keys.
+
+```bash
+npm install
+npm run demo
+```
+
+Open http://localhost:4100 and sign in with the details printed in the terminal. The demo loads two made-up shops with conversations on all three channels.
+
+- **Stand-in model.** With no key set, a stand-in model answers. It makes no network call and only repeats what your articles say, or says it does not know.
+- **Local catcher.** Approved messages are written to the Sent tab. Nothing leaves your machine.
+- **Pretend to be a customer:** `node scripts/simulate.mjs email` or `node scripts/simulate.mjs text`, or open http://localhost:4100/demo-site.html and use the chat.
+
+`MANUAL_TEST.md` walks through everything in about ten minutes.
+
+## Your own keys
+
+One file. Copy `.env.example` to `.env`.
+
+| Setting | What it does |
+|---|---|
+| `ANTHROPIC_API_KEY`, `INBOX_MODEL` | Use a real model for wording. It is still given only the passages found in your articles |
+| `INBOX_DATA_DIR` | Keep the database on disk (the demo keeps it in memory) |
+| `INBOX_SECRET` | Signs forwarding addresses and inbound mail. Set a long random value |
+| `INBOX_LIVE_SEND=yes` plus `RESEND_API_KEY`, `INBOX_FROM_EMAIL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Real sending. Off unless switched on by name. **Not yet run against a live carrier, see `KNOWN_ISSUES.md`** |
+
+## How it works
+
+| Part | File |
+|---|---|
+| The one door for outgoing messages | `src/server/sendDoor.ts` |
+| Send-once ledger | `src/server/sendLedger.ts` |
+| Opt-outs | `src/server/optOuts.ts` |
+| The wall between accounts | `src/server/db.ts`, `src/server/schema.ts` |
+| Website chat, email in, text in, enquiry form | `src/server/inbound.ts` |
+| Answering and drafting | `src/server/answerer.ts`, `src/server/knowledge.ts`, `src/server/model.ts` |
+| What a person does on the desk | `src/server/desk.ts`, `src/server/api.ts` |
+| Audit trail | `src/server/audit.ts` |
+| Inbox screen and website chat script | `public/` |
+
+A note on website chat: by default the chat answers a visitor directly, but only with text from an article you have published, and it says "I do not know" otherwise. Publishing an article is your yes for that answer. If you want to approve every chat answer too, set the account's `web_chat_mode` to `draft`.
+
+## Tests
+
+```bash
+npm test
+```
+
+79 tests, no key needed, no network. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+
+## Where this is going
+
+- `ROADMAP.md`: twelve months, December 2026 to November 2027. Targets, not promises.
+- `TASKS.md`: the 200 tasks behind it.
+- `docs/STATE-OF-THE-ART.md`: how other desks work, with sources, and the gap list.
+- `KNOWN_ISSUES.md`: what does not work yet. Read it before relying on anything.
+- `STATUS.md`: where the build is today.
+
+## What Inbox is not
+
+It does not send on its own. It is a desk for people who answer customers, with a model that helps them. Voice calls are out of scope.

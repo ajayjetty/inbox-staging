@@ -58,7 +58,7 @@ async function loadList(quiet) {
       c.needsPerson && el("span", { class: "tag warn", text: "Needs a person" }),
       c.waitingDraft && el("span", { class: "tag ok", text: "Draft waiting" }),
       c.takenOver && el("span", { class: "tag", text: "Taken over" })),
-    el("div", { class: "last", text: `${c.lastFrom === "customer" ? "" : c.lastFrom === "system" ? "" : "You: "}${c.last}` }),
+    el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
     el("div", { class: "muted small", text: when(c.at) }))));
   if (!conversations.length) list.append(el("li", { class: "muted", text: "No conversations yet." }));
   if (!quiet && openId == null && conversations[0]) await openConversation(conversations[0].id);
@@ -109,7 +109,7 @@ async function openConversation(id, keepNotice) {
       el("button", { text: c.status === "closed" ? "Reopen" : "Close", onclick: async () => { await api(`/api/desk/conversations/${id}/status`, { status: c.status === "closed" ? "open" : "closed" }); await openConversation(id); await loadList(true); } })),
     msgs, composer);
   msgs.scrollTop = msgs.scrollHeight;
-  for (const li of document.querySelectorAll("#list li")) li.classList.remove("on");
+  if (!keepNotice) loadList(true).catch(() => {});
 }
 
 async function loadArticles() {
