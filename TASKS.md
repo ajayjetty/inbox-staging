@@ -230,7 +230,7 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [ ] 189. [docs] "What you can build on Inbox": ten concrete products. Proof: file.
 - [ ] 190. [test] Every task above is ticked or moved to `KNOWN_ISSUES.md` with a reason. Proof: script that checks the two files.
 - [ ] 191. [test] Full manual test walked from a clean clone on a second machine. Proof: recorded result.
-- [ ] 192. [test] Secret scan, name scan and licence check of every package. Proof: all pass; no copyleft package.
+- [x] 192. [test] Secret scan, name scan and licence check of every package. Proof: all pass; no copyleft package.
 - [ ] 193. [docs] Comparison page against other desks, sourced, with "unknown" where unchecked. Proof: file.
 - [ ] 194. [docs] `CHANGELOG.md` and a release note. Proof: files.
 - [x] 195. [code] Sample data reset and a guided first-run screen. Proof: manual walk.
