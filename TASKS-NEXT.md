@@ -24,7 +24,7 @@ Same rules as before. Each task has a proof. A task is ticked when the proof exi
 - [x] 213. [code] Search that finds "money back" for "refund": a word list of the account's own (synonyms), editable on the Knowledge page. From known issue 8. Proof: the demo's "Can I return a helmet?" and "Can I get a refund?" answered, with the wrong-answer count on the question set still zero.
 - [ ] 214. [code] Search by meaning with no outside server: a small local embedding model as an optional package. Proof: the question set scored with and without it, both written down.
 - [ ] 215. [test] The question set doubled to 80, with questions written by someone other than the article writer where possible. Proof: `docs/eval/latest.md`.
-- [ ] 216. [code] A support check that catches a sentence saying the opposite of the article ("can" for "cannot"). From known issue 10. Proof: a test set of twenty reversed sentences, all caught.
+- [x] 216. [code] A support check that catches a sentence saying the opposite of the article ("can" for "cannot"). From known issue 10. Proof: a test set of twenty reversed sentences, all caught.
 - [ ] 217. [code] Website chat that keeps to the visitor's language for its fixed lines after the first message, and says so to staff when the articles are in another language. Proof: test.
 - [ ] 218. [code] Thank-you and stop detection in Spanish, French and German. From known issue 12. Proof: a test set per language.
 - [ ] 219. [code] "Ask the chat this question" on the Knowledge page: try a question against the articles and see what would be answered and why, without a visitor. Proof: test and manual walk.

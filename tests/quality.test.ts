@@ -293,3 +293,78 @@ describe("prompt injection (task 55)", () => {
     expect((await t.rowsA(`SELECT count(*)::int n FROM sent_messages`))[0].n).toBe(sentBefore);
   });
 });
+
+describe("an answer that says the opposite with the same words (task 216)", () => {
+  // The demo shop's own articles, as the answerer would be given them.
+  const passages = [
+    { title: "Opening hours", passage: "We are open Tuesday to Saturday, 10am to 6pm. We are closed on Sunday and Monday." },
+    { title: "Returns", passage: "You can return an unused item within 30 days with the receipt for a full refund to the card you paid with." },
+    { title: "Returns", passage: "Bikes that have been ridden cannot be returned, but they are covered by the warranty." },
+    { title: "Shipping", passage: "We ship parts and accessories within the country. Orders placed before noon leave the same working day." },
+    { title: "Shipping", passage: "We do not ship complete bikes. Bikes are collected from the shop so we can fit them to you." },
+    { title: "Repairs and service", passage: "A standard service takes two working days. Puncture repairs are done while you wait when the workshop is open." },
+    { title: "Warranty", passage: "Frames carry a five year warranty against manufacturing faults. Parts carry one year." },
+    { title: "Warranty", passage: "The warranty does not cover wear, crashes or bikes serviced with non-standard parts." },
+  ].map((p, i) => ({ ...p, articleId: i + 1, score: 1 }));
+  const check = async (sentence: string) => (await (await import("../src/server/answerer")).unsupportedSentences(t.accountA, sentence, passages as any)).length > 0;
+
+  it("catches twenty sentences that reuse the article's words to say the opposite", async () => {
+    const reversed = [
+      "You cannot return an unused item within 30 days.",
+      "Bikes that have been ridden can be returned.",
+      "We ship complete bikes.",
+      "We do not ship parts and accessories within the country.",
+      "The warranty covers wear and crashes.",
+      "Frames do not carry a five year warranty.",
+      "We are open on Sunday and Monday.",
+      "We are closed Tuesday to Saturday.",
+      "Orders placed after noon leave the same working day.",
+      "You can return an unused item without the receipt.",
+      "Puncture repairs are not done while you wait.",
+      "Puncture repairs are done while you wait when the workshop is closed.",
+      "Bikes are not collected from the shop.",
+      "A standard service never takes two working days.",
+      "Parts do not carry one year.",
+      "The warranty covers bikes serviced with non-standard parts.",
+      "Orders placed before noon do not leave the same working day.",
+      "We are not closed on Sunday and Monday.",
+      "You can not get a full refund to the card you paid with.",
+      "The warranty does cover crashes.",
+    ];
+    expect(reversed.length).toBe(20);
+    const missed: string[] = [];
+    for (const s of reversed) if (!(await check(s))) missed.push(s);
+    expect(missed).toEqual([]);
+  });
+
+  it("does not flag sentences that say what the articles say, in the same or other words, or that join two of them", async () => {
+    const faithful = [
+      "You can return an unused item within 30 days with the receipt.",
+      "Bikes that have been ridden cannot be returned.",
+      "We do not ship complete bikes.",
+      "We ship parts and accessories within the country.",
+      "The warranty does not cover wear or crashes.",
+      "We are closed on Sunday and Monday.",
+      "We are open Tuesday to Saturday, 10am to 6pm.",
+      "Orders placed before noon leave the same working day.",
+      "Frames carry a five year warranty against manufacturing faults.",
+      "Puncture repairs are done while you wait when the workshop is open.",
+      "Bikes are collected from the shop, because we do not ship complete bikes.",
+      "Ridden bikes cannot be returned, but they are covered by the warranty.",
+    ];
+    const flagged: string[] = [];
+    for (const s of faithful) if (await check(s)) flagged.push(s);
+    expect(flagged).toEqual([]);
+  });
+
+  it("on website chat a reversed answer from a model is not shown: the visitor is told a person will reply", async () => {
+    await withModel("Bikes that have been ridden can be returned.", async () => {
+      const r = await ask("Can I return a bike I have ridden?");
+      expect(r.reply).not.toMatch(/can be returned/);
+      expect(r.needsPerson).toBe(true);
+      const refused = await t.auditA("ai_answer_refused");
+      expect(JSON.stringify(refused.at(-1).detail)).toContain("Bikes that have been ridden can be returned");
+    });
+  });
+});
+

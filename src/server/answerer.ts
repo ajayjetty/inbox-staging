@@ -23,17 +23,40 @@ const COURTESY = new Set(["thank", "ask", "sure", "hello", "hi", "happi", "help"
 export const MIN_SUPPORT = 0.6;
 
 /**
+ * Saying the opposite with the same words. Word stems cannot see "not": "bikes CAN be returned" and "bikes CANNOT be
+ * returned" share every stem. So after the word check, each sentence of an answer is held against the sentences of
+ * the articles it most resembles: it must agree with at least one of them on two things, whether it is a "not"
+ * sentence, and which side of a short list of opposites it is on (open or closed, before or after, with or without).
+ *
+ * This is a narrow guard, not understanding. It catches a flipped "not" and the listed opposites. It does not catch
+ * an opposite it has no word for, and a long sentence with a "not" in one half and none in the other can fool it.
+ */
+const NOT_WORDS = /\b(?:not|no|never|cannot|without|unable|neither|nor)\b|n['’]t\b/gi;
+const OPPOSITES: Array<[RegExp, RegExp]> = [
+  [/\bopen(?:s|ed|ing)?\b/i, /\bclos(?:e|es|ed|ing)\b/i], [/\bbefore\b/i, /\bafter\b/i], [/\bwith\b/i, /\bwithout\b/i], [/\balways\b/i, /\bnever\b/i],
+  [/\binclud(?:e|es|ed|ing)\b/i, /\bexclud(?:e|es|ed|ing)\b/i], [/\baccept(?:s|ed)?\b/i, /\b(?:refus|reject)(?:e|es|ed)?\b/i], [/\ballow(?:s|ed)?\b/i, /\b(?:forbid(?:s|den)?|prohibit(?:s|ed)?)\b/i],
+  [/\bmore\b/i, /\b(?:less|fewer)\b/i], [/\bearlier\b/i, /\blater\b/i], [/\bat least\b/i, /\bat most\b/i], [/\bmaximum\b/i, /\bminimum\b/i], [/\bfree\b/i, /\b(?:charged?|fee)\b/i],
+];
+const isNot = (text: string): boolean => (text.match(NOT_WORDS) ?? []).length % 2 === 1;
+const opposed = (a: string, b: string): boolean => OPPOSITES.some(([x, y]) => (x.test(a) && !y.test(a) && y.test(b) && !x.test(b)) || (y.test(a) && !x.test(a) && x.test(b) && !y.test(b)));
+/** How much of a sentence's claim words a source sentence must share before the two are compared. */
+const RESEMBLES = 0.6;
+
+/**
  * The check in code after a real model answers: is each sentence backed by the passages? Returns the sentences that
  * are not. A number (a price, a date, a count of days) that is not in the passages is always unsupported, however
- * well the rest of the sentence matches.
+ * well the rest of the sentence matches. So is a sentence that says the opposite of the article sentences it
+ * resembles.
  */
 export async function unsupportedSentences(accountId: number, answer: string, passages: Passage[], names: Array<string | null | undefined> = []): Promise<string[]> {
   const sentences = sentencesOf(answer);
   if (!sentences.length) return [];
   const source = passages.map((p) => `${p.title}. ${p.passage}`).join(" ");
   // Names are not claims: a greeting to the customer and a sign-off with the business name are fine.
-  const lex = await withAccount(accountId, (q) => lexemesOf(q, [`${source} ${names.filter(Boolean).join(" ")}`, ...sentences]));
+  const sourceSentences = passages.flatMap((p) => sentencesOf(p.passage));
+  const lex = await withAccount(accountId, (q) => lexemesOf(q, [`${source} ${names.filter(Boolean).join(" ")}`, ...sentences, ...sourceSentences]));
   const have = new Set(lex[0] ?? []);
+  const sourceLex = sourceSentences.map((_, i) => new Set(lex[1 + sentences.length + i] ?? []));
   const numbersIn = (t: string) => t.match(/\d+(?:[.,]\d+)*/g) ?? [];
   const sourceNumbers = new Set(numbersIn(source));
   const bad: string[] = [];
@@ -45,7 +68,10 @@ export async function unsupportedSentences(accountId: number, answer: string, pa
     if (!claims.length) return;
     const hit = words.filter((w) => have.has(w) || COURTESY.has(w)).length / words.length;
     // A short sentence has no room for a stray word: every word in it must be backed ("I have no rules" is not).
-    if (words.length < 3 ? hit < 1 : hit < MIN_SUPPORT) bad.push(sentence);
+    if (words.length < 3 ? hit < 1 : hit < MIN_SUPPORT) { bad.push(sentence); return; }
+    // Same words, opposite meaning: compare with the article sentences this one most resembles.
+    const alike = sourceSentences.filter((_, k) => claims.filter((w) => sourceLex[k].has(w)).length / claims.length >= RESEMBLES);
+    if (alike.length && !alike.some((src) => isNot(src) === isNot(sentence) && !opposed(sentence, src))) bad.push(sentence);
   });
   return bad;
 }
