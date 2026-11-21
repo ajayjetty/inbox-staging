@@ -138,6 +138,7 @@
   </main>
 </div>
 <div id="notices" aria-live="assertive"></div>
+<div id="announce" class="sr-only" role="status" aria-live="polite"></div>
 <dialog id="ask" aria-labelledby="ask-q"></dialog>
 <dialog id="keys">
   <h3>Keyboard</h3>
@@ -154,6 +155,8 @@
     <tr><td><kbd>g</kbd> then <kbd>c</kbd> <kbd>u</kbd> <kbd>k</kbd> <kbd>r</kbd> <kbd>s</kbd> <kbd>a</kbd></td><td>Go to Conversations, Customers, Knowledge, Reports, Sent, Audit trail</td></tr>
     <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
   </table>
+  <label class="row"><input type="checkbox" id="single-keys" checked> Single-key shortcuts are on</label>
+  <p class="muted small">Switch them off if speech or switch software sets them off by accident. Ctrl or Cmd with Enter, Esc and ? keep working.</p>
   <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
 <script src="/app.js" type="module"></script>

@@ -1,5 +1,6 @@
 import { renderChart } from "/chart.js";
 import { T, labels, LANGS, currentLang, setLang, translatePage } from "/i18n.js";
+import { whatIsNew, singleKeysOn, setSingleKeys } from "/announce.js";
 // The inbox screen. Plain JavaScript, no build step. Text from customers is always put on the page with
 // textContent, never as HTML.
 const $ = (s) => document.querySelector(s);
@@ -156,7 +157,7 @@ function targetTag(t) {
   if (worst.includes("warning")) return el("span", { class: "tag warn", text: T("Target close") });
   return null;
 }
-let teams = [];
+let teams = [], lastDrawn = null;
 async function loadList(quiet) {
   if (!team.length) { team = (await api("/api/desk/team")).team; savedReplies = (await api("/api/desk/saved-replies")).replies; }
   teams = (await api("/api/desk/teams", undefined, !!quiet)).teams;
@@ -175,6 +176,8 @@ async function loadList(quiet) {
       targetTag(c.targets), c.hasSuggestion && el("span", { class: "tag", text: T("Suggestion") }), c.csat && el("span", { class: "tag ok", text: `Rated ${c.csat} of 5` })),
     el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
     el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}${c.snoozedUntil ? ` · snoozed until ${when(c.snoozedUntil)}` : ""}` }))));
+  // One sentence for a screen reader when something arrived since the last draw, and silence otherwise.
+  { const said = whatIsNew(lastDrawn, conversations); if (said) $("#announce").textContent = said; lastDrawn = conversations.map((c) => ({ id: c.id, who: c.who, at: c.at, unread: c.unread, needsPerson: c.needsPerson })); }
   listIds = conversations.map((c) => c.id);
   if (openId == null && !conversations.length && !filterQuery()) showFirstRun().catch(() => {});
   if (focusedId) { const again = list.querySelector(`li[data-id="${focusedId}"]`); if (again) again.focus({ preventScroll: true }); list.parentElement.scrollTop = scrolled; }
@@ -493,10 +496,13 @@ async function goConversation(id) {
 // Keyboard: the whole queue can be worked with no mouse. Keys do nothing while you are typing in a box.
 let gPressed = 0;
 $("#keys-help").addEventListener("click", () => $("#keys").showModal());
+{ const sw = $("#single-keys"); sw.checked = singleKeysOn(); sw.addEventListener("change", () => setSingleKeys(sw.checked)); }
 document.addEventListener("keydown", async (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (e.key === "Escape" && typing) { e.target.blur(); return; }
-  if (typing || e.ctrlKey || e.metaKey || e.altKey || $("#desk").hidden || $("#keys").open) return;
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || $("#desk").hidden || $("#keys").open || $("#ask").open) return;
+  // With single-key shortcuts switched off, only "?" still works, so the list (and the switch) can always be reached.
+  if (!singleKeysOn() && e.key !== "?") return;
   const tab = (name) => document.querySelector(`.tab[data-tab="${name}"]`).click();
   if (Date.now() - gPressed < 1500) {
     gPressed = 0;

@@ -67,6 +67,41 @@ describe("what the accessibility walk fixed stays fixed (task 180)", () => {
     expect(app).not.toMatch(/(?<!async )\([^()]*\) => \{ if \(await ask/);
   });
 
+  it("finding 15: something new is announced once in one sentence, and a refresh with nothing new says nothing (task 203)", async () => {
+    // @ts-expect-error a plain JavaScript file served to the browser
+    const { whatIsNew } = await import("../public/announce.js");
+    const row = (id: number, who: string, at: string, unread = false, needsPerson = false) => ({ id, who, at, unread, needsPerson });
+    const before = [row(1, "Ada Moreno", "t1"), row(2, "Tom Okafor", "t1", true)];
+    expect(whatIsNew(null, before)).toBe(""); // the first draw: nothing is "new"
+    expect(whatIsNew(before, before)).toBe(""); // a refresh with no change: silence
+    expect(whatIsNew(before, [row(1, "Ada Moreno", "t1"), row(2, "Tom Okafor", "t1", true)])).toBe("");
+    expect(whatIsNew(before, [row(1, "Ada Moreno", "t2", true), row(2, "Tom Okafor", "t1", true)])).toBe("New message from Ada Moreno.");
+    expect(whatIsNew(before, [row(3, "Lena Fischer", "t2", true), ...before])).toBe("New message from Lena Fischer.");
+    expect(whatIsNew(before, [row(1, "Ada Moreno", "t2", true), row(2, "Tom Okafor", "t3", true), row(3, "Lena Fischer", "t2", true), row(4, "Priya Raman", "t2", true)])).toBe("4 new messages, from Ada Moreno, Tom Okafor, Lena Fischer and others.");
+    // A reply by the team moves the time but is not unread: nothing is said.
+    expect(whatIsNew(before, [row(1, "Ada Moreno", "t2", false), row(2, "Tom Okafor", "t1", true)])).toBe("");
+    expect(whatIsNew(before, [row(1, "Ada Moreno", "t1", false, true), row(2, "Tom Okafor", "t1", true)])).toBe("Ada Moreno is waiting for a person.");
+    expect(page).toContain('<div id="announce" class="sr-only" role="status" aria-live="polite"></div>');
+    expect(app).toMatch(/const said = whatIsNew\(lastDrawn, conversations\); if \(said\) \$\("#announce"\)\.textContent = said;/);
+    expect(page).not.toMatch(/<ul id="list"[^>]*aria-live/); // the list itself is not a live region: it would speak every five seconds
+  });
+
+  it("finding 14: single-key shortcuts can be switched off, and the switch is remembered (task 204)", async () => {
+    // @ts-expect-error a plain JavaScript file served to the browser
+    const { singleKeysOn, setSingleKeys } = await import("../public/announce.js");
+    const kept = new Map<string, string>(), store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } };
+    expect(singleKeysOn(store)).toBe(true); // on unless switched off
+    setSingleKeys(false, store);
+    expect(singleKeysOn(store)).toBe(false);
+    setSingleKeys(true, store);
+    expect(singleKeysOn(store)).toBe(true);
+    expect(singleKeysOn({ getItem() { throw new Error("blocked"); } })).toBe(true); // storage blocked: the shortcuts stay as they were
+    expect(page).toContain('<input type="checkbox" id="single-keys" checked>');
+    expect(app).toContain('if (!singleKeysOn() && e.key !== "?") return;');
+    // Shortcuts never fire while a question is open or while typing.
+    expect(app).toMatch(/if \(typing \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey \|\| \$\("#desk"\)\.hidden \|\| \$\("#keys"\)\.open \|\| \$\("#ask"\)\.open\) return;/);
+  });
+
   it("the page has one top heading and a title, and no picture without words", () => {
     expect((page.match(/<h1/g) ?? []).length).toBe(1);
     expect(page).toMatch(/<title>[^<]+<\/title>/);
