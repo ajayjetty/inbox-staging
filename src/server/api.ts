@@ -6,7 +6,7 @@ import { EXAMPLE_DESKS, firstRun, loadExampleDesk, removeExampleData, type Examp
 import { identitySecretState, newIdentitySecret } from "./chatIdentity";
 import { createApiKey, listApiKeys, revokeApiKey, SCOPES } from "./publicApi";
 import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
-import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed } from "./auth";
+import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed, isBackground, sessionIdle, touchSession } from "./auth";
 import { ROLE_LABEL, ROLES, RULES, type Role } from "./roles";
 import { addPerson, changeMyPassword, changePerson, listPeople, saveSessionRules, sessionRules, signOutPerson, twoStepConfirm, twoStepDisable, twoStepStart } from "./people";
 import { saveSso, ssoFinish, ssoOf, ssoStart } from "./sso";
@@ -85,7 +85,7 @@ export function registerApi(app: Express): void {
     } catch (e) { console.error("[sso]", (e as Error)?.message); page("Something went wrong."); }
   });
   app.get("/api/me", async (req, res) => {
-    const staff = await staffOf(cookieOf(req), ipOfRequest(req)).catch(() => null);
+    const staff = await staffOf(cookieOf(req), ipOfRequest(req), isBackground(req)).catch(() => null);
     if (!staff) return res.status(401).json({ error: "Please sign in." });
     const acct = { id: staff.accountId, name: staff.accountName };
     res.json({
@@ -108,6 +108,9 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/two-step/start", wrap(async (req, res) => res.json(await twoStepStart(req.staff))));
   app.post("/api/desk/two-step/confirm", wrap(async (req, res) => res.json(await twoStepConfirm(req.staff, String(req.body?.code ?? "")))));
   app.post("/api/desk/two-step/disable", wrap(async (req, res) => res.json(await twoStepDisable(req.staff, String(req.body?.code ?? "")))));
+  // How long before this session is ended for idleness. Asking does not count as using the desk; "stay" does.
+  app.get("/api/desk/session", wrap(async (req, res) => res.json(await sessionIdle(cookieOf(req)))));
+  app.post("/api/desk/session/stay", wrap(async (req, res) => { await touchSession(cookieOf(req)); res.json({ ok: true, ...(await sessionIdle(cookieOf(req))) }); }));
   app.post("/api/desk/my-password", wrap(async (req, res) => res.json(await changeMyPassword(req.staff, String(req.body?.current ?? ""), String(req.body?.next ?? "")))));
   app.post("/api/desk/sign-out-everywhere", wrap(async (req, res) => res.json(await signOutPerson(req.staff, req.staff.userId))));
   app.get("/api/desk/conversations", wrap(async (req, res) => {

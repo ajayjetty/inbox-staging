@@ -54,6 +54,7 @@ export const RULES: Rule[] = [
   ["POST", /^\/two-step\/(start|confirm|disable)$/, "read_only", "set up your own two-step sign-in"],
   ["POST", /^\/sign-out-everywhere$/, "read_only", "sign yourself out everywhere"],
   ["POST", /^\/my-password$/, "read_only", "change your own password"],
+  ["POST", /^\/session\/stay$/, "read_only", "stay signed in"],
   // Read-only: looking. Every remaining GET, except the ones named above.
   ["GET", /^\/.+$/, "read_only", "look"],
 ];

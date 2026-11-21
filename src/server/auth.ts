@@ -92,7 +92,12 @@ export async function signIn(email: string, password: string, code?: string, ip:
 }
 
 /** The person behind a session, or null. An idle session, a deactivated person, or a network that is not allowed ends it. */
-export async function staffOf(token: string | undefined, ip: string | null = null): Promise<Staff | null> {
+/**
+ * `background` is true for a request the desk makes by itself (the list refreshing, the "who else is looking" beat).
+ * Such a request is answered while the session lives but does not count as the person using the desk: otherwise an
+ * open tab would keep an absent person signed in for ever, and the idle time-out would mean nothing.
+ */
+export async function staffOf(token: string | undefined, ip: string | null = null, background = false): Promise<Staff | null> {
   if (!token) return null;
   const hash = tokenHash(token);
   const r = (await sys((q) => q.query(`SELECT u.id, u.account_id, u.name, u.email, u.role, u.active, a.name AS account_name, a.text_line, s.last_seen_at
@@ -105,8 +110,22 @@ export async function staffOf(token: string | undefined, ip: string | null = nul
     return null;
   }
   // Noting that the session was used, at most once a minute.
-  if (idleFor > 60_000) await sys((q) => q.query(`UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1`, [hash]));
+  if (idleFor > 60_000 && !background) await sys((q) => q.query(`UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1`, [hash]));
   return toStaff(r);
+}
+/** Is this request one the desk made by itself, not a person's action? The desk's own script says so. */
+export const isBackground = (req: Request): boolean => req.headers["x-inbox-background"] === "1";
+
+/** How long this session has before it is ended for idleness, or null when the account sets no idle time. Never refreshes it. */
+export async function sessionIdle(token: string | undefined): Promise<{ idleMinutes: number | null; endsInSeconds: number | null }> {
+  if (!token) return { idleMinutes: null, endsInSeconds: null };
+  const r = (await sys((q) => q.query(`SELECT s.last_seen_at, s.account_id FROM sessions s WHERE s.token_hash = $1`, [tokenHash(token)]))).rows[0];
+  if (!r) return { idleMinutes: null, endsInSeconds: null };
+  const minutes = (await rulesOfAccount(r.account_id)).idle_minutes ?? null;
+  return { idleMinutes: minutes, endsInSeconds: minutes ? Math.max(0, Math.round((new Date(r.last_seen_at).getTime() + minutes * 60_000 - Date.now()) / 1000)) : null };
+}
+export async function touchSession(token: string | undefined): Promise<void> {
+  if (token) await sys((q) => q.query(`UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1`, [tokenHash(token)]));
 }
 export async function signOut(token: string | undefined): Promise<void> {
   if (token) await sys((q) => q.query(`DELETE FROM sessions WHERE token_hash = $1`, [tokenHash(token)]));
@@ -129,7 +148,7 @@ export const ipOfRequest = (req: Request): string => plainIp(req.ip || req.socke
 export async function needStaff(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     if (req.method !== "GET" && req.headers["x-inbox"] !== "1") { res.status(403).json({ error: "This request did not come from the app." }); return; }
-    const staff = await staffOf(cookieOf(req), ipOfRequest(req));
+    const staff = await staffOf(cookieOf(req), ipOfRequest(req), isBackground(req));
     if (!staff) { res.status(401).json({ error: "Please sign in." }); return; }
     const no = refusal(staff.role, req.method, req.path);
     if (no) {

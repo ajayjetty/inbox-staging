@@ -12,8 +12,11 @@ const el = (tag, props = {}, ...kids) => {
   for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
   return n;
 };
-async function api(path, body) {
-  const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify(body) });
+// `background` marks a request the desk makes by itself (a refresh on a timer). The server answers it but does not
+// count it as you using the desk, so the idle time-out still works with the desk left open.
+async function api(path, body, background = false) {
+  const extra = background ? { "x-inbox-background": "1" } : {};
+  const res = await fetch(path, body === undefined ? { headers: extra } : { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1", ...extra }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== "/api/login") { showSignIn(); throw new Error("signed out"); }
   if (!res.ok) throw new Error(data.error || "Something went wrong.");
@@ -26,7 +29,7 @@ const SENDER = labels({ customer: "Customer", ai: "AI answer", person: "Team", s
 
 let me = null, openId = null, timer = null, openStatus = null, quietPrefill = null;
 
-function showSignIn() { $("#desk").hidden = true; $("#signin").hidden = false; clearInterval(timer); }
+function showSignIn(why) { const was = !$("#desk").hidden; $("#desk").hidden = true; $("#signin").hidden = false; clearInterval(timer); clearInterval(idleTimer); const d = $("#ask"); if (d && d.open) d.close(); if (was && why !== false) $("#signin-error").textContent = "You were signed out. If you had not used the desk for a while, that is the idle time-out. Sign in again to carry on."; }
 // Questions and notices in the page itself, in place of the browser's own pop-up boxes: they can be read by a
 // screen reader as a labelled dialog, they keep keyboard focus inside while open, Esc cancels, and focus goes back to
 // where it was. One dialog at a time.
@@ -83,7 +86,32 @@ async function start() {
   await loadList();
   clearInterval(timer);
   timer = setInterval(() => { if (!$("#tab-conversations").hidden) loadList(true).catch(() => {}); }, 5000);
+  watchIdle();
 }
+
+// The idle time-out. Twice a minute the desk asks how long the session has left (asking does not extend it). With
+// two minutes to go it says so and offers to stay. Anything you do on the page counts as use, told to the server at
+// most once a minute. If nothing is done, the session ends and the sign-in page says why.
+let idleTimer = null, idleAsked = false, lastUse = 0;
+function watchIdle() {
+  clearInterval(idleTimer);
+  const check = async () => {
+    const s = await api("/api/desk/session", undefined, true).catch(() => null);
+    if (!s || s.endsInSeconds == null || idleAsked) return;
+    if (s.endsInSeconds <= 120) {
+      idleAsked = true;
+      const mins = s.idleMinutes;
+      const stay = await askYes(`You have not used the desk for a while. To keep it safe you will be signed out soon (this account signs people out after ${mins} minutes without use).\n\nStay signed in?`);
+      idleAsked = false;
+      if (stay) await api("/api/desk/session/stay", {}).catch(() => {});
+    }
+  };
+  idleTimer = setInterval(check, 30000);
+}
+for (const kind of ["keydown", "pointerdown"]) document.addEventListener(kind, () => {
+  if ($("#desk").hidden || Date.now() - lastUse < 60000) return;
+  lastUse = Date.now(); api("/api/desk/session/stay", {}).catch(() => {});
+}, { passive: true });
 
 $("#signin-form").addEventListener("submit", async (e) => {
   e.preventDefault(); $("#signin-error").textContent = "";
@@ -99,7 +127,7 @@ $("#sso-go").addEventListener("click", async () => {
   if (!$("#email").value.trim()) { $("#signin-error").textContent = "Type your work email first."; return $("#email").focus(); }
   try { location.href = (await api("/api/sso/start", { email: $("#email").value.trim() })).url; } catch (err) { $("#signin-error").textContent = err.message; }
 });
-$("#signout").addEventListener("click", async () => { await api("/api/logout", {}).catch(() => {}); openId = null; showSignIn(); });
+$("#signout").addEventListener("click", async () => { await api("/api/logout", {}).catch(() => {}); openId = null; showSignIn(false); });
 
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
   document.body.classList.remove("show-thread");
@@ -131,8 +159,8 @@ function targetTag(t) {
 let teams = [];
 async function loadList(quiet) {
   if (!team.length) { team = (await api("/api/desk/team")).team; savedReplies = (await api("/api/desk/saved-replies")).replies; }
-  teams = (await api("/api/desk/teams")).teams;
-  const { conversations } = await api(`/api/desk/conversations${filterQuery()}`);
+  teams = (await api("/api/desk/teams", undefined, !!quiet)).teams;
+  const { conversations } = await api(`/api/desk/conversations${filterQuery()}`, undefined, !!quiet);
   const list = $("#list");
   // The list is redrawn every few seconds. Someone moving through it by keyboard must not lose their place:
   // remember which conversation had the focus and how far the list was scrolled, and put both back.
@@ -344,7 +372,7 @@ async function openConversation(id, keepNotice) {
   clearInterval(presenceTimer);
   const beat = async () => {
     if (openId !== id || $("#tab-conversations").hidden) return;
-    const { others } = await api(`/api/desk/conversations/${id}/viewing`, {}).catch(() => ({ others: [] }));
+    const { others } = await api(`/api/desk/conversations/${id}/viewing`, {}, true).catch(() => ({ others: [] }));
     const p = $("#presence"); if (!p) return;
     p.hidden = !others.length;
     p.textContent = others.length ? `${others.map((o) => o.name).join(" and ")} ${others.length === 1 ? "is" : "are"} also looking at this ticket.` : "";

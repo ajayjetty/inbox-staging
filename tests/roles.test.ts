@@ -186,6 +186,46 @@ describe("session rules (task 149)", () => {
     expect(cleanNetworks(["203.0.113.0/24", "not-an-address", "203.0.113.7", "203.0.113.0/40", " ", "2001:db8::1"])).toEqual(["203.0.113.0/24", "203.0.113.7", "2001:db8::1"]);
   });
 
+  it("the desk's own background requests do not count as use: an open tab does not keep an absent person signed in (found while building task 202)", async () => {
+    const { sys } = await import("../src/server/db");
+    const made = await login("agent@harborbikes.example", "made-up-pass-agent");
+    const cookie = made.cookie, token = decodeURIComponent(cookie.split("=")[1]);
+    const { default: nodeCrypto } = await import("node:crypto");
+    const hash = nodeCrypto.createHash("sha256").update(token).digest("hex");
+    const row = async () => (await sys((q) => q.query<{ last_seen_at: Date }>(`SELECT last_seen_at FROM sessions WHERE token_hash = $1`, [hash]))).rows[0];
+    expect(await row(), "the test must know how session tokens are stored").toBeTruthy();
+    const ago = async (minutes: number) => sys((q) => q.query(`UPDATE sessions SET last_seen_at = now() - ($2 || ' minutes')::interval WHERE token_hash = $1`, [hash, String(minutes)]));
+    const background = (path: string) => fetch(`${t.base}${path}`, { headers: { cookie, "x-inbox-background": "1" } });
+    expect((await post("/api/desk/session-rules", { idleMinutes: 30 })).ok).toBe(true);
+    // 28 minutes without use. The desk's own refreshes are answered, and do not move the clock.
+    await ago(28);
+    for (let i = 0; i < 3; i++) expect((await background("/api/desk/conversations")).status).toBe(200);
+    expect(Date.now() - new Date((await row()).last_seen_at).getTime()).toBeGreaterThan(27 * 60_000);
+    // Asking how long is left does not move it either, and says about two minutes.
+    const left = await (await background("/api/desk/session")).json();
+    expect(left.idleMinutes).toBe(30);
+    expect(left.endsInSeconds).toBeGreaterThan(60); expect(left.endsInSeconds).toBeLessThanOrEqual(120);
+    expect(Date.now() - new Date((await row()).last_seen_at).getTime()).toBeGreaterThan(27 * 60_000);
+    // "Stay signed in" is the person's own act: the clock starts again.
+    const stay = (await t.call(cookie, "/api/desk/session/stay", {})).body;
+    expect(stay.ok).toBe(true);
+    expect(stay.endsInSeconds).toBeGreaterThan(29 * 60);
+    // Left alone past the time, with only background refreshes: signed out, however many refreshes there were.
+    await ago(31);
+    expect((await background("/api/desk/conversations")).status).toBe(401);
+    expect(await row()).toBeUndefined();
+    expect((await t.call(cookie, "/api/me")).status).toBe(401);
+    // A person's own request, by contrast, does keep a session going.
+    const again = (await login("agent@harborbikes.example", "made-up-pass-agent")).cookie;
+    const hash2 = nodeCrypto.createHash("sha256").update(decodeURIComponent(again.split("=")[1])).digest("hex");
+    await sys((q) => q.query(`UPDATE sessions SET last_seen_at = now() - interval '28 minutes' WHERE token_hash = $1`, [hash2]));
+    expect((await t.call(again, "/api/desk/conversations")).status).toBe(200);
+    expect(Date.now() - new Date((await sys((q) => q.query<{ last_seen_at: Date }>(`SELECT last_seen_at FROM sessions WHERE token_hash = $1`, [hash2]))).rows[0].last_seen_at).getTime()).toBeLessThan(60_000);
+    // With no idle time set, nothing is said about an end.
+    expect((await post("/api/desk/session-rules", { idleMinutes: "" })).ok).toBe(true);
+    expect(await (await fetch(`${t.base}/api/desk/session`, { headers: { cookie: again } })).json()).toEqual({ idleMinutes: null, endsInSeconds: null });
+  });
+
   it("an idle session ends by itself; one in use stays; 'sign out everywhere' ends every session of that person only", async () => {
     const { sys } = await import("../src/server/db");
     expect((await post("/api/desk/session-rules", { idleMinutes: 2 })).why).toMatch(/between 5 minutes and 14 days/);
