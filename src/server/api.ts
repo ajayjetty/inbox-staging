@@ -8,6 +8,10 @@ import { listMailboxes, pollMailbox, saveMailbox } from "./mailbox";
 import { clearBounce, setAcknowledgement, setStopConfirmation } from "./emailEvents";
 import { consentsFor, optOutByHand, optOutList, segmentsOf } from "./texting";
 import { channelByName, channelNames } from "./channels";
+import { actionsFor, approveAction, cancelAction, proposeAction, saveCustomAction, saveLimit } from "./actions";
+import { saveConnector } from "./connector";
+import { EVENTS, listWebhooks, saveWebhook } from "./events";
+import { listFields, saveField, setCustomerFields } from "./fields";
 import { lineFor, setChannelLine } from "./inbound";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
 import { rulesOf, saveRules } from "./rules";
@@ -81,6 +85,21 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/mailboxes", wrap(async (req, res) => res.json(await saveMailbox(req.staff, req.body ?? {}))));
   app.post("/api/desk/mailboxes/:id/check", wrap(async (req, res) => res.json(await pollMailbox(req.staff.accountId, idOf(req)))));
   app.post("/api/desk/acknowledgement", wrap(async (req, res) => res.json(await setAcknowledgement(req.staff, req.body?.text ?? null, req.body?.approve === true))));
+  // Actions: a proposal says what would happen; only the approve address runs anything, once.
+  app.get("/api/desk/actions", wrap(async (req, res) => res.json({ actions: (await actionsFor(req.staff.accountId)).map((a) => ({ name: a.name, label: a.label, changes: a.changes, inputs: a.inputs })),
+    limits: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT action, max_amount, max_per_day FROM action_limits ORDER BY action`))).rows,
+    connected: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT base_url FROM connectors LIMIT 1`))).rows[0]?.base_url ?? null })));
+  app.post("/api/desk/conversations/:id/actions", wrap(async (req, res) => res.json(await proposeAction(req.staff.accountId, { kind: "person", staff: req.staff }, idOf(req), String(req.body?.action ?? ""), req.body?.input))));
+  app.post("/api/desk/actions/:id/approve", wrap(async (req, res) => res.json(await approveAction(req.staff, idOf(req)))));
+  app.post("/api/desk/actions/:id/cancel", wrap(async (req, res) => res.json(await cancelAction(req.staff, idOf(req)))));
+  app.post("/api/desk/action-limits", wrap(async (req, res) => res.json(await saveLimit(req.staff, String(req.body?.action ?? ""), req.body?.maxAmount, req.body?.maxPerDay))));
+  app.post("/api/desk/connector", wrap(async (req, res) => res.json(await saveConnector(req.staff, String(req.body?.baseUrl ?? ""), String(req.body?.secret ?? "")))));
+  app.post("/api/desk/custom-actions", wrap(async (req, res) => res.json(await saveCustomAction(req.staff, req.body ?? {}))));
+  app.get("/api/desk/webhooks", wrap(async (req, res) => res.json({ events: EVENTS, webhooks: await listWebhooks(req.staff) })));
+  app.post("/api/desk/webhooks", wrap(async (req, res) => res.json(await saveWebhook(req.staff, req.body ?? {}))));
+  app.get("/api/desk/fields", wrap(async (req, res) => res.json({ fields: await listFields(req.staff) })));
+  app.post("/api/desk/fields", wrap(async (req, res) => res.json(await saveField(req.staff, req.body ?? {}))));
+  app.post("/api/desk/customers/:id/fields", wrap(async (req, res) => res.json(await setCustomerFields(req.staff, idOf(req), req.body?.values ?? {}))));
   app.get("/api/desk/channels", wrap(async (req, res) => res.json({ channels: await Promise.all(channelNames().map(async (n) => { const p = channelByName(n)!; return { name: n, label: p.label, line: await lineFor(req.staff.accountId, n), liveKeysSet: p.configured(), replyWindowHours: p.replyWindowHours ?? null, address: `/api/inbound/channel/${n}` }; })) })));
   app.post("/api/desk/channels/:name/line", wrap(async (req, res) => res.json(await setChannelLine(req.staff.accountId, String(req.params.name), String(req.body?.line ?? "")))));
   app.post("/api/desk/stop-confirmation", wrap(async (req, res) => res.json(await setStopConfirmation(req.staff, req.body?.text ?? null, req.body?.approve === true))));

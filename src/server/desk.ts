@@ -6,6 +6,7 @@
 import { withAccount, type Q, type Row } from "./db";
 import { attachmentRefusal, MAX_ATTACHMENTS, safeFilename } from "./emailParse";
 import { channelByName, channelLabel } from "./channels";
+import { emitLater } from "./events";
 import { lineFor } from "./inbound";
 import { auditIn } from "./audit";
 import { addMessage, conversationById, lastCustomerMessageId, messagesOf } from "./conversations";
@@ -23,8 +24,10 @@ export async function readConversation(staff: Staff, id: number) {
     const drafts = (await q.query(`SELECT d.id, d.body, d.made_by, d.status, d.source_passage, d.source_article_id, d.unsupported, a.title AS source_title, d.created_at
       FROM drafts d LEFT JOIN articles a ON a.id = d.source_article_id WHERE d.conversation_id = $1 AND d.status = 'waiting' ORDER BY d.id DESC`, [id])).rows;
     const cust = c.customer_id ? (await q.query(`SELECT opt_out_email, opt_out_text FROM customers WHERE id = $1`, [c.customer_id])).rows[0] : null;
+    const { runsFor } = await import("./actions");
+    const actions = await runsFor(q, id);
     const { targetsForTicket } = await import("./targets");
-    return { conversation: c, messages, drafts, targets: await targetsForTicket(q, id, new Date()), optedOut: !!cust && ((c.channel === "email" && cust.opt_out_email) || (c.channel === "text" && cust.opt_out_text)) };
+    return { conversation: c, messages, drafts, actions, targets: await targetsForTicket(q, id, new Date()), optedOut: !!cust && ((c.channel === "email" && cust.opt_out_email) || (c.channel === "text" && cust.opt_out_text)) };
   });
 }
 
@@ -173,6 +176,7 @@ async function deliver(account: { id: number; name: string; text_line?: string |
       await q.query(`UPDATE conversations SET needs_person = false, status = 'waiting_customer' WHERE id = $1`, [c.id]);
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting'`, [c.id]);
     });
+    emitLater(account.id, "reply.sent", { ticket: c.id, channel: c.channel, by: userId, body: d.body });
   }
   return res;
 }

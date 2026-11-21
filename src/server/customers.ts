@@ -21,7 +21,7 @@ export async function listCustomers(staff: Staff) {
 
 export async function customerPage(staff: Staff, customerId: number) {
   return withAccount(staff.accountId, async (q) => {
-    const c = (await q.query(`SELECT id, name, email, phone, opt_out_email, opt_out_text, merged_into, created_at FROM customers WHERE id = $1`, [customerId])).rows[0];
+    const c = (await q.query(`SELECT id, name, email, phone, opt_out_email, opt_out_text, merged_into, created_at, fields, timezone FROM customers WHERE id = $1`, [customerId])).rows[0];
     if (!c) return null;
     // The other addresses this person is known by: rows merged into this one.
     const also = (await q.query(`SELECT id, name, email, phone, opt_out_email, opt_out_text FROM customers WHERE merged_into = $1 ORDER BY id`, [customerId])).rows;

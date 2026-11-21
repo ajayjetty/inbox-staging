@@ -28,6 +28,8 @@ import { bounceIn, recordBounce, sendAcknowledgement, sendStopConfirmation, take
 import { consentByWriting, isStartWord, optBackIn, recordConsent, revokeConsent } from "./texting";
 import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, type Media, type ProviderRequest, type StatusUpdate } from "./channels";
 import { readToken } from "./secrets";
+import { emitLater } from "./events";
+import { proposeFromMessage } from "./actions";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
@@ -225,6 +227,7 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
   if (filed.junk) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "marked as junk", ...extra };
   if (filed.rated) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "a satisfaction rating", ...extra };
   // The acknowledgement goes only for a new ticket, and only if a person has approved its exact words (a standing yes).
+  afterMessage(account.id, filed.conversationId, "email", !!filed.started, `${mail.subject ?? ""} ${body}`, from);
   if (filed.started) await sendAcknowledgement(account, filed.conversationId).catch((e) => console.error("[ack]", (e as Error)?.message));
   await suggestFor(account, filed.conversationId, `${mail.subject ?? ""} ${body}`).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);
@@ -242,6 +245,13 @@ export async function takeEmail(mail: InboundEmail): Promise<Awaited<ReturnType<
 }
 
 export { textSignature, textSignatureOk } from "./channels";
+
+/** After a customer message is filed: tell the account's webhooks, and propose an order lookup if they named an order. Neither sends anything to the customer. */
+function afterMessage(accountId: number, conversationId: number, channel: string, started: boolean, text: string, from: string): void {
+  if (started) emitLater(accountId, "ticket.created", { ticket: conversationId, channel, from });
+  emitLater(accountId, "message.received", { ticket: conversationId, channel, from, body: text.slice(0, 4000) });
+  void proposeFromMessage(accountId, conversationId, text).catch((e) => console.error("[propose]", (e as Error)?.message));
+}
 
 /** Which account owns an address on a channel. The text line lives on the account; other channels have their own lines. */
 export async function accountByChannelLine(channel: string, line: string): Promise<Account | null> {
@@ -327,6 +337,7 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
     return { claimed: true, conversationId: filed.conversationId, optedOut: true };
   }
   if (filed.junk || filed.rated) return { claimed: true, conversationId: filed.conversationId, drafted: false };
+  afterMessage(account.id, filed.conversationId, channel, false, msg.body, from);
   await suggestFor(account, filed.conversationId, msg.body).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);
   return { claimed: true, conversationId: filed.conversationId, drafted: draftId != null };

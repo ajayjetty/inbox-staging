@@ -76,6 +76,23 @@ export function isPublicIp(ip: string): boolean {
   return false;
 }
 
+/**
+ * Check that an address the desk is asked to call is on the public internet, over http or https, with no login in
+ * it. Used for anything a builder points the desk at: an import, an outside system, a webhook.
+ */
+export async function assertPublicUrl(raw: string, opts: { allowPrivateForTests?: boolean; lookup?: (host: string) => Promise<string[]> } = {}): Promise<URL> {
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new Error("That is not a web address."); }
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Only http and https addresses can be used.");
+  if (url.username || url.password) throw new Error("An address with a user name or password in it cannot be used.");
+  if (opts.allowPrivateForTests) return url;
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const ips = net.isIP(host) ? [host] : await (opts.lookup ?? (async (h) => (await dns.lookup(h, { all: true })).map((r) => r.address)))(host).catch(() => [] as string[]);
+  if (!ips.length) throw new Error("That host could not be found.");
+  if (!ips.every(isPublicIp)) throw new Error("That address is on a private network, so it will not be called.");
+  return url;
+}
+
 export type UrlOptions = { allowPrivateForTests?: boolean; lookup?: (host: string) => Promise<string[]>; fetchImpl?: typeof fetch };
 
 /**

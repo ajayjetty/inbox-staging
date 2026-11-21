@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS customers (
   opt_out_text boolean NOT NULL DEFAULT false,
   email_bounced boolean NOT NULL DEFAULT false,
   timezone text,
+  fields jsonb NOT NULL DEFAULT '{}'::jsonb,
   bounce_reason text,
   merged_into int REFERENCES customers(id),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -374,6 +375,83 @@ CREATE TABLE IF NOT EXISTS channel_optouts (
   address text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (account_id, channel, address)
+);
+CREATE TABLE IF NOT EXISTS action_runs (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  action text NOT NULL,
+  input jsonb NOT NULL,
+  preview text NOT NULL,
+  status text NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','running','done','failed','cancelled')),
+  proposed_by text NOT NULL,
+  approved_by int,
+  approved_at timestamptz,
+  result jsonb,
+  said text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS action_limits (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  action text NOT NULL,
+  max_amount numeric,
+  max_per_day int,
+  UNIQUE (account_id, action)
+);
+CREATE TABLE IF NOT EXISTS connectors (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL UNIQUE REFERENCES accounts(id),
+  base_url text NOT NULL,
+  secret_enc text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS custom_actions (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  name text NOT NULL,
+  label text NOT NULL,
+  inputs jsonb NOT NULL DEFAULT '[]'::jsonb,
+  url text NOT NULL,
+  UNIQUE (account_id, name)
+);
+CREATE TABLE IF NOT EXISTS webhooks (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  url text NOT NULL,
+  secret_enc text NOT NULL,
+  events text[] NOT NULL,
+  active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS webhook_log (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  webhook_id int NOT NULL,
+  event text NOT NULL,
+  status int,
+  ok boolean NOT NULL,
+  error text,
+  at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS custom_fields (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  key text NOT NULL,
+  label text NOT NULL,
+  kind text NOT NULL DEFAULT 'text' CHECK (kind IN ('text','number','date','choice')),
+  choices text[],
+  UNIQUE (account_id, key)
+);
+CREATE TABLE IF NOT EXISTS forms (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  name text NOT NULL,
+  filename text NOT NULL,
+  pdf bytea NOT NULL,
+  blanks jsonb NOT NULL,
+  links jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (account_id, name)
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

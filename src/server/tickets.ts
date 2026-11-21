@@ -108,9 +108,9 @@ export async function ticketExtras(staff: Staff, conversationId: number) {
 
 /** Saved replies with fill-in fields. A field with no value is left visible so a person sees it before sending. */
 export const FIELDS = ["customer_name", "first_name", "ticket_number", "agent_name", "business_name"] as const;
-export function fillFields(body: string, values: Partial<Record<(typeof FIELDS)[number], string | null | undefined>>): { text: string; missing: string[] } {
+export function fillFields(body: string, values: Partial<Record<(typeof FIELDS)[number] | `field_${string}`, string | null | undefined>>): { text: string; missing: string[] } {
   const missing = new Set<string>();
-  const text = body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, name: string) => {
+  const text = body.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (whole, name: string) => {
     const v = (values as Record<string, string | null | undefined>)[name];
     if (typeof v === "string" && v.trim()) return v.trim();
     missing.add(name);
@@ -125,7 +125,9 @@ export async function listSavedReplies(staff: Staff) {
 export async function saveSavedReply(staff: Staff, title: string, body: string): Promise<{ ok: boolean; why?: string; id?: number }> {
   const t = String(title ?? "").trim().slice(0, 120), b = String(body ?? "").trim().slice(0, 5000);
   if (!t || !b) return { ok: false, why: "A saved reply needs a title and a body." };
-  const unknown = [...b.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].map((m) => m[1]).filter((n) => !(FIELDS as readonly string[]).includes(n));
+  const { listFields } = await import("./fields");
+  const custom = new Set((await listFields(staff)).map((f) => `field_${f.key}`));
+  const unknown = [...b.matchAll(/\{\{\s*([a-z0-9_]+)\s*\}\}/g)].map((m) => m[1]).filter((n) => !(FIELDS as readonly string[]).includes(n) && !custom.has(n));
   if (unknown.length) return { ok: false, why: `Unknown field: ${unknown[0]}. Fields are: ${FIELDS.join(", ")}.` };
   const id = (await withAccount(staff.accountId, (q) => q.query<{ id: number }>(`INSERT INTO saved_replies (account_id, title, body) VALUES ($1,$2,$3)
     ON CONFLICT (account_id, title) DO UPDATE SET body = excluded.body RETURNING id`, [staff.accountId, t, b]))).rows[0].id;
@@ -135,10 +137,11 @@ export async function saveSavedReply(staff: Staff, title: string, body: string):
 export async function fillSavedReply(staff: Staff, replyId: number, conversationId: number): Promise<{ ok: boolean; why?: string; text?: string; missing?: string[] }> {
   return withAccount(staff.accountId, async (q) => {
     const r = (await q.query<{ body: string }>(`SELECT body FROM saved_replies WHERE id = $1`, [replyId])).rows[0];
-    const c = (await q.query(`SELECT id, visitor_name FROM conversations WHERE id = $1`, [conversationId])).rows[0];
+    const c = (await q.query(`SELECT c.id, c.visitor_name, (SELECT fields FROM customers k WHERE k.id = c.customer_id) AS fields FROM conversations c WHERE c.id = $1`, [conversationId])).rows[0];
     if (!r || !c) return { ok: false, why: "That saved reply or conversation does not exist." };
     const name = (c.visitor_name as string | null) ?? null;
-    return { ok: true, ...fillFields(r.body, { customer_name: name, first_name: name?.split(" ")[0], ticket_number: String(c.id), agent_name: staff.name, business_name: staff.accountName }) };
+    const custom = Object.fromEntries(Object.entries((c.fields ?? {}) as Record<string, unknown>).map(([k, v]) => [`field_${k}`, String(v)]));
+    return { ok: true, ...fillFields(r.body, { customer_name: name, first_name: name?.split(" ")[0], ticket_number: String(c.id), agent_name: staff.name, business_name: staff.accountName, ...custom }) };
   });
 }
 
