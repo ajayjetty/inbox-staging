@@ -113,6 +113,8 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 67 | Press "Delete this person", type delete | A receipt with counts. The customer is gone from the list. The audit check still passes and says some rows were blanked by a deletion on record |
 | 68 | On **People and security**, set "How long conversations are kept" to 365 days and save | "Saved." Nothing is deleted until a solved or closed conversation is older than that |
 | 69 | In the demo site chat, type a made-up card number such as 4242 4242 4242 4242 | In the desk the message reads "[card number removed]" and a note says a card number was removed before storing |
+| 70 | Sign in as the second account (`sam@quill.example`) in a private window, next to the first | Different conversations, customers, articles, people and audit trail. Nothing of Harbor Bikes anywhere |
+| 71 | On **People and security**, press "Change my password", give the current and a new one | You are asked to sign in again; the old password no longer works |
 
 ## What was walked by the build session (2026-11-21)
 

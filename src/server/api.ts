@@ -4,7 +4,7 @@ import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
 import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
 import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed } from "./auth";
 import { ROLE_LABEL, ROLES, RULES, type Role } from "./roles";
-import { addPerson, changePerson, listPeople, saveSessionRules, sessionRules, signOutPerson, twoStepConfirm, twoStepDisable, twoStepStart } from "./people";
+import { addPerson, changeMyPassword, changePerson, listPeople, saveSessionRules, sessionRules, signOutPerson, twoStepConfirm, twoStepDisable, twoStepStart } from "./people";
 import { saveSso, ssoFinish, ssoOf, ssoStart } from "./sso";
 import { sys, withAccount } from "./db";
 import { approveAndSend, discardDraft, readConversation, replyAsPerson, saveSignature, signatureIn, takeOver, undoSend, type SendOptions } from "./desk";
@@ -104,6 +104,7 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/two-step/start", wrap(async (req, res) => res.json(await twoStepStart(req.staff))));
   app.post("/api/desk/two-step/confirm", wrap(async (req, res) => res.json(await twoStepConfirm(req.staff, String(req.body?.code ?? "")))));
   app.post("/api/desk/two-step/disable", wrap(async (req, res) => res.json(await twoStepDisable(req.staff, String(req.body?.code ?? "")))));
+  app.post("/api/desk/my-password", wrap(async (req, res) => res.json(await changeMyPassword(req.staff, String(req.body?.current ?? ""), String(req.body?.next ?? "")))));
   app.post("/api/desk/sign-out-everywhere", wrap(async (req, res) => res.json(await signOutPerson(req.staff, req.staff.userId))));
   app.get("/api/desk/conversations", wrap(async (req, res) => {
     const s = (k: string) => (typeof req.query[k] === "string" ? (req.query[k] as string) : undefined);

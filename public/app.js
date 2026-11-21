@@ -520,6 +520,14 @@ async function loadSecurity() {
           } })));
       } }),
       el("button", { text: "Turn two-step sign-in off", onclick: async () => { const code = prompt("Type a code from your authenticator app to turn it off:"); if (!code) return; tell(twoSaid, await api("/api/desk/two-step/disable", { code: code.trim() }), "Two-step sign-in is off."); } }),
+      el("button", { text: "Change my password", onclick: () => {
+        const cur = el("input", { type: "password", "aria-label": "Current password", placeholder: "Current password", autocomplete: "current-password" }), next = el("input", { type: "password", "aria-label": "New password", placeholder: "New password", autocomplete: "new-password" });
+        twoBox.replaceChildren(el("div", { class: "row", style: "margin-top:8px" }, cur, next, el("button", { class: "primary", text: "Change it", onclick: async () => {
+          const out = await api("/api/desk/my-password", { current: cur.value, next: next.value });
+          if (!out.ok) return tell(twoSaid, out);
+          alert("Your password is changed. Sign in again with the new one."); showSignIn();
+        } })));
+      } }),
       el("button", { text: "Sign me out everywhere", onclick: async () => { if (!confirm("This ends every session of yours, this one included.")) return; await api("/api/desk/sign-out-everywhere", {}); showSignIn(); } }), twoSaid), twoBox);
   parts.push(mine);
 

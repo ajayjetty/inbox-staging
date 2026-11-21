@@ -182,10 +182,10 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 150. [code] Keys for outside services stored encrypted, never shown again. Proof: test.
 - [x] 151. [test] A written threat model and a security review of every public address. Proof: `docs/security/review.md` with findings and fixes.
 - [x] 152. [test] The wall test extended to every new table; a new table without row rules fails the build. Proof: test.
-- [ ] 153. [docs] Guide: "Running Inbox for many client accounts" (agencies and IT providers). Proof: file.
-- [ ] 154. [docs] A plain statement of what Inbox does and does not do for privacy laws, with no claim of certification. Proof: file.
-- [ ] 155. [use case] Enterprise angle: a regulated team that needs every send approved and logged. Proof: `docs/use-cases/regulated.md`.
-- [ ] 156. [blog] Draft: "The wall between accounts, and the test that keeps it up". Proof: draft.
+- [x] 153. [docs] Guide: "Running Inbox for many client accounts" (agencies and IT providers). Proof: file.
+- [x] 154. [docs] A plain statement of what Inbox does and does not do for privacy laws, with no claim of certification. Proof: file.
+- [x] 155. [use case] Enterprise angle: a regulated team that needs every send approved and logged. Proof: `docs/use-cases/regulated.md`.
+- [x] 156. [blog] Draft: "The wall between accounts, and the test that keeps it up". Proof: draft.
 
 ## September 2027: Platform (157 to 172)
 

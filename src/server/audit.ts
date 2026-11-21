@@ -16,7 +16,7 @@ export type AuditAction =
   | "mailbox_saved" | "mailbox_checked" | "bounced" | "unsubscribed" | "signature_saved" | "ack_approved" | "ack_sent" | "send_scheduled" | "send_undone" | "attachment_refused"
   | "consent_recorded" | "consent_revoked" | "opted_back_in" | "stop_confirmation_approved" | "stop_confirmed" | "delivery_update"
   | "action_proposed" | "action_approved" | "action_done" | "action_failed" | "action_cancelled" | "action_refused" | "limit_saved" | "connector_saved" | "webhook_saved" | "field_saved" | "customer_field_set" | "form_saved" | "form_filled" | "sample_scored" | "thanked"
-  | "person_added" | "role_changed" | "person_deactivated" | "signed_out_everywhere" | "two_step_on" | "two_step_off" | "sso_saved" | "session_rules_saved" | "refused_by_role"
+  | "account_created" | "password_changed" | "person_added" | "role_changed" | "person_deactivated" | "signed_out_everywhere" | "two_step_on" | "two_step_off" | "sso_saved" | "session_rules_saved" | "refused_by_role"
   | "retention_deleted" | "person_deleted" | "person_exported" | "audit_exported";
 
 /** What a row's hash covers: the row before it, and everything the row says. */

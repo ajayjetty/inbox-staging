@@ -76,13 +76,14 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-434 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+438 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 
 - `ROADMAP.md`: twelve months, December 2026 to November 2027. Targets, not promises.
 - `TASKS.md`: the 200 tasks behind it.
 - `docs/STATE-OF-THE-ART.md`: how other desks work, with sources, and the gap list.
+- `docs/security/review.md`: the threat model, every public address, and the findings. `docs/privacy.md`: what the privacy tools do and do not do. `docs/many-accounts.md`: one install for several businesses.
 - `KNOWN_ISSUES.md`: what does not work yet. Read it before relying on anything.
 - `STATUS.md`: where the build is today.
 

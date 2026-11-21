@@ -3,9 +3,10 @@
  * sign-in rules. The sign-in tables sit outside the account wall (they are read before an account is known), so
  * every function here names the account in its query, and the tests check one account cannot reach another's people.
  */
+import crypto from "node:crypto";
 import { sys, withAccount } from "./db";
 import { audit } from "./audit";
-import { cleanNetworks, hashPassword, signOutEverywhere, type Staff } from "./auth";
+import { cleanNetworks, hashPassword, passwordOk, signOutEverywhere, type Staff } from "./auth";
 import { ROLES, type Role } from "./roles";
 import { decrypt, encrypt } from "./secrets";
 import { checkCode, newRecoveryCodes, newSecret, otpauthUrl, recoveryHash } from "./totp";
@@ -101,4 +102,38 @@ export async function saveSessionRules(staff: Staff, input: Record<string, unkno
   await withAccount(staff.accountId, (q) => q.query(`INSERT INTO account_settings (account_id, idle_minutes, allowed_networks) VALUES ($1,$2,$3) ON CONFLICT (account_id) DO UPDATE SET idle_minutes = excluded.idle_minutes, allowed_networks = excluded.allowed_networks`, [staff.accountId, idle, networks]));
   await audit(staff.accountId, person(staff), "session_rules_saved", null, { idleMinutes: idle, networks: networks.length });
   return { ok: true, idleMinutes: idle, allowedNetworks: networks };
+}
+
+/** Change your own password. The old one is asked for again, and every session of yours ends, this one included. */
+export async function changeMyPassword(staff: Staff, current: string, next: string): Promise<{ ok: boolean; why?: string }> {
+  const u = (await sys((q) => q.query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id = $1`, [staff.userId]))).rows[0];
+  if (!u || !passwordOk(current, u.password_hash)) return { ok: false, why: "That is not your current password." };
+  if (next.length < MIN_PASSWORD) return { ok: false, why: `A password needs at least ${MIN_PASSWORD} characters.` };
+  if (next === current) return { ok: false, why: "The new password is the same as the old one." };
+  await sys((q) => q.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [staff.userId, hashPassword(next)]));
+  const ended = await signOutEverywhere(staff.userId);
+  await audit(staff.accountId, person(staff), "password_changed", null, { ended });
+  return { ok: true };
+}
+
+/**
+ * Make a new, empty account with one owner. This is how a business, or one client of an agency, gets its own desk on
+ * an install. It is not on any web address: whoever runs the server does it with `scripts/new-account.mts`.
+ */
+export async function createAccount(input: { name: string; ownerEmail: string; ownerName: string; password: string }): Promise<{ ok: boolean; why?: string; accountId?: number; chatKey?: string }> {
+  const name = String(input.name ?? "").trim().slice(0, 120), email = String(input.ownerEmail ?? "").trim().toLowerCase(), ownerName = String(input.ownerName ?? "").trim().slice(0, 120);
+  if (!name) return { ok: false, why: "Give the account a name." };
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return { ok: false, why: "Give the owner's email address." };
+  if (!ownerName) return { ok: false, why: "Give the owner's name." };
+  if (String(input.password ?? "").length < MIN_PASSWORD) return { ok: false, why: `A password needs at least ${MIN_PASSWORD} characters.` };
+  if ((await sys((q) => q.query(`SELECT 1 FROM users WHERE lower(email) = $1`, [email]))).rows.length) return { ok: false, why: "Someone already signs in with that email. One email belongs to one account." };
+  // The chat key is public (it sits in the website's page), so it only needs to be unguessable enough not to collide.
+  const chatKey = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "desk"}-${crypto.randomBytes(5).toString("hex")}`;
+  const accountId = await sys(async (q) => {
+    const id = (await q.query<{ id: number }>(`INSERT INTO accounts (name, chat_key) VALUES ($1,$2) RETURNING id`, [name, chatKey])).rows[0].id;
+    await q.query(`INSERT INTO users (account_id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,'owner')`, [id, email, ownerName, hashPassword(input.password)]);
+    return id;
+  });
+  await audit(accountId, { kind: "system" }, "account_created", null, {});
+  return { ok: true, accountId, chatKey };
 }
