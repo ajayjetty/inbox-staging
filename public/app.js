@@ -96,7 +96,7 @@ async function openConversation(id, keepNotice) {
   if (!keepNotice) notice = null;
   // Do not redraw over words a person is typing.
   openId = id;
-  const { conversation: c, messages, drafts, optedOut, tags, notes, targets, ruleLog } = await api(`/api/desk/conversations/${id}`);
+  const { conversation: c, messages, drafts, optedOut, tags, notes, targets, ruleLog, actions } = await api(`/api/desk/conversations/${id}`);
   const again = async () => { await openConversation(id); };
   const post = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why || "That did not work."); await again(); };
   const who = c.visitor_name || c.visitor_email || c.visitor_phone || "A visitor";
@@ -155,6 +155,7 @@ async function openConversation(id, keepNotice) {
     el("div", { class: "draft-label" },
       el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : draft.made_by === "system" ? "Satisfaction question. It goes only if you press Send." : "Your draft.") : "Your reply" }),
       draft && draft.source_title && el("span", { class: "tag ok", text: `From the article: ${draft.source_title}` }),
+      draft && draft.files && draft.files.length > 0 && el("span", { class: "tag", text: `Attached: ${draft.files.map((f) => f.filename).join(", ")}` }),
       draft && draft.made_by === "model" && !draft.source_title && el("span", { class: "tag warn", text: "No article covered this. Check the wording." })),
     draft && draft.unsupported && draft.unsupported.length > 0 && el("div", { class: "notice" }, "Not found in your articles. Check before sending:", el("ul", {}, draft.unsupported.map((u) => el("li", { text: u })))),
     savedReplies.length > 0 && el("div", { class: "row tools" }, el("select", { "aria-label": "Saved replies", onchange: async (e) => {
@@ -226,6 +227,21 @@ async function openConversation(id, keepNotice) {
       notice = { ok: true, text: `Ticket ${id} was merged into this one.`, undo: out.mergeId };
       await loadList(true); await openConversation(into, true);
     } }),
+    el("button", { text: "Action", title: "Propose something to do in another system", onclick: async () => {
+      const { actions: defs } = await api("/api/desk/actions");
+      const pick = prompt(`Which action?\n${defs.map((d, i) => `${i + 1}. ${d.label}`).join("\n")}`); const def = defs[Number(pick) - 1]; if (!def) return;
+      const input = {}; for (const f of def.inputs) { const v = prompt(`${f.label}${f.required ? "" : " (leave empty to skip)"}`); if (v === null) return; if (v.trim()) input[f.key] = v; }
+      const out = await api(`/api/desk/conversations/${id}/actions`, { action: def.name, input });
+      notice = { ok: out.ok, text: out.ok ? "Proposed. Read what it will do, then approve it." : out.why }; await openConversation(id, true);
+    } }),
+    c.channel === "email" && el("button", { text: "Fill a form", onclick: async () => {
+      const { forms } = await api("/api/desk/forms"); if (!forms.length) return alert("Upload a form on the Setup tab first.");
+      const pick = forms.length === 1 ? "1" : prompt(`Which form?\n${forms.map((f, i) => `${i + 1}. ${f.name}`).join("\n")}`); const form = forms[Number(pick) - 1]; if (!form) return;
+      const typed = {}; for (const b of form.blanks) if (form.links[b.name] === "ask") { const v = prompt(`${b.name}${b.kind === "tick" ? " (yes or no)" : b.options ? ` (${b.options.join(" / ")})` : ""}`); if (v === null) return; typed[b.name] = v; }
+      const out = await api(`/api/desk/forms/${form.id}/attach`, { conversationId: id, typed });
+      notice = out.ok ? { ok: true, text: `The form is attached to a new draft. Filled: ${out.filled.map((f) => `${f.blank} (from ${f.from})`).join("; ") || "nothing"}.${out.missing.length ? ` Left blank: ${out.missing.map((m) => `${m.blank} (${m.why})`).join("; ")}.` : ""} Nothing is sent until you press Send.` } : { ok: false, text: out.why };
+      await openConversation(id, true); await loadList(true);
+    } }),
     el("button", { text: "Write an article from this", title: "Turn the team's last reply into a draft article", onclick: async () => {
       const out = await api(`/api/desk/conversations/${id}/article`, {});
       notice = { ok: out.ok, text: out.ok ? "A draft article was made. Read it on the Knowledge tab and make it live." : out.why }; await openConversation(id, true);
@@ -241,6 +257,12 @@ async function openConversation(id, keepNotice) {
     c.handoff && c.needs_person && el("div", { class: "summary" }, el("b", { text: `Handed to a person · ${when(c.handoff.at)}` }),
       el("div", { text: c.handoff.why }), el("div", { text: c.handoff.summary }),
       el("div", { class: "muted small", text: `Asked: ${c.handoff.facts.question} · Reach them by: ${c.handoff.facts.canBeReachedBy}${c.handoff.facts.articlesLookedAt.length ? ` · Articles looked at: ${c.handoff.facts.articlesLookedAt.join(", ")}` : ""}` })),
+    actions.length > 0 && el("div", { class: "summary" }, el("b", { text: "Actions on this ticket. Nothing runs until you approve it, and it runs once." }),
+      actions.map((a) => el("div", { class: "row" },
+        el("span", { text: `${a.status === "proposed" ? (a.proposed_by === "model" ? "Suggested: " : "Proposed: ") : ""}${a.status === "proposed" ? a.preview : a.said || a.preview}` }),
+        a.status === "proposed" && el("button", { class: "primary", text: "Approve and run", onclick: async () => { const out = await api(`/api/desk/actions/${a.id}/approve`, {}); notice = { ok: out.ok, text: out.said || out.why }; await openConversation(id, true); } }),
+        a.status === "proposed" && el("button", { text: "Cancel", onclick: async () => { await api(`/api/desk/actions/${a.id}/cancel`, {}); await again(); } }),
+        a.status !== "proposed" && el("span", { class: `tag ${a.status === "done" ? "ok" : a.status === "failed" ? "warn" : ""}`, text: a.status })))),
     c.suggestion && el("div", { class: "summary" }, el("b", { text: `Suggested by ${c.suggestion.by === "model" ? "the AI" : "the desk"}. Nothing is applied until you accept.` }),
       el("div", { class: "row" }, el("span", { text: [c.suggestion.tag && `tag ${c.suggestion.tag}`, c.suggestion.priority && `priority ${c.suggestion.priority}`, c.suggestion.teamName && `team ${c.suggestion.teamName}`].filter(Boolean).join(" · ") }),
         el("button", { text: "Accept", onclick: () => post("suggestion", {}) }), el("button", { text: "Dismiss", onclick: () => post("suggestion", { dismiss: true }) }))),
@@ -501,6 +523,36 @@ async function loadSetup() {
       const out = stopArea.value.trim() || stopYes.checked ? await api("/api/desk/stop-confirmation", { text: stopArea.value, approve: stopYes.checked }) : { approved: false };
       textSaid.textContent = `Saved. ${out.approved ? "The confirmation will be sent." : "No confirmation will be sent."}`;
     } }), textSaid));
+  const act = await api("/api/desk/actions"), hooks = await api("/api/desk/webhooks");
+  const sUrl = el("input", { type: "url", placeholder: "https://your-shop.example/inbox-api", "aria-label": "Order system address" }), sSecret = el("input", { type: "password", placeholder: "Shared secret (16 characters or more)", "aria-label": "Shared secret" });
+  sUrl.value = act.connected || "";
+  const limitRows = act.actions.map((a) => { const lim = act.limits.find((l) => l.action === a.name) || {}; const amt = el("input", { type: "number", min: "0", "aria-label": `${a.label} largest sum`, placeholder: "No limit" }), day = el("input", { type: "number", min: "0", "aria-label": `${a.label} a day`, placeholder: "No limit" }); amt.value = lim.max_amount ?? ""; day.value = lim.max_per_day ?? ""; return { a, amt, day }; });
+  const hUrl = el("input", { type: "url", placeholder: "https://your-system.example/inbox-events", "aria-label": "Webhook address" }), hSecret = el("input", { type: "password", placeholder: "Secret for this webhook", "aria-label": "Webhook secret" });
+  const sysBox = el("div", { class: "card wide" },
+    el("div", { class: "row" }, sUrl, sSecret, el("button", { text: "Save", onclick: async () => { const out = await api("/api/desk/connector", { baseUrl: sUrl.value, secret: sSecret.value }); alert(out.ok ? "Saved." : out.why); await loadSetup(); } })),
+    el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Action" }), el("th", { text: "Largest sum" }), el("th", { text: "Most a day" }), el("th", {}))),
+      el("tbody", {}, limitRows.map((r) => el("tr", {}, el("td", { text: `${r.a.label}${r.a.changes ? "" : " (changes nothing)"}` }), el("td", {}, r.amt), el("td", {}, r.day),
+        el("td", {}, el("button", { text: "Save limit", onclick: async () => { const out = await api("/api/desk/action-limits", { action: r.a.name, maxAmount: r.amt.value, maxPerDay: r.day.value }); if (!out.ok) alert(out.why); } })))))),
+    el("p", { class: "muted small", text: `Tell your own system when things happen (${hooks.events.join(", ")}):` }),
+    hooks.webhooks.map((w) => el("div", { class: "small", text: `${w.url}: ${w.events.join(", ")}${w.recent && w.recent[0] ? `. Last call ${w.recent[0].ok ? "worked" : `failed (${w.recent[0].error})`}` : ""}` })),
+    el("div", { class: "row" }, hUrl, hSecret, el("button", { text: "Add webhook", onclick: async () => { const out = await api("/api/desk/webhooks", { url: hUrl.value, secret: hSecret.value, events: hooks.events }); if (!out.ok) return alert(out.why); await loadSetup(); } })));
+  const defs = (await api("/api/desk/fields")).fields;
+  const fKey = el("input", { placeholder: "key, for example plan", "aria-label": "Field key" }), fLabel = el("input", { placeholder: "Label", "aria-label": "Field label" });
+  const fKind = el("select", { "aria-label": "Field kind" }, ["text", "number", "date", "choice"].map((k) => el("option", { value: k, text: k }))), fChoices = el("input", { placeholder: "Choices, comma separated", "aria-label": "Choices" });
+  const fieldsBox = el("div", { class: "card wide" }, defs.map((d) => el("div", { text: `${d.label} (${d.key}, ${d.kind}${d.choices ? `: ${d.choices.join(", ")}` : ""})` })),
+    el("div", { class: "row", style: "margin-top:8px" }, fKey, fLabel, fKind, fChoices, el("button", { text: "Add field", onclick: async () => { const out = await api("/api/desk/fields", { key: fKey.value, label: fLabel.value, kind: fKind.value, choices: fChoices.value.split(",").map((x) => x.trim()).filter(Boolean) }); if (!out.ok) return alert(out.why); await loadSetup(); } })));
+  const fm = await api("/api/desk/forms");
+  const formName = el("input", { placeholder: "Name of the form", "aria-label": "Form name" }), formFile = el("input", { type: "file", accept: ".pdf", "aria-label": "PDF form", style: "width:auto" });
+  const formsBox = el("div", { class: "card wide" },
+    fm.forms.map((f) => { const sels = f.blanks.map((b) => { const sel = el("select", { "aria-label": `Where ${b.name} comes from` }, el("option", { value: "", text: "Not linked" }), fm.sources.map((src) => el("option", { value: src.key, text: src.label, selected: f.links[b.name] === src.key }))); return { b, sel }; });
+      return el("details", {}, el("summary", { text: `${f.name}: ${f.blanks.length} blanks, ${Object.keys(f.links).length} linked` }),
+        el("table", {}, el("tbody", {}, sels.map((x) => el("tr", {}, el("td", { text: `${x.b.name}${x.b.kind === "tick" ? " (a tick box)" : x.b.options ? ` (${x.b.options.join(" / ")})` : ""}` }), el("td", {}, x.sel))))),
+        el("button", { text: "Save links", onclick: async () => { const out = await api(`/api/desk/forms/${f.id}/links`, { links: Object.fromEntries(sels.map((x) => [x.b.name, x.sel.value])) }); alert(out.ok ? "Saved." : out.why); await loadSetup(); } })); }),
+    el("div", { class: "row", style: "margin-top:8px" }, formName, formFile, el("button", { text: "Upload form", onclick: async () => {
+      const f = formFile.files[0]; if (!f) return alert("Choose a PDF form.");
+      const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const out = await api("/api/desk/forms", { name: formName.value || f.name.replace(/\.pdf$/i, ""), filename: f.name, contentBase64: btoa(bin) }); if (!out.ok) return alert(out.why); await loadSetup();
+    } })));
   $("#setup").replaceChildren(
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
@@ -509,6 +561,9 @@ async function loadSetup() {
     el("h3", { text: "Hours and targets" }), el("p", { class: "muted", text: "Targets count business time only. Leave a box empty to switch that target off." }), deskForm,
     el("h3", { text: "Teams" }), teamsBox,
     el("h3", { text: "Routing rules" }), el("p", { class: "muted", text: "Read in order on every customer message. A rule never takes a ticket from the person or team that has it." }), rulesBox,
+    el("h3", { text: "Your order system, and what the desk may do in it" }), el("p", { class: "muted", text: "Every action is proposed in words first and runs only when a person approves it, once. See docs/actions.md for what your system must answer." }), sysBox,
+    el("h3", { text: "Customer fields" }), fieldsBox,
+    el("h3", { text: "Forms" }), el("p", { class: "muted", text: "Upload your own PDF form, then say once which fact goes in which blank. Filling a form never calls the AI." }), formsBox,
     el("h3", { text: "Help page" }), el("p", { class: "muted", text: "A public page of your live articles, with search. Link to it from your site." }),
     el("p", {}, el("a", { href: `/help.html?key=${encodeURIComponent(me.chatKey)}`, target: "_blank", text: `${origin}/help.html?key=${me.chatKey}` })),
     el("h3", { text: "Your signature" }), sigBox,

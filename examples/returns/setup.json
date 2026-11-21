@@ -1,0 +1,23 @@
+{
+  "about": "A returns desk: order lookup, a refund with a limit, and the shop's own returns form filled from the ticket. Load it with: INBOX_DATA_DIR=./data npx tsx scripts/apply-setup.mts examples/returns/setup.json <account email>",
+  "aiRules": {
+    "tone": "Plain and kind. Returns are routine; do not apologise at length.",
+    "neverSay": ["refund approved", "refund has been issued", "guarantee"],
+    "alwaysPerson": ["chargeback", "trading standards", "injury"]
+  },
+  "fields": [
+    { "key": "refund_method", "label": "Refund method", "kind": "choice", "choices": ["Card", "Store credit"] }
+  ],
+  "limits": [
+    { "action": "refund", "maxAmount": 150, "maxPerDay": 20 }
+  ],
+  "teams": [{ "name": "Returns", "assignMethod": "round_robin", "members": "all" }],
+  "rules": [
+    { "name": "Return words go to Returns", "conditions": { "words": ["return", "refund", "send back", "exchange", "wrong size", "damaged"] }, "actions": { "team": "Returns", "addTag": "return" } }
+  ],
+  "forms": [
+    { "name": "Returns form", "file": "returns-form.pdf", "links": {
+      "Full name": "customer.name", "Email": "customer.email", "Order number": "order.number", "Order date": "order.placed",
+      "Refund amount": "ask", "Reason for return": "ask", "Item unused": "ask", "Refund to": "field.refund_method", "Date": "today" } }
+  ]
+}

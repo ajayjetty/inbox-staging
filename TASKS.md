@@ -137,17 +137,17 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 111. [code] Action: prepare a refund for a yes; run once only. Proof: test with a fake system, including a double click.
 - [x] 112. [code] Action: change of address or contact detail. Proof: test.
 - [x] 113. [code] Outgoing webhooks for builders to add their own actions. Proof: test with a local receiver; signed payloads.
-- [ ] 114. [code] Form filling: upload the business's own PDF form, link its blanks to fields once. Proof: test with a made-up form.
-- [ ] 115. [code] Fill the form from facts in the conversation with no model call, with a report of where each value came from. Proof: test.
-- [ ] 116. [code] Missing values are asked for, never guessed. Proof: test that a blank stays blank and is listed.
-- [ ] 117. [code] The filled form is attached to a reply and held for a yes. Proof: test.
-- [ ] 118. [code] Word forms through the sibling FormFill project when it is published. Proof: test, or a `KNOWN_ISSUES.md` line if it is not available.
+- [x] 114. [code] Form filling: upload the business's own PDF form, link its blanks to fields once. Proof: test with a made-up form.
+- [x] 115. [code] Fill the form from facts in the conversation with no model call, with a report of where each value came from. Proof: test.
+- [x] 116. [code] Missing values are asked for, never guessed. Proof: test that a blank stays blank and is listed.
+- [x] 117. [code] The filled form is attached to a reply and held for a yes. Proof: test.
+- [x] 118. [code] Word forms through the sibling FormFill project when it is published. Proof: test, or a `KNOWN_ISSUES.md` line if it is not available.
 - [x] 119. [code] Customer fields (plan, order number) and custom fields per account. Proof: test.
 - [x] 120. [code] Limits per action (amount, count per day) set by the account owner. Proof: test.
-- [ ] 121. [docs] Guide: "Adding your own action". Proof: file.
-- [ ] 122. [example] Example: a returns desk with a refund action and a returns form. Proof: `examples/returns/`.
-- [ ] 123. [use case] Enterprise angle: a warranty claims team. Proof: `docs/use-cases/warranty.md`.
-- [ ] 124. [blog] Draft: "Form filling inside a support reply". Proof: draft.
+- [x] 121. [docs] Guide: "Adding your own action". Proof: file.
+- [x] 122. [example] Example: a returns desk with a refund action and a returns form. Proof: `examples/returns/`.
+- [x] 123. [use case] Enterprise angle: a warranty claims team. Proof: `docs/use-cases/warranty.md`.
+- [x] 124. [blog] Draft: "Form filling inside a support reply". Proof: draft.
 
 ## July 2027: Analytics over time (125 to 140)
 

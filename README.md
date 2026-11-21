@@ -61,6 +61,7 @@ One file. Copy `.env.example` to `.env`.
 | Messaging channels as plug-ins (text, WhatsApp), delivery status | `src/server/channels.ts` |
 | Texting: record of agreement, opt back in, quiet hours, length | `src/server/texting.ts`, `src/server/phone.ts` |
 | Actions in other systems (proposal, yes, run once), webhooks, custom fields | `src/server/actions.ts`, `src/server/connector.ts`, `src/server/events.ts`, `src/server/fields.ts` |
+| Form filling from the ticket, with no model call | `src/server/forms.ts` |
 | Audit trail | `src/server/audit.ts` |
 | Inbox screen and website chat script | `public/` |
 
@@ -72,7 +73,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-321 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+338 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 

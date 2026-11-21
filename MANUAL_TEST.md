@@ -79,6 +79,19 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 50 | On that customer press **Mark as opted out** and give a reason | A reply to them is refused. There is no button to undo it |
 | 51 | Setup, Text and messaging channels | A row for Text and a row for WhatsApp, each with the address to give the provider |
 
+## Actions and forms (added with the June tasks)
+
+Follow `examples/returns/README.md`: it starts a made-up order system, loads the example and walks one return from the first email to the refund. In short:
+
+| # | Do this | You should see |
+|---|---|---|
+| 52 | Simulate an email that names order 5512 | A box on the ticket: "Suggested: Look up order 5512..." with **Approve and run** |
+| 53 | Approve it | The order's status, total, date and items, in the box |
+| 54 | Press **Fill a form**, type the three values asked for | A new draft with the form attached, and a line saying what was filled from where and what was left blank and why |
+| 55 | Send the draft, then open the Sent tab | The reply, with the form listed as attached |
+| 56 | Press **Action**, choose the refund, give the order, a sum and a reason; approve it; approve it again | Done once. The second time: already done. The order system's terminal shows one refund |
+| 57 | Propose a refund over the limit | Refused before it is proposed, with the limit named |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48 and 50 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48, 50 and 52 to 57 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

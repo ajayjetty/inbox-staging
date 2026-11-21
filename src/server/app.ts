@@ -18,7 +18,7 @@ export function buildApp(extra?: (app: Express) => void): Express {
     next();
   });
   // The raw body is kept so the inbound mail signature can be checked against exactly what was posted.
-  app.use(express.json({ limit: "4mb", verify: (req, _res, buf) => { (req as unknown as { rawBody: Buffer }).rawBody = buf; } }));
+  app.use(express.json({ limit: "8mb", verify: (req, _res, buf) => { (req as unknown as { rawBody: Buffer }).rawBody = buf; } }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
   registerInbound(app);
   registerApi(app);

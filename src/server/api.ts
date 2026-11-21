@@ -12,6 +12,7 @@ import { actionsFor, approveAction, cancelAction, proposeAction, saveCustomActio
 import { saveConnector } from "./connector";
 import { EVENTS, listWebhooks, saveWebhook } from "./events";
 import { listFields, saveField, setCustomerFields } from "./fields";
+import { attachFilled, fillForm, linkForm, listForms, MAX_FORM_BYTES, saveForm } from "./forms";
 import { lineFor, setChannelLine } from "./inbound";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
 import { rulesOf, saveRules } from "./rules";
@@ -100,6 +101,16 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/fields", wrap(async (req, res) => res.json({ fields: await listFields(req.staff) })));
   app.post("/api/desk/fields", wrap(async (req, res) => res.json(await saveField(req.staff, req.body ?? {}))));
   app.post("/api/desk/customers/:id/fields", wrap(async (req, res) => res.json(await setCustomerFields(req.staff, idOf(req), req.body?.values ?? {}))));
+  // Forms: upload once, link the blanks once, then fill from the ticket with no model call.
+  app.get("/api/desk/forms", wrap(async (req, res) => res.json(await listForms(req.staff))));
+  app.post("/api/desk/forms", wrap(async (req, res) => {
+    const b64 = String(req.body?.contentBase64 ?? "");
+    if (b64.length > MAX_FORM_BYTES * 1.4) return res.json({ ok: false, why: "That file is too large." });
+    res.json(await saveForm(req.staff, String(req.body?.name ?? ""), String(req.body?.filename ?? "form.pdf"), new Uint8Array(Buffer.from(b64, "base64"))));
+  }));
+  app.post("/api/desk/forms/:id/links", wrap(async (req, res) => res.json(await linkForm(req.staff, idOf(req), req.body?.links ?? {}))));
+  app.post("/api/desk/forms/:id/preview", wrap(async (req, res) => { const out = await fillForm(req.staff, idOf(req), Number(req.body?.conversationId), req.body?.typed ?? {}); res.json({ ok: out.ok, why: out.why, filled: out.filled, missing: out.missing, filename: out.filename, ...(out.pdf ? { pdfBase64: Buffer.from(out.pdf).toString("base64") } : {}) }); }));
+  app.post("/api/desk/forms/:id/attach", wrap(async (req, res) => res.json(await attachFilled(req.staff, idOf(req), Number(req.body?.conversationId), req.body?.typed ?? {}, req.body?.body))));
   app.get("/api/desk/channels", wrap(async (req, res) => res.json({ channels: await Promise.all(channelNames().map(async (n) => { const p = channelByName(n)!; return { name: n, label: p.label, line: await lineFor(req.staff.accountId, n), liveKeysSet: p.configured(), replyWindowHours: p.replyWindowHours ?? null, address: `/api/inbound/channel/${n}` }; })) })));
   app.post("/api/desk/channels/:name/line", wrap(async (req, res) => res.json(await setChannelLine(req.staff.accountId, String(req.params.name), String(req.body?.line ?? "")))));
   app.post("/api/desk/stop-confirmation", wrap(async (req, res) => res.json(await setStopConfirmation(req.staff, req.body?.text ?? null, req.body?.approve === true))));
