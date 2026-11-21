@@ -20,20 +20,22 @@ import { carrierForAccount, type OutFile } from "./carriers";
 import { ENV } from "./env";
 import { optedOut, OPT_OUTS_NOT_READ } from "./optOuts";
 import { signToken } from "./secrets";
+import { phoneKey } from "./phone";
+import { hasConsent, MAX_TEXT_SEGMENTS, quietUntil, segmentsOf } from "./texting";
 import { claimSend, settleSend, skippedOutcome, type Channel } from "./sendLedger";
 import { withAccount } from "./db";
 
 /**
  * The yes. Two kinds, and no others:
  *  - pressed: a signed-in person pressed Send on a draft they could see;
- *  - standing: a person approved one fixed text once (the acknowledgement), and the account's record of that yes
- *    still holds exactly those words. The door reads the record itself; it does not take the caller's word for it.
+ *  - standing: a person approved one fixed text once (the email acknowledgement, or the one confirmation a person
+ *    gets after asking us to stop texting), and the account's record of that yes still holds exactly those words. The door reads the record itself; it does not take the caller's word for it.
  */
-export type SendApproval = { by: "pressed"; userId: number; draftId: number } | { by: "standing"; what: "acknowledgement" };
+export type SendApproval = { by: "pressed"; userId: number; draftId: number } | { by: "standing"; what: "acknowledgement" | "stop_confirmation" };
 
 export function approvalRefused(a: SendApproval | null | undefined): string | null {
   if (!a || typeof a !== "object") return "Nothing was sent: it goes only on a person's yes.";
-  if (a.by === "standing") return a.what === "acknowledgement" ? null : "Nothing was sent: it goes only on a person's yes.";
+  if (a.by === "standing") return a.what === "acknowledgement" || a.what === "stop_confirmation" ? null : "Nothing was sent: it goes only on a person's yes.";
   if (a.by !== "pressed") return "Nothing was sent: it goes only on a person's yes.";
   if (!Number.isInteger(a.userId) || a.userId <= 0) return "Nothing was sent: it goes only when a signed-in person presses Send.";
   if (!Number.isInteger(a.draftId) || a.draftId <= 0) return "Nothing was sent: there is no draft this yes belongs to.";
@@ -43,7 +45,7 @@ export function approvalRefused(a: SendApproval | null | undefined): string | nu
 export const ONE_AT_A_TIME = "Nothing was sent: a reply goes to one person at a time.";
 export const MAX_COPIES = 10;
 
-export type DoorResult = { sent: boolean; refused?: string; already?: boolean; notRead?: true; carrier?: string; id?: string; droppedCopies?: string[] };
+export type DoorResult = { sent: boolean; refused?: string; already?: boolean; notRead?: true; carrier?: string; id?: string; droppedCopies?: string[]; quietUntil?: string };
 
 export type DoorOrder = {
   account: { id: number; name: string; text_line?: string | null };
@@ -57,6 +59,8 @@ export type DoorOrder = {
   inReplyTo: number | null;
   /** Email only: addresses to copy. Each must already be on the conversation. */
   cc?: string[];
+  /** The clock, for tests. Left out, it is now. */
+  now?: Date;
 };
 
 const lower = (s: unknown): string => String(s ?? "").trim().toLowerCase();
@@ -99,11 +103,18 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
     if (draft.body !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
   } else {
     // A standing yes: the account's own record must show who approved it, and the words must be exactly those approved.
-    const s = (await withAccount(accountId, (q) => q.query<{ ack_text: string | null; ack_approved_by: number | null }>(`SELECT ack_text, ack_approved_by FROM account_settings LIMIT 1`))).rows[0];
-    if (!s?.ack_approved_by || !s.ack_text) return refuse("Nothing was sent: nobody has approved an acknowledgement for this account.");
-    if (s.ack_text !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
-    if (o.channel !== "email") return refuse("Nothing was sent: an acknowledgement goes by email only.");
-    if (o.cc?.length) return refuse("Nothing was sent: an acknowledgement goes to the sender only.");
+    const s = (await withAccount(accountId, (q) => q.query<{ ack_text: string | null; ack_approved_by: number | null; stop_text: string | null; stop_approved_by: number | null }>(`SELECT ack_text, ack_approved_by, stop_text, stop_approved_by FROM account_settings LIMIT 1`))).rows[0];
+    if (o.approval.what === "acknowledgement") {
+      if (!s?.ack_approved_by || !s.ack_text) return refuse("Nothing was sent: nobody has approved an acknowledgement for this account.");
+      if (s.ack_text !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
+      if (o.channel !== "email") return refuse("Nothing was sent: an acknowledgement goes by email only.");
+      if (o.cc?.length) return refuse("Nothing was sent: an acknowledgement goes to the sender only.");
+    } else {
+      if (!s?.stop_approved_by || !s.stop_text) return refuse("Nothing was sent: nobody has approved a stop confirmation for this account.");
+      if (s.stop_text !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
+      if (o.channel !== "text") return refuse("Nothing was sent: a stop confirmation goes by text only.");
+      if (o.inReplyTo == null) return refuse("Nothing was sent: a stop confirmation answers a stop request and nothing else.");
+    }
   }
 
   if (Array.isArray(o.to)) { if (o.to.length !== 1) return refuse(ONE_AT_A_TIME); }
@@ -132,7 +143,25 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
       console.error(`[send-door] account ${accountId}: opt-outs could not be read, so NOTHING WAS SENT: ${(e as Error)?.message ?? e}`);
       return refuse(`Nothing was sent: ${OPT_OUTS_NOT_READ}.`, { notRead: true });
     }
-    if (o.channel === "email" ? stopped.hasEmail(to) : stopped.hasLine(to)) return refuse("Nothing was sent: this person has asked not to be contacted.");
+    // The one message allowed to a person who has opted out is the single confirmation of that opt-out. The
+    // send-once claim below keeps it to one per stop request.
+    const confirming = o.approval.by === "standing" && o.approval.what === "stop_confirmation";
+    if (!confirming && (o.channel === "email" ? stopped.hasEmail(to) : stopped.hasLine(to))) return refuse("Nothing was sent: this person has asked not to be contacted.");
+    if (o.channel === "text") {
+      const line = phoneKey(to);
+      const size = segmentsOf(body);
+      if (size.parts > MAX_TEXT_SEGMENTS) return refuse(`Nothing was sent: this text would be cut into ${size.parts} parts. The most is ${MAX_TEXT_SEGMENTS}. Shorten it or send an email.`);
+      if (!confirming) {
+        const facts = await withAccount(accountId, async (q) => ({
+          agreed: await hasConsent(q, "text", line),
+          zone: (await q.query<{ timezone: string | null }>(`SELECT timezone FROM customers WHERE phone = $1`, [line])).rows[0]?.timezone ?? null,
+          s: (await q.query<{ quiet_start: string | null; quiet_end: string | null; timezone: string }>(`SELECT quiet_start, quiet_end, timezone FROM account_settings LIMIT 1`)).rows[0],
+        }));
+        if (!facts.agreed) return refuse("Nothing was sent: there is no record that this person agreed to be texted.");
+        const until = quietUntil(facts.s?.quiet_start, facts.s?.quiet_end, facts.zone ?? facts.s?.timezone, o.now ?? new Date());
+        if (until) return refuse(`Nothing was sent: it is quiet hours for this customer. Texts can go again at ${until.toISOString()}. Use "Send at" to send it then.`, { quietUntil: until.toISOString() });
+      }
+    }
     if (o.channel === "email") {
       const bounced = new Set((await withAccount(accountId, (q) => q.query<{ email: string }>(`SELECT lower(email) AS email FROM customers WHERE email_bounced AND email IS NOT NULL`))).rows.map((r) => r.email));
       if (bounced.has(lower(to))) return refuse("Nothing was sent: mail to this address has bounced. Check the address with the customer another way.");
@@ -182,6 +211,6 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
   await settleSend(accountId, claim.id, { sent: true, providerId: res.id });
   // Remember our own mail's id, so the customer's reply finds this ticket and our mail coming back is seen as a loop.
   if (headers) await withAccount(accountId, (q) => q.query(`INSERT INTO email_ids (account_id, conversation_id, message_id, direction) VALUES ($1,$2,$3,'out') ON CONFLICT DO NOTHING`, [accountId, o.conversationId, headers!["Message-ID"]]));
-  await audit(accountId, actor, "sent", o.conversationId, { channel: o.channel, carrier: carrier.name, draftId, id: res.id, ...(cc.length ? { cc } : {}), ...(droppedCopies.length ? { droppedCopies } : {}), ...(attachments ? { files: attachments.length } : {}), ...(o.approval.by === "standing" ? { standing: "acknowledgement" } : {}) });
+  await audit(accountId, actor, "sent", o.conversationId, { channel: o.channel, carrier: carrier.name, draftId, id: res.id, ...(cc.length ? { cc } : {}), ...(droppedCopies.length ? { droppedCopies } : {}), ...(attachments ? { files: attachments.length } : {}), ...(o.approval.by === "standing" ? { standing: o.approval.what } : {}) });
   return { sent: true, carrier: carrier.name, id: res.id, ...(droppedCopies.length ? { droppedCopies } : {}) };
 }

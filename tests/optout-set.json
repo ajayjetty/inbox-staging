@@ -1,0 +1,18 @@
+{
+  "about": "Messages a person might text. 'stop' means it must be treated as a request to stop. The stop words are the ones the United States rule names (stop, quit, end, revoke, opt out, cancel, unsubscribe); the rule also says a person may ask by any reasonable means, so plain requests are included. 'start' asks to be texted again. 'neither' is an ordinary message.",
+  "stop": [
+    "STOP", "stop", "Stop.", " stop ", "STOP!", "QUIT", "quit", "END", "end.", "REVOKE", "revoke", "OPT OUT", "opt out", "optout", "opt-out", "CANCEL", "Cancel", "UNSUBSCRIBE", "unsubscribe", "STOPALL",
+    "Please stop texting me", "stop messaging me", "Stop sending me texts", "please stop contacting me", "quit texting me",
+    "Do not text me", "don't text me again", "dont text me", "do not contact me", "Don't message me",
+    "take me off your list", "Take me off this list please", "remove me", "Remove my number", "please remove me from your list",
+    "unsubscribe me", "no more texts", "No more messages please", "leave me alone", "I want to opt out", "I wish to unsubscribe"
+  ],
+  "start": ["START", "start", "Start.", "UNSTOP", "unstop", "SUBSCRIBE", "opt in", "OPT-IN", "resume"],
+  "neither": [
+    "Where does the bus stop near your shop?", "Can I cancel my service booking for Friday?", "What time does the sale end?",
+    "I quit smoking and took up cycling", "Please remove the old tyre and fit a new one", "When does my warranty end?",
+    "Can you stop by on Thursday?", "Do you sell end caps for handlebars?", "I want to start a return", "When do you start work on my bike?",
+    "Hello", "Thanks!", "Is the stop on the brake lever adjustable?", "Can I subscribe to a service plan?", "ok", "yes", "5",
+    "I did not opt out of the service plan, did I?", "Could you text me when it is ready?"
+  ]
+}

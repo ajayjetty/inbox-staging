@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 259 tests, no key, no network, 2 workers at most
+npm test            # 277 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -31,6 +31,7 @@ Stop the demo with Ctrl+C.
 - March tasks 65 to 71: reply-time and resolve-time targets in business time with a warning before a miss; escalation of unanswered tickets; hand-off with reason, summary and facts gathered; the AI steps back for an upset customer, a request for a person, or a listed topic; an out-of-hours line that names the next opening and no reply time; suggested tag, priority and team that a person accepts; a satisfaction question that is a draft until a person sends it. Proof: `tests/targets-handoff.test.ts`. A once-a-minute timer in the server runs the warnings and escalation; the timer itself (not its logic) is untested.
 - March tasks 73 to 76 and the March screens: `docs/routing-and-hours.md`, `examples/two-teams/` with a loader and a test, `docs/use-cases/clinic.md`, `docs/blog/when-the-ai-should-step-back.md`. Teams, rules, hours and targets can be set on the Setup tab; a ticket shows its hand-off box, targets, suggestion and rule log. Walked in a browser: a team and a rule made on Setup, a simulated email routed, assigned in turn, tagged, with a suggestion and a target shown. **March is complete.**
 - April tasks 77 to 92 (email): connect a mailbox by IMAP and SMTP (tested against local test mail servers, with a real fetch and a real send); threading by mail headers with a subject fallback; attachments in and out with limits; cleaned HTML shown in a sealed frame; quoted text and signature trimming; signatures per person and team; bounce and complaint handling; one-click unsubscribe headers and link; copies and reply-all (never to a stranger); automatic mail and loops never answered; an acknowledgement that needs a standing yes for its exact words; send later and undo. `docs/email.md`, `examples/forwarding/`, `docs/use-cases/freelancer.md`, `docs/blog/the-same-email-cannot-go-twice.md`. Proof: `tests/email-threads.test.ts`, `tests/email-out.test.ts`, `tests/example-forwarding.test.ts`. **April is complete.**
+- May tasks 93 to 96 and 102 to 104: a record of how each person agreed to be texted (the door refuses a text with no record); 60 stop, start and ordinary messages read correctly; one confirmation of a stop request with a standing yes; opting back in by texting START (staff cannot opt anyone in); an opt-out view and opting out by hand with a reason; quiet hours in the customer's time zone; text length counted in parts with a limit; no path to text a list; phone numbers read by country. Proof: `tests/texting.test.ts`, `tests/optout-set.json`.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -57,7 +58,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- May, task 93: consent record per person and channel. Then 94 onward (stop words and plain-language opt-out with one confirmation, opt back in, quiet hours, the channel plug-in shape, delivery status).
+- May, task 97: the channel plug-in shape. Then 98 (text carrier moved onto it), 99 (one more messaging channel against a fake provider), 100 (delivery status), 101 (pictures in texts), then 105 to 108.
 
 ## Skipped because they need a key, a carrier or the owner
 

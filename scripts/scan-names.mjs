@@ -10,6 +10,9 @@ const TEXT = /\.(ts|mts|js|mjs|json|md|html|css|sql|yml|yaml|txt|example)$|^(LIC
 // Names kept for examples and tests by the internet's own rules: example.com, example.org, example.net and anything ending in .example.
 const ALLOWED_MAIL = /@([a-z0-9-]+\.)*(example\.(com|org|net)|[a-z0-9-]+\.example|mail\.com)$/i;
 const FICTION_PHONE = /^\+?1?[\s(.-]*\d{3}[\s).-]*555[\s.-]*01\d\d$/;
+// Ranges other countries keep for films and examples: UK 020 7946 0xxx and 07700 900xxx, Australia 0491 570 xxx,
+// France 01 99 00 xx xx, Germany 030 23125 xxx, Ireland 020 91x xxxx. Compared on digits only.
+const FICTION_DIGITS = /^(00)?(44|0)?(2079460\d{3}|7700900\d{3})$|^(61|0)491570\d{3}$|^(33|0)?19900\d{4}$|^(49|0)?(0)?3023125\d{3}$|^(353|0)?2091\d{5}$/;
 const banned = ["sma" + "ll business"];
 const extra = existsSync(".scan-words") ? readFileSync(".scan-words", "utf8").split("\n").map((s) => s.trim()).filter(Boolean) : [];
 const SECRETS = [/sk-ant-[A-Za-z0-9_-]{20,}/, /sk_live_[A-Za-z0-9]{16,}/, /AKIA[0-9A-Z]{16}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /gh[pousr]_[A-Za-z0-9]{30,}/, /\bre_[A-Za-z0-9]{20,}/, /\bAC[0-9a-f]{32}\b/, /xox[baprs]-[A-Za-z0-9-]{10,}/];
@@ -31,7 +34,7 @@ function walk(dir) {
       for (const s of PARENT) if (s.test(line)) found.push(`${at} a private host name`);
       if (name === "README.md") for (const s of PITCH) if (s.test(line)) found.push(`${at} a word Inbox is never pitched with`);
       for (const m of line.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) if (!ALLOWED_MAIL.test(m[0])) found.push(`${at} an address that is not a made-up one: ${m[0]}`);
-      for (const m of line.matchAll(/(?<![\w.\/-])(\+?1?[\s(.-]{0,2}\d{3}[\s).-]{1,2}\d{3}[\s.-]\d{4}|\+1\d{10})(?![\w-])/g)) if (!FICTION_PHONE.test(m[0].trim())) found.push(`${at} a phone number outside the 555-01xx fiction range: ${m[0].trim()}`);
+      for (const m of line.matchAll(/(?<![\w.\/-])(\+?1?[\s(.-]{0,2}\d{3}[\s).-]{1,2}\d{3}[\s.-]\d{4}|\+1\d{10}|\+(?!1)\d[\d\s().-]{8,16}\d|\b0\d{2,4}[\s-]\d{3,5}[\s-]\d{3,4}\b)(?![\w-])/g)) if (!FICTION_PHONE.test(m[0].trim()) && !FICTION_DIGITS.test(m[0].replace(/\D/g, ""))) found.push(`${at} a phone number outside the 555-01xx fiction range: ${m[0].trim()}`);
     });
   }
 }

@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS customers (
   opt_out_email boolean NOT NULL DEFAULT false,
   opt_out_text boolean NOT NULL DEFAULT false,
   email_bounced boolean NOT NULL DEFAULT false,
+  timezone text,
   bounce_reason text,
   merged_into int REFERENCES customers(id),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -47,7 +48,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS customers_phone ON customers (account_id, phon
 CREATE TABLE IF NOT EXISTS conversations (
   id serial PRIMARY KEY,
   account_id int NOT NULL REFERENCES accounts(id),
-  channel text NOT NULL CHECK (channel IN ('web','email','text')),
+  channel text NOT NULL CHECK (channel ~ '^[a-z][a-z0-9_]{1,19}$'),
   visitor_key text NOT NULL,
   customer_id int REFERENCES customers(id),
   visitor_name text, visitor_email text, visitor_phone text,
@@ -91,6 +92,11 @@ CREATE TABLE IF NOT EXISTS messages (
   html_safe text,
   cc text[],
   email_message_id text,
+  provider_id text,
+  delivery text,
+  delivery_at timestamptz,
+  delivery_note text,
+  media jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS drafts (
@@ -257,7 +263,12 @@ CREATE TABLE IF NOT EXISTS account_settings (
   ack_text text,
   ack_approved_by int,
   ack_approved_at timestamptz,
-  undo_seconds int NOT NULL DEFAULT 0
+  undo_seconds int NOT NULL DEFAULT 0,
+  quiet_start text,
+  quiet_end text,
+  stop_text text,
+  stop_approved_by int,
+  stop_approved_at timestamptz
 );
 CREATE TABLE IF NOT EXISTS teams (
   id serial PRIMARY KEY,
@@ -335,6 +346,27 @@ CREATE TABLE IF NOT EXISTS signatures (
   owner_id int NOT NULL,
   body text NOT NULL,
   UNIQUE (account_id, owner_kind, owner_id)
+);
+CREATE TABLE IF NOT EXISTS consents (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  channel text NOT NULL,
+  address text NOT NULL,
+  how text NOT NULL,
+  words text,
+  recorded_by text NOT NULL,
+  given_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz,
+  revoked_how text
+);
+CREATE INDEX IF NOT EXISTS consents_address ON consents (account_id, channel, address);
+CREATE TABLE IF NOT EXISTS channel_optouts (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  channel text NOT NULL,
+  address text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (account_id, channel, address)
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

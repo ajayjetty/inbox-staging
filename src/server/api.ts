@@ -5,7 +5,8 @@ import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } fr
 import { sys, withAccount } from "./db";
 import { approveAndSend, discardDraft, readConversation, replyAsPerson, saveSignature, signatureIn, takeOver, undoSend, type SendOptions } from "./desk";
 import { listMailboxes, pollMailbox, saveMailbox } from "./mailbox";
-import { clearBounce, setAcknowledgement } from "./emailEvents";
+import { clearBounce, setAcknowledgement, setStopConfirmation } from "./emailEvents";
+import { consentsFor, optOutByHand, optOutList, segmentsOf } from "./texting";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
 import { rulesOf, saveRules } from "./rules";
 import { listRules, listTeams, ruleLog, saveRule, saveTeam, setTicketTeam } from "./routing";
@@ -78,6 +79,11 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/mailboxes", wrap(async (req, res) => res.json(await saveMailbox(req.staff, req.body ?? {}))));
   app.post("/api/desk/mailboxes/:id/check", wrap(async (req, res) => res.json(await pollMailbox(req.staff.accountId, idOf(req)))));
   app.post("/api/desk/acknowledgement", wrap(async (req, res) => res.json(await setAcknowledgement(req.staff, req.body?.text ?? null, req.body?.approve === true))));
+  app.post("/api/desk/stop-confirmation", wrap(async (req, res) => res.json(await setStopConfirmation(req.staff, req.body?.text ?? null, req.body?.approve === true))));
+  app.get("/api/desk/opt-outs", wrap(async (req, res) => res.json({ optOuts: await optOutList(req.staff) })));
+  app.post("/api/desk/customers/:id/opt-out", wrap(async (req, res) => res.json(await optOutByHand(req.staff, idOf(req), req.body?.channel === "email" ? "email" : "text", String(req.body?.note ?? "")))));
+  app.get("/api/desk/consents", wrap(async (req, res) => res.json({ consents: await consentsFor(req.staff, String(req.query.address ?? "")) })));
+  app.post("/api/desk/text-size", wrap(async (req, res) => res.json(segmentsOf(String(req.body?.text ?? "")))));
   app.post("/api/desk/customers/:id/clear-bounce", wrap(async (req, res) => res.json(await clearBounce(req.staff, idOf(req)))));
   app.post("/api/desk/conversations/:id/viewing", wrap(async (req, res) => res.json({ others: nowViewing(req.staff, idOf(req)) })));
   app.post("/api/desk/conversations/:id/snooze", wrap(async (req, res) => res.json(await snooze(req.staff, idOf(req), req.body?.until ?? null))));

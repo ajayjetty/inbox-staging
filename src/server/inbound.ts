@@ -24,7 +24,8 @@ import { closedLine, isUpset, recordHandoff, type HandoffReason } from "./handof
 import { settingsOf } from "./settings";
 import { suggestFor } from "./suggest";
 import { ratingIn, recordRating } from "./satisfaction";
-import { bounceIn, recordBounce, sendAcknowledgement, takeEmailEvent, unsubscribe } from "./emailEvents";
+import { bounceIn, recordBounce, sendAcknowledgement, sendStopConfirmation, takeEmailEvent, unsubscribe } from "./emailEvents";
+import { consentByWriting, isStartWord, optBackIn } from "./texting";
 import { readToken } from "./secrets";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
@@ -259,6 +260,7 @@ export async function takeText(msg: { from: string; to: string; body: string; si
   const from = phoneKey(msg.from);
   if (!from || !msg.body.trim()) return { claimed: false };
   const wantsOut = isOptOutRequest(msg.body);
+  const wantsIn = !wantsOut && isStartWord(msg.body);
   const filed = await withAccount(account.id, async (q) => {
     if (msg.sid) {
       const first = await q.query(`INSERT INTO inbound_seen (account_id, provider_key) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [account.id, `text:${msg.sid}`]);
@@ -269,18 +271,31 @@ export async function takeText(msg: { from: string; to: string; body: string; si
     const rating = conversation.csat_asked_at && conversation.csat == null ? ratingIn(msg.body) : null;
     const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 2000), { note: rating ? "A satisfaction rating. The ticket stays solved." : null });
     if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true }; }
-    if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "text" });
+    if (wantsIn) {
+      // The customer asks to be texted again. Only they can lift their own opt-out.
+      await optBackIn(q, account.id, from, msg.body, conversation.id);
+      await addMessage(q, conversation, "system", "This person asked to be texted again. Replies to this number can be sent.");
+      return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: false, backIn: true, stopMessageId: null };
+    }
+    // Writing to us is agreeing to be answered here.
+    if (!wantsOut) await consentByWriting(q, account.id, "text", from, msg.body);
+    if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
     if (wantsOut) {
       await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
       await addMessage(q, conversation, "system", "This person asked not to be texted. Nothing more will be sent to this number.");
     } else {
       if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Text from ${from}: ${msg.body.slice(0, 120)}`, conversation.id);
     }
-    return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk };
+    return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk, rated: false, backIn: false, stopMessageId: wantsOut ? mid : null };
   });
   if (filed.repeat) return { claimed: true };
-  if (wantsOut) return { claimed: true, conversationId: filed.conversationId, optedOut: true };
+  if (filed.backIn) return { claimed: true, conversationId: filed.conversationId, drafted: false };
+  if (wantsOut) {
+    // One confirmation of the opt-out, and only if a person has approved its exact words (a standing yes).
+    await sendStopConfirmation(account, filed.conversationId, from, filed.stopMessageId ?? null).catch((e) => console.error("[stop-confirm]", (e as Error)?.message));
+    return { claimed: true, conversationId: filed.conversationId, optedOut: true };
+  }
   if (filed.junk || ("rated" in filed && filed.rated)) return { claimed: true, conversationId: filed.conversationId, drafted: false };
   await suggestFor(account, filed.conversationId, msg.body).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);

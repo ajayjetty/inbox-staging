@@ -9,7 +9,8 @@
 import { createHash } from "node:crypto";
 import { withAccount } from "./db";
 
-export type Channel = "email" | "text" | "web";
+/** "email", "text" and "web" are built in. A channel plug-in adds its own name. */
+export type Channel = string;
 export const REFUSED = "refused";
 /** A carrier refusing the same message this many times stops further tries. */
 export const MAX_REFUSALS = 10;

@@ -11,7 +11,7 @@ import { decrypt } from "./secrets";
 
 export type OutFile = { filename: string; mime: string; content: Buffer };
 export type Outgoing = {
-  accountId: number; channel: "email" | "text"; to: string; subject?: string; body: string; fromName: string; fromLine?: string | null;
+  accountId: number; channel: string; to: string; subject?: string; body: string; fromName: string; fromLine?: string | null;
   /** Email only: copies, thread and unsubscribe headers, files. */
   cc?: string[]; headers?: Record<string, string>; attachments?: OutFile[];
 };
@@ -85,15 +85,16 @@ let forTests: Carrier | null = null;
 export function setCarrierForTests(c: Carrier | null): void { forTests = c; }
 
 /** Without the account: the choice by settings alone. Kept for the check that the catcher is the default. */
-export function carrierFor(channel: "email" | "text"): Carrier {
+export function carrierFor(channel: string): Carrier {
   if (forTests) return forTests;
   if (!ENV.liveSend) return catcher;
   if (channel === "email") return ENV.resendKey && ENV.fromEmail ? liveEmail : catcher;
-  return ENV.twilioAccountSid && ENV.twilioAuthToken ? liveText : catcher;
+  if (channel === "text") return ENV.twilioAccountSid && ENV.twilioAuthToken ? liveText : catcher;
+  return catcher;
 }
 
 /** The carrier for one account's message. An account with its own connected mailbox sends email through it. */
-export async function carrierForAccount(accountId: number, channel: "email" | "text"): Promise<Carrier> {
+export async function carrierForAccount(accountId: number, channel: string): Promise<Carrier> {
   if (forTests) return forTests;
   if (!ENV.liveSend) return catcher;
   if (channel === "email") {

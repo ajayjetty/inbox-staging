@@ -61,5 +61,7 @@ export async function recordOptOut(q: Q, accountId: number, channel: "email" | "
     await q.query(`INSERT INTO customers (account_id, phone, opt_out_text) VALUES ($1,$2,true)
       ON CONFLICT (account_id, phone) WHERE phone IS NOT NULL DO UPDATE SET opt_out_text = true`, [accountId, phone]);
   }
+  const { revokeConsent } = await import("./texting");
+  await revokeConsent(q, accountId, channel, channel === "email" ? addressKey(address) : phoneKey(address), `They asked to stop: ${words.slice(0, 120)}`);
   await auditIn(q, accountId, { kind: "customer" }, "opted_out", conversationId, { channel, words: words.slice(0, 200) });
 }

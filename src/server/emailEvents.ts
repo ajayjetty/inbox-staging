@@ -104,3 +104,25 @@ export async function sendAcknowledgement(account: { id: number; name: string },
   await audit(account.id, { kind: "system" }, "ack_sent", conversationId, {});
   return true;
 }
+
+/** The one confirmation a person may get after asking us to stop texting. Its words need a standing yes, like the acknowledgement. */
+export async function setStopConfirmation(staff: Staff, text: string | null, approve: boolean): Promise<{ ok: boolean; approved: boolean; text: string | null }> {
+  const body = String(text ?? "").replace(/\r\n/g, "\n").trim().slice(0, 300) || null;
+  return withAccount(staff.accountId, async (q) => {
+    const yes = approve && !!body;
+    await q.query(`INSERT INTO account_settings (account_id, stop_text, stop_approved_by, stop_approved_at) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (account_id) DO UPDATE SET stop_text = excluded.stop_text, stop_approved_by = excluded.stop_approved_by, stop_approved_at = excluded.stop_approved_at`,
+      [staff.accountId, body, yes ? staff.userId : null, yes ? new Date() : null]);
+    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "stop_confirmation_approved", null, { approved: yes });
+    return { ok: true, approved: yes, text: body };
+  });
+}
+
+export async function sendStopConfirmation(account: { id: number; name: string; text_line?: string | null }, conversationId: number, to: string, stopMessageId: number | null): Promise<boolean> {
+  const text = (await withAccount(account.id, (q) => q.query<{ stop_text: string | null; stop_approved_by: number | null }>(`SELECT stop_text, stop_approved_by FROM account_settings LIMIT 1`))).rows[0];
+  if (!text?.stop_text || !text.stop_approved_by || stopMessageId == null) return false;
+  const res = await sendToCustomer({ account, approval: { by: "standing", what: "stop_confirmation" }, channel: "text", to, body: text.stop_text, conversationId, inReplyTo: stopMessageId });
+  if (!res.sent) return false;
+  await audit(account.id, { kind: "system" }, "stop_confirmed", conversationId, {});
+  return true;
+}
