@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS conversations (
   suggestion jsonb,
   escalated_for int,
   warned_for int,
+  missed_for int,
+  solved_at timestamptz,
   csat int,
   csat_asked_at timestamptz,
   merged_into int REFERENCES conversations(id),

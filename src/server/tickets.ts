@@ -32,8 +32,13 @@ export async function setStatus(staff: Staff, conversationId: number, to: string
     const c = (await q.query<{ status: Status }>(`SELECT status FROM conversations WHERE id = $1`, [conversationId])).rows[0];
     if (!c) return { ok: false, why: "There is no such conversation." };
     if (!canMove(c.status, to as Status)) return { ok: false, why: c.status === to ? "It is already in that state." : "A closed ticket can only be reopened." };
-    await q.query(`UPDATE conversations SET status = $2 WHERE id = $1`, [conversationId, to]);
+    await q.query(`UPDATE conversations SET status = $2, solved_at = CASE WHEN $2 IN ('solved','closed') THEN coalesce(solved_at, now()) ELSE NULL END WHERE id = $1`, [conversationId, to]);
     await auditIn(q, staff.accountId, person(staff), "status_changed", conversationId, { from: c.status, to });
+    if (to === "solved") {
+      const { prepareQuestion } = await import("./satisfaction");
+      const draftId = await prepareQuestion(q, staff.accountId, staff.accountName, conversationId);
+      if (draftId) await auditIn(q, staff.accountId, { kind: "system" }, "draft_made", conversationId, { draftId, by: "system", what: "satisfaction question" });
+    }
     return { ok: true };
   });
 }
@@ -141,6 +146,13 @@ export type Filter = { view?: "all" | "mine" | "unassigned" | "junk" | "snoozed"
 
 /** The conversation list with filters and search. Search looks in message words, customer name, email, phone and subject. */
 export async function searchConversations(staff: Staff, f: Filter = {}, limit = 100, now = new Date()) {
+  const rows = await searchRows(staff, f, limit, now);
+  const { targetsForMany } = await import("./targets");
+  const targets = await targetsForMany(staff.accountId, rows.map((r) => r.id), now);
+  return rows.map((r) => ({ ...r, targets: targets.get(r.id) ?? null }));
+}
+
+async function searchRows(staff: Staff, f: Filter, limit: number, now: Date) {
   const where: string[] = [`c.merged_into IS NULL`], params: unknown[] = [];
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
   // Junk and snoozed tickets stay out of the working list. A snooze ends by itself when its time passes.
@@ -178,6 +190,7 @@ export async function searchConversations(staff: Staff, f: Filter = {}, limit = 
     unread: c.last_sender === "customer" && (!c.seen_at || new Date(c.last_message_at).getTime() > new Date(c.seen_at).getTime()),
     needsPerson: !!c.needs_person, takenOver: c.taken_over_by != null, waitingDraft: !!c.waiting_draft,
     junk: !!c.junk, snoozedUntil: c.snoozed_until && new Date(c.snoozed_until).getTime() > now.getTime() ? new Date(c.snoozed_until).toISOString() : null,
+    csat: (c.csat ?? null) as number | null, hasSuggestion: c.suggestion != null,
     assignedTo: (c.assigned_to ?? null) as number | null, teamId: (c.team_id ?? null) as number | null, priority: c.priority as Priority, dueAt: c.due_at ? new Date(c.due_at).toISOString() : null, tags: (c.tags ?? []) as string[],
   }));
 }

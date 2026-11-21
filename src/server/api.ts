@@ -8,6 +8,7 @@ import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } 
 import { rulesOf, saveRules } from "./rules";
 import { listRules, listTeams, ruleLog, saveRule, saveTeam, setTicketTeam } from "./routing";
 import { saveSettings, settingsOf } from "./settings";
+import { acceptSuggestion, dismissSuggestion } from "./suggest";
 import { articleFromTicket, closeReview, gaps, listReviews, markWrong } from "./reviews";
 import { makeSummary, markJunk, nowViewing, snooze } from "./workflow";
 import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, searchConversations, setPriority, setStatus, tag, teamOf, ticketExtras } from "./tickets";
@@ -122,6 +123,7 @@ export function registerApi(app: Express): void {
       res.json({ ok: true, id, title: imported.title, state: "draft" });
     } catch (e) { res.status(400).json({ ok: false, why: (e as Error).message }); }
   }));
+  app.post("/api/desk/conversations/:id/suggestion", wrap(async (req, res) => res.json(req.body?.dismiss === true ? await dismissSuggestion(req.staff, idOf(req)) : await acceptSuggestion(req.staff, idOf(req), req.body?.parts))));
   app.get("/api/desk/teams", wrap(async (req, res) => res.json({ teams: await listTeams(req.staff) })));
   app.post("/api/desk/teams", wrap(async (req, res) => res.json(await saveTeam(req.staff, req.body ?? {}))));
   app.post("/api/desk/conversations/:id/team", wrap(async (req, res) => res.json(await setTicketTeam(req.staff, idOf(req), req.body?.teamId == null ? null : Number(req.body.teamId)))));

@@ -72,7 +72,8 @@ describe("the wall between accounts", () => {
   it("keeps the rule-bypassing lookups to a short list of files", () => {
     // tickets.ts: only teamOf, which lists the people of the one account it is given.
     // rules.ts: reads and writes the settings row of the one account it is given.
-    const allowed = ["api.ts", "auth.ts", "inbound.ts", "rules.ts", "seed.ts", "tickets.ts"];
+    // targets.ts: only the list of account ids, for the once-a-minute pass.
+    const allowed = ["api.ts", "auth.ts", "inbound.ts", "rules.ts", "seed.ts", "targets.ts", "tickets.ts"];
     const users = readdirSync("src/server").filter((f) => /\bsys\(/.test(readFileSync(`src/server/${f}`, "utf8"))).sort();
     expect(users).toEqual(allowed);
   });

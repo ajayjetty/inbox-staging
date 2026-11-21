@@ -79,13 +79,13 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 62. [code] Routing rules: if channel, words, tag or customer field, then queue, owner, tag or priority. Proof: test per condition and action.
 - [x] 63. [code] Round-robin and least-busy assignment. Proof: test.
 - [x] 64. [code] Business hours and holidays per account and time zone. Proof: fake-clock test across a daylight saving change.
-- [ ] 65. [code] Reply-time and resolve-time targets with a warning before a miss. Proof: fake-clock test.
-- [ ] 66. [code] Hand-off from AI to a person: the customer is told, the person gets a summary and the facts gathered. Proof: test and manual walk.
-- [ ] 67. [code] The AI hands off when the customer asks for a person, is upset, or asks about a topic on the account's "always a person" list. Proof: test set.
-- [ ] 68. [code] Out-of-hours message on web chat, with a promise the desk can keep (no invented reply times). Proof: test.
-- [ ] 69. [code] Model-suggested tag, priority and queue, shown as a suggestion a person accepts. Proof: test with the stand-in.
-- [ ] 70. [code] Escalation: an unanswered ticket moves up after a set time. Proof: fake-clock test.
-- [ ] 71. [code] Customer satisfaction question after a ticket is solved, sent only through the send door. Proof: test.
+- [x] 65. [code] Reply-time and resolve-time targets with a warning before a miss. Proof: fake-clock test.
+- [x] 66. [code] Hand-off from AI to a person: the customer is told, the person gets a summary and the facts gathered. Proof: test and manual walk.
+- [x] 67. [code] The AI hands off when the customer asks for a person, is upset, or asks about a topic on the account's "always a person" list. Proof: test set.
+- [x] 68. [code] Out-of-hours message on web chat, with a promise the desk can keep (no invented reply times). Proof: test.
+- [x] 69. [code] Model-suggested tag, priority and queue, shown as a suggestion a person accepts. Proof: test with the stand-in.
+- [x] 70. [code] Escalation: an unanswered ticket moves up after a set time. Proof: fake-clock test.
+- [x] 71. [code] Customer satisfaction question after a ticket is solved, sent only through the send door. Proof: test.
 - [x] 72. [code] Rule log: why a ticket landed where it did. Proof: test.
 - [ ] 73. [docs] Guide: "Routing and hours". Proof: file.
 - [ ] 74. [example] Example setup: a two-team desk (billing, technical). Proof: `examples/two-teams/` with a seed and a test.

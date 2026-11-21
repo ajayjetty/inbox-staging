@@ -37,4 +37,8 @@ const server = buildApp().listen(ENV.port, "127.0.0.1", () => {
   console.log(lines.length ? lines.join("\n") : `Inbox is listening on http://localhost:${ENV.port}`);
   console.log(`  Process id ${process.pid} (stop with: kill ${process.pid})`);
 });
+// Once a minute: reply-time warnings, missed targets and escalation. It alerts staff; it never sends to a customer.
+const { runAllTimers } = await import("./targets");
+const ticker = setInterval(() => { runAllTimers().catch((e) => console.error("[timers]", (e as Error)?.message)); }, 60_000);
+ticker.unref();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => server.close(() => process.exit(0)));

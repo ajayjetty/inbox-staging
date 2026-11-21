@@ -19,6 +19,10 @@ import { isOptOutRequest, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
 import { phrasesIn, rulesOf } from "./rules";
 import { route } from "./routing";
+import { closedLine, isUpset, recordHandoff, type HandoffReason } from "./handoff";
+import { settingsOf } from "./settings";
+import { suggestFor } from "./suggest";
+import { ratingIn, recordRating } from "./satisfaction";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
@@ -26,6 +30,7 @@ export const CHAT_MAX_CHARS = 800;
 export const PERSON_WILL_REPLY = "Thanks. A person on the team will reply here.";
 export const ASKED_FOR_PERSON = "I have asked a person on the team to reply here.";
 export const PERSON_FOR_TOPIC = "A person on the team will reply to this here.";
+export const SORRY_PERSON = "I am sorry about this. I have asked a person on the team to reply here.";
 
 export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound) };
 
@@ -49,7 +54,7 @@ const ipOf = (req: Request): string => req.ip || req.socket?.remoteAddress || "u
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 
 /** One visitor message on the website chat. Returns what the page should show. */
-export async function takeChatMessage(account: Account, visitorKey: string, message: string, contact: { name?: string; email?: string } = {}): Promise<{ reply: string; by: "ai" | "system"; needsPerson: boolean; conversationId: number; source?: { articleId: number; title: string } }> {
+export async function takeChatMessage(account: Account, visitorKey: string, message: string, contact: { name?: string; email?: string } = {}, now: Date = new Date()): Promise<{ reply: string; by: "ai" | "system"; needsPerson: boolean; conversationId: number; source?: { articleId: number; title: string } }> {
   const filed = await withAccount(account.id, async (q) => {
     const { conversation, started } = await conversationFor(q, account.id, "web", visitorKey);
     const mid = await addMessage(q, conversation, "customer", message);
@@ -74,28 +79,35 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
 
   // A person has taken this chat, or the visitor asked for one: the AI stays quiet.
   if (c.taken_over_by != null || c.ai_paused) return { reply: "", by: "system", needsPerson: true, conversationId: c.id };
+
+  // Every way out to a person goes through here: the visitor is told, with the next opening time if the desk is
+  // closed, and the ticket gets the reason, a summary and the facts gathered.
+  const handOver = async (sender: "ai" | "system", line: string, reason: HandoffReason, pause: boolean, action: "ai_did_not_know" | "status_changed") => {
+    const schedule = await settingsOf(account.id);
+    const text = `${line}${closedLine(schedule, now)}`;
+    await say(sender, text, { needsPerson: true, pause }, action);
+    await withAccount(account.id, (q) => recordHandoff(q, account.id, c, reason, message, filed.passages.map((p) => p.title), now));
+    await suggestFor(account, c.id, message).catch((e) => console.error("[suggest]", (e as Error)?.message));
+    return { reply: text, by: sender, needsPerson: true, conversationId: c.id as number };
+  };
+
   // Topics the account has said always go to a person: the AI does not try.
-  const topics = phrasesIn(message, (await rulesOf(account.id)).alwaysPerson);
-  if (topics.length) {
-    await say("system", PERSON_FOR_TOPIC, { needsPerson: true }, "status_changed");
-    return { reply: PERSON_FOR_TOPIC, by: "system", needsPerson: true, conversationId: c.id };
-  }
-  if (asksForPerson(message)) {
-    await say("system", ASKED_FOR_PERSON, { needsPerson: true, pause: true }, "status_changed");
-    return { reply: ASKED_FOR_PERSON, by: "system", needsPerson: true, conversationId: c.id };
-  }
+  if (phrasesIn(message, (await rulesOf(account.id)).alwaysPerson).length) return handOver("system", PERSON_FOR_TOPIC, "topic", false, "status_changed");
+  if (asksForPerson(message)) return handOver("system", ASKED_FOR_PERSON, "asked_for_person", true, "status_changed");
+  // An upset customer gets a person, not an article.
+  if (isUpset(message)) return handOver("system", SORRY_PERSON, "upset", true, "status_changed");
   // The account chose to approve every chat answer: the visitor is told a person will reply, and a draft waits.
   if (account.web_chat_mode === "draft") {
-    await say("system", PERSON_WILL_REPLY, { needsPerson: true }, "status_changed");
+    const out = await handOver("system", PERSON_WILL_REPLY, "approval_mode", false, "status_changed");
     await makeDraft(account, c.id);
-    return { reply: PERSON_WILL_REPLY, by: "system", needsPerson: true, conversationId: c.id };
+    return out;
   }
   const found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages);
   if (found.refused) await withAccount(account.id, (q) => auditIn(q, account.id, { kind: "system" }, "ai_answer_refused", c.id, { why: found.refused, sentences: found.unsupported }));
   if (!found.answer.knew || !found.source) {
-    await say("ai", found.answer.text, { needsPerson: true }, "ai_did_not_know");
+    const out = await handOver("ai", found.answer.text, found.refused ? "answer_refused" : "did_not_know", false, "ai_did_not_know");
     await withAccount(account.id, (q) => recordGap(q, account.id, c.id, message));
-    return { reply: found.answer.text, by: "ai", needsPerson: true, conversationId: c.id };
+    return out;
   }
   await say("ai", found.answer.text, {}, "ai_answered", { articleId: found.source.articleId, passage: found.source.passage });
   return { reply: found.answer.text, by: "ai", needsPerson: false, conversationId: c.id, source: { articleId: found.source.articleId, title: found.source.title } };
@@ -125,7 +137,9 @@ export async function takeEmail(mail: InboundEmail): Promise<{ status: number; w
     const { conversation, started } = await conversationFor(q, account.id, "email", senderKey(from));
     if (mail.subject && !conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, mail.subject.slice(0, 300)]);
     await noteContact(q, account.id, conversation.id, { name: displayName(mail.from), email: from });
-    const mid = await addMessage(q, conversation, "customer", body, { note: quiet ? `No draft: ${quiet}.` : null });
+    const rating = !quiet && conversation.csat_asked_at && conversation.csat == null ? ratingIn(body) : null;
+    const mid = await addMessage(q, conversation, "customer", body, { note: quiet ? `No draft: ${quiet}.` : rating ? "A satisfaction rating. The ticket stays solved." : null });
+    if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true }; }
     if (!quiet && !wantsOut) await route(q, account.id, conversation.id, mid, `${mail.subject ?? ""} ${body}`);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", quiet: quiet ?? undefined });
     if (wantsOut) {
@@ -140,6 +154,8 @@ export async function takeEmail(mail: InboundEmail): Promise<{ status: number; w
   if (wantsOut) return { status: 200, conversationId: filed.conversationId, optedOut: true };
   if (quiet) return { status: 200, conversationId: filed.conversationId, drafted: false, why: quiet };
   if (filed.junk) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "marked as junk" };
+  if ("rated" in filed && filed.rated) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "a satisfaction rating" };
+  await suggestFor(account, filed.conversationId, `${mail.subject ?? ""} ${body}`).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);
   return { status: 200, conversationId: filed.conversationId, drafted: draftId != null };
 }
@@ -171,7 +187,9 @@ export async function takeText(msg: { from: string; to: string; body: string; si
     }
     const { conversation, started } = await conversationFor(q, account.id, "text", from);
     await noteContact(q, account.id, conversation.id, { phone: from });
-    const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 2000));
+    const rating = conversation.csat_asked_at && conversation.csat == null ? ratingIn(msg.body) : null;
+    const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 2000), { note: rating ? "A satisfaction rating. The ticket stays solved." : null });
+    if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true }; }
     if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "text" });
     if (wantsOut) {
@@ -184,7 +202,8 @@ export async function takeText(msg: { from: string; to: string; body: string; si
   });
   if (filed.repeat) return { claimed: true };
   if (wantsOut) return { claimed: true, conversationId: filed.conversationId, optedOut: true };
-  if (filed.junk) return { claimed: true, conversationId: filed.conversationId, drafted: false };
+  if (filed.junk || ("rated" in filed && filed.rated)) return { claimed: true, conversationId: filed.conversationId, drafted: false };
+  await suggestFor(account, filed.conversationId, msg.body).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);
   return { claimed: true, conversationId: filed.conversationId, drafted: draftId != null };
 }

@@ -20,7 +20,8 @@ export async function readConversation(staff: Staff, id: number) {
     const drafts = (await q.query(`SELECT d.id, d.body, d.made_by, d.status, d.source_passage, d.source_article_id, d.unsupported, a.title AS source_title, d.created_at
       FROM drafts d LEFT JOIN articles a ON a.id = d.source_article_id WHERE d.conversation_id = $1 AND d.status = 'waiting' ORDER BY d.id DESC`, [id])).rows;
     const cust = c.customer_id ? (await q.query(`SELECT opt_out_email, opt_out_text FROM customers WHERE id = $1`, [c.customer_id])).rows[0] : null;
-    return { conversation: c, messages, drafts, optedOut: !!cust && ((c.channel === "email" && cust.opt_out_email) || (c.channel === "text" && cust.opt_out_text)) };
+    const { targetsForTicket } = await import("./targets");
+    return { conversation: c, messages, drafts, targets: await targetsForTicket(q, id, new Date()), optedOut: !!cust && ((c.channel === "email" && cust.opt_out_email) || (c.channel === "text" && cust.opt_out_text)) };
   });
 }
 
@@ -77,6 +78,13 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
       const done = await q.query(`UPDATE drafts SET status = 'sent', settled_at = now() WHERE id = $1 AND status = 'waiting' RETURNING id`, [draftId]);
       if (!done.rows.length) return;
       await addMessage(q, c as { id: number; account_id: number }, "person", body);
+      const madeBy = (await q.query<{ made_by: string }>(`SELECT made_by FROM drafts WHERE id = $1`, [draftId])).rows[0]?.made_by;
+      if (madeBy === "system") {
+        // The satisfaction question: the ticket stays solved, and the asking is recorded.
+        await q.query(`UPDATE conversations SET csat_asked_at = now(), status = 'solved' WHERE id = $1`, [c.id]);
+        await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "satisfaction_asked", c.id, { draftId });
+        return;
+      }
       await q.query(`UPDATE conversations SET needs_person = false, status = 'waiting_customer' WHERE id = $1`, [c.id]);
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting'`, [c.id]);
     });
