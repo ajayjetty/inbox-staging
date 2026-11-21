@@ -9,6 +9,11 @@ if (demo) {
   process.env.INBOX_DATA_DIR ??= "";
 }
 
+// A server that keeps data does not start with a missing or placeholder secret: it would lock itself out of its own
+// stored keys at the next restart.
+const problems = ENV.startProblems(demo);
+if (problems.length) { for (const p of problems) console.error(`Not starting: ${p}`); process.exit(1); }
+
 // From here on, nothing the server prints can carry an email address, a phone number or a card number.
 const { installLogScrubber, printPlain } = await import("./log");
 installLogScrubber(ENV.logFormat);

@@ -36,6 +36,20 @@ export const ENV = {
   /** A Postgres server to use in place of the built-in database, for example postgres://inbox:password@db:5432/inbox. */
   get databaseUrl(): string { return e("DATABASE_URL"); },
   get databasePool(): number { return Math.min(50, Math.max(2, Number(e("DATABASE_POOL")) || 10)); },
+  /**
+   * Reasons not to start, for a server that keeps its data (a data folder or a Postgres server). The demo and the
+   * tests keep nothing, so they are let through.
+   */
+  startProblems(demo: boolean): string[] {
+    const out: string[] = [], keeps = !!(e("INBOX_DATA_DIR") || e("DATABASE_URL"));
+    if (demo || !keeps) return out;
+    const secret = e("INBOX_SECRET");
+    if (!secret) out.push("INBOX_SECRET is not set. It protects stored keys, sessions and signed links, and it must stay the same across restarts. Set it to a long random value (for example: openssl rand -hex 32) and keep it somewhere safe.");
+    else if (secret.length < 24) out.push("INBOX_SECRET is too short. Use at least 24 characters of random text.");
+    else if (/^demo-only|not-for-real-use|change-?me|secret$/i.test(secret)) out.push("INBOX_SECRET is a placeholder. Set your own long random value.");
+    if (e("INBOX_LIVE_SEND") === "yes" && !/^https:\/\//.test(e("INBOX_PUBLIC_URL"))) out.push("INBOX_LIVE_SEND is on but INBOX_PUBLIC_URL is not an https address. Links in outgoing mail (unsubscribe, pictures) would point at the wrong place. Set INBOX_PUBLIC_URL to the address people reach this server at.");
+    return out;
+  },
   /** Signs sessions, forwarding addresses and inbound mail. The demo makes one up per run if unset. */
   get secret(): string { return e("INBOX_SECRET") || (process.env.INBOX_SECRET = randomBytes(24).toString("hex")); },
   /** The domain of the forwarding addresses, e.g. in.example.com. */

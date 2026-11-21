@@ -90,6 +90,24 @@ describe("health, metrics and logs (task 178)", () => {
     for (const p of parsed) expect(Number.isNaN(Date.parse(p.t))).toBe(false);
   });
 
+  it("a server that keeps data refuses to start without a real secret, or with live sending and no public https address (security finding F15)", async () => {
+    const { ENV } = await import("../src/server/env");
+    const keep = { ...process.env };
+    const check = (env: Record<string, string>, demo = false) => { for (const k of ["INBOX_DATA_DIR", "DATABASE_URL", "INBOX_SECRET", "INBOX_LIVE_SEND", "INBOX_PUBLIC_URL"]) delete process.env[k]; Object.assign(process.env, env); return ENV.startProblems(demo); };
+    try {
+      const good = "k3J9s8Qp2Lm4Xz7Vb1Nc6Rt0Yh5Wd8Fa";
+      expect(check({})).toEqual([]); // keeps nothing (in memory): nothing to protect across restarts
+      expect(check({ INBOX_DATA_DIR: "./data" })[0]).toMatch(/INBOX_SECRET is not set/);
+      expect(check({ DATABASE_URL: "postgres://x@y/z" })[0]).toMatch(/INBOX_SECRET is not set/);
+      expect(check({ INBOX_DATA_DIR: "./data", INBOX_SECRET: "short" })[0]).toMatch(/too short/);
+      expect(check({ INBOX_DATA_DIR: "./data", INBOX_SECRET: "demo-only-secret-not-for-real-use" })[0]).toMatch(/placeholder/);
+      expect(check({ INBOX_DATA_DIR: "./data", INBOX_SECRET: good })).toEqual([]);
+      expect(check({ INBOX_DATA_DIR: "./data", INBOX_SECRET: good, INBOX_LIVE_SEND: "yes", INBOX_PUBLIC_URL: "http://localhost:4100" })[0]).toMatch(/not an https address/);
+      expect(check({ INBOX_DATA_DIR: "./data", INBOX_SECRET: good, INBOX_LIVE_SEND: "yes", INBOX_PUBLIC_URL: "https://desk.harborbikes.example" })).toEqual([]);
+      expect(check({ INBOX_DATA_DIR: "./data" }, true)).toEqual([]); // the demo is let through
+    } finally { for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k]; Object.assign(process.env, keep); }
+  });
+
   it("when the database cannot be reached, the health address says so with a 503 (run last: it disconnects the database)", async () => {
     const { closeDb } = await import("../src/server/db");
     const was = process.env.DATABASE_URL;

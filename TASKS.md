@@ -218,10 +218,10 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 180. [test] Accessibility walk of every screen against a published check list. Proof: `docs/accessibility.md` with findings.
 - [x] 181. [code] Phone-sized layout for the inbox. Proof: manual walk at a narrow width.
 - [x] 182. [code] Upgrade guide and a version check. Proof: file and test.
-- [ ] 183. [docs] Guide: "Self-hosting Inbox" for three common hosts. Proof: file.
+- [x] 183. [docs] Guide: "Self-hosting Inbox" for three common hosts. Proof: file.
 - [x] 184. [example] Example: one-click deploy file for one host. Proof: file validates; run recorded if a host is available.
-- [ ] 185. [use case] Enterprise angle: running on your own servers with a local model. Proof: `docs/use-cases/own-servers.md`.
-- [ ] 186. [blog] Draft: "What we measured, and what we did not". Proof: draft.
+- [x] 185. [use case] Enterprise angle: running on your own servers with a local model. Proof: `docs/use-cases/own-servers.md`.
+- [x] 186. [blog] Draft: "What we measured, and what we did not". Proof: draft.
 
 ## November 2027: Release 1.0 (187 to 200)
 
