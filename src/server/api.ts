@@ -6,6 +6,8 @@ import { sys, withAccount } from "./db";
 import { approveAndSend, discardDraft, readConversation, replyAsPerson, takeOver } from "./desk";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
 import { rulesOf, saveRules } from "./rules";
+import { listRules, listTeams, ruleLog, saveRule, saveTeam, setTicketTeam } from "./routing";
+import { saveSettings, settingsOf } from "./settings";
 import { articleFromTicket, closeReview, gaps, listReviews, markWrong } from "./reviews";
 import { makeSummary, markJunk, nowViewing, snooze } from "./workflow";
 import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, searchConversations, setPriority, setStatus, tag, teamOf, ticketExtras } from "./tickets";
@@ -56,13 +58,13 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/conversations", wrap(async (req, res) => {
     const s = (k: string) => (typeof req.query[k] === "string" ? (req.query[k] as string) : undefined);
     const view = s("view");
-    res.json({ conversations: await searchConversations(req.staff, { view: view === "mine" || view === "unassigned" || view === "junk" || view === "snoozed" ? view : "all", status: s("status"), tag: s("tag"), q: s("q"), priority: s("priority") }) });
+    res.json({ conversations: await searchConversations(req.staff, { view: view === "mine" || view === "unassigned" || view === "junk" || view === "snoozed" ? view : "all", status: s("status"), tag: s("tag"), q: s("q"), priority: s("priority"), team: s("team") }) });
   }));
   app.get("/api/desk/team", wrap(async (req, res) => res.json({ me: req.staff.userId, team: await teamOf(req.staff.accountId) })));
   app.get("/api/desk/conversations/:id", wrap(async (req, res) => {
     const got = await readConversation(req.staff, idOf(req));
     if (!got) return res.status(404).json({ error: "There is no such conversation." });
-    res.json({ ...got, ...(await ticketExtras(req.staff, idOf(req))) });
+    res.json({ ...got, ...(await ticketExtras(req.staff, idOf(req))), ruleLog: await ruleLog(req.staff, idOf(req)) });
   }));
   app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? ""), req.body?.sendAnyway === true))));
   app.post("/api/desk/conversations/:id/viewing", wrap(async (req, res) => res.json({ others: nowViewing(req.staff, idOf(req)) })));
@@ -119,6 +121,17 @@ export function registerApi(app: Express): void {
       await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "article_imported", null, { articleId: id, source: imported.source });
       res.json({ ok: true, id, title: imported.title, state: "draft" });
     } catch (e) { res.status(400).json({ ok: false, why: (e as Error).message }); }
+  }));
+  app.get("/api/desk/teams", wrap(async (req, res) => res.json({ teams: await listTeams(req.staff) })));
+  app.post("/api/desk/teams", wrap(async (req, res) => res.json(await saveTeam(req.staff, req.body ?? {}))));
+  app.post("/api/desk/conversations/:id/team", wrap(async (req, res) => res.json(await setTicketTeam(req.staff, idOf(req), req.body?.teamId == null ? null : Number(req.body.teamId)))));
+  app.get("/api/desk/routing-rules", wrap(async (req, res) => res.json({ rules: await listRules(req.staff) })));
+  app.post("/api/desk/routing-rules", wrap(async (req, res) => res.json(await saveRule(req.staff, req.body ?? {}))));
+  app.get("/api/desk/settings", wrap(async (req, res) => res.json(await settingsOf(req.staff.accountId))));
+  app.post("/api/desk/settings", wrap(async (req, res) => {
+    const saved = await saveSettings(req.staff.accountId, req.body ?? {});
+    await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "settings_saved", null, {});
+    res.json({ ok: true, ...saved });
   }));
   app.get("/api/desk/rules", wrap(async (req, res) => {
     const mode = (await sys((q) => q.query<{ web_chat_mode: string }>(`SELECT web_chat_mode FROM accounts WHERE id = $1`, [req.staff.accountId]))).rows[0]?.web_chat_mode ?? "answer";

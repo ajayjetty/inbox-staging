@@ -137,7 +137,7 @@ export async function fillSavedReply(staff: Staff, replyId: number, conversation
   });
 }
 
-export type Filter = { view?: "all" | "mine" | "unassigned" | "junk" | "snoozed"; status?: string; tag?: string; q?: string; priority?: string };
+export type Filter = { view?: "all" | "mine" | "unassigned" | "junk" | "snoozed"; status?: string; tag?: string; q?: string; priority?: string; team?: string };
 
 /** The conversation list with filters and search. Search looks in message words, customer name, email, phone and subject. */
 export async function searchConversations(staff: Staff, f: Filter = {}, limit = 100, now = new Date()) {
@@ -151,6 +151,8 @@ export async function searchConversations(staff: Staff, f: Filter = {}, limit = 
   if (f.view === "unassigned") where.push(`c.assigned_to IS NULL`);
   if (f.status && (STATUSES as readonly string[]).includes(f.status)) where.push(`c.status = ${p(f.status)}`);
   else if (f.status === "active") where.push(`c.status NOT IN ('solved','closed')`);
+  if (f.team === "none") where.push(`c.team_id IS NULL`);
+  else if (f.team && Number(f.team) > 0) where.push(`c.team_id = ${p(Number(f.team))}`);
   if (f.priority && (PRIORITIES as readonly string[]).includes(f.priority)) where.push(`c.priority = ${p(f.priority)}`);
   if (f.tag && cleanTag(f.tag)) where.push(`EXISTS (SELECT 1 FROM conversation_tags t WHERE t.conversation_id = c.id AND t.tag = ${p(cleanTag(f.tag))})`);
   const words = String(f.q ?? "").trim().slice(0, 200);
@@ -176,6 +178,6 @@ export async function searchConversations(staff: Staff, f: Filter = {}, limit = 
     unread: c.last_sender === "customer" && (!c.seen_at || new Date(c.last_message_at).getTime() > new Date(c.seen_at).getTime()),
     needsPerson: !!c.needs_person, takenOver: c.taken_over_by != null, waitingDraft: !!c.waiting_draft,
     junk: !!c.junk, snoozedUntil: c.snoozed_until && new Date(c.snoozed_until).getTime() > now.getTime() ? new Date(c.snoozed_until).toISOString() : null,
-    assignedTo: (c.assigned_to ?? null) as number | null, priority: c.priority as Priority, dueAt: c.due_at ? new Date(c.due_at).toISOString() : null, tags: (c.tags ?? []) as string[],
+    assignedTo: (c.assigned_to ?? null) as number | null, teamId: (c.team_id ?? null) as number | null, priority: c.priority as Priority, dueAt: c.due_at ? new Date(c.due_at).toISOString() : null, tags: (c.tags ?? []) as string[],
   }));
 }

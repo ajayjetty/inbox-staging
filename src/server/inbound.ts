@@ -18,6 +18,7 @@ import { publicArticles, searchIn } from "./knowledge";
 import { isOptOutRequest, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
 import { phrasesIn, rulesOf } from "./rules";
+import { route } from "./routing";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
@@ -51,9 +52,10 @@ const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 export async function takeChatMessage(account: Account, visitorKey: string, message: string, contact: { name?: string; email?: string } = {}): Promise<{ reply: string; by: "ai" | "system"; needsPerson: boolean; conversationId: number; source?: { articleId: number; title: string } }> {
   const filed = await withAccount(account.id, async (q) => {
     const { conversation, started } = await conversationFor(q, account.id, "web", visitorKey);
-    await addMessage(q, conversation, "customer", message);
+    const mid = await addMessage(q, conversation, "customer", message);
     const email = contact.email || EMAIL_RE.exec(message)?.[0];
     if (email || contact.name) await noteContact(q, account.id, conversation.id, { name: contact.name, email });
+    await route(q, account.id, conversation.id, mid, message);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "web" });
     if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website chat: ${message.slice(0, 120)}`, conversation.id);
     const rows = await messagesOf(q, conversation.id);
@@ -123,7 +125,8 @@ export async function takeEmail(mail: InboundEmail): Promise<{ status: number; w
     const { conversation, started } = await conversationFor(q, account.id, "email", senderKey(from));
     if (mail.subject && !conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, mail.subject.slice(0, 300)]);
     await noteContact(q, account.id, conversation.id, { name: displayName(mail.from), email: from });
-    await addMessage(q, conversation, "customer", body, { note: quiet ? `No draft: ${quiet}.` : null });
+    const mid = await addMessage(q, conversation, "customer", body, { note: quiet ? `No draft: ${quiet}.` : null });
+    if (!quiet && !wantsOut) await route(q, account.id, conversation.id, mid, `${mail.subject ?? ""} ${body}`);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", quiet: quiet ?? undefined });
     if (wantsOut) {
       await recordOptOut(q, account.id, "email", from, conversation.id, body);
@@ -168,7 +171,8 @@ export async function takeText(msg: { from: string; to: string; body: string; si
     }
     const { conversation, started } = await conversationFor(q, account.id, "text", from);
     await noteContact(q, account.id, conversation.id, { phone: from });
-    await addMessage(q, conversation, "customer", msg.body.slice(0, 2000));
+    const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 2000));
+    if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "text" });
     if (wantsOut) {
       await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
@@ -264,7 +268,8 @@ export function registerInbound(app: Express): void {
         const { conversation, started } = await conversationFor(q, account.id, "email", senderKey(email));
         if (!conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, "Website enquiry"]);
         await noteContact(q, account.id, conversation.id, { name, email });
-        await addMessage(q, conversation, "customer", message, { note: "From the website enquiry form." });
+        const mid = await addMessage(q, conversation, "customer", message, { note: "From the website enquiry form." });
+        await route(q, account.id, conversation.id, mid, message);
         await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", via: "enquiry form" });
         if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website enquiry from ${name || email}: ${message.slice(0, 120)}`, conversation.id);
         return conversation.id as number;

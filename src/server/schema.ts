@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -56,6 +56,13 @@ CREATE TABLE IF NOT EXISTS conversations (
   due_at timestamptz,
   snoozed_until timestamptz,
   junk boolean NOT NULL DEFAULT false,
+  team_id int,
+  handoff jsonb,
+  suggestion jsonb,
+  escalated_for int,
+  warned_for int,
+  csat int,
+  csat_asked_at timestamptz,
   merged_into int REFERENCES conversations(id),
   summary text,
   summary_at timestamptz,
@@ -84,7 +91,7 @@ CREATE TABLE IF NOT EXISTS drafts (
   conversation_id int NOT NULL REFERENCES conversations(id),
   in_reply_to int,
   body text NOT NULL,
-  made_by text NOT NULL CHECK (made_by IN ('model','person')),
+  made_by text NOT NULL CHECK (made_by IN ('model','person','system')),
   source_article_id int,
   source_passage text,
   unsupported text[],
@@ -222,6 +229,53 @@ CREATE TABLE IF NOT EXISTS reply_claims (
   user_name text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (conversation_id, in_reply_to)
+);
+CREATE TABLE IF NOT EXISTS account_settings (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL UNIQUE REFERENCES accounts(id),
+  timezone text NOT NULL DEFAULT 'UTC',
+  hours jsonb,
+  holidays text[] NOT NULL DEFAULT '{}',
+  first_reply_minutes int,
+  resolve_minutes int,
+  warn_fraction real NOT NULL DEFAULT 0.8,
+  escalate_after_minutes int,
+  ask_satisfaction boolean NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS teams (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  name text NOT NULL,
+  assign_method text NOT NULL DEFAULT 'none' CHECK (assign_method IN ('none','round_robin','least_busy')),
+  last_assigned int,
+  UNIQUE (account_id, name)
+);
+CREATE TABLE IF NOT EXISTS team_members (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  team_id int NOT NULL REFERENCES teams(id),
+  user_id int NOT NULL REFERENCES users(id),
+  UNIQUE (team_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS routing_rules (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  ord int NOT NULL DEFAULT 0,
+  name text NOT NULL,
+  conditions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  actions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS routing_log (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  message_id int,
+  rule_id int,
+  rule_name text NOT NULL,
+  because text NOT NULL,
+  did text NOT NULL,
+  at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

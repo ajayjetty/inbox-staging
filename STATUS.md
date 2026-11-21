@@ -9,7 +9,7 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 161 tests, no key, no network, 2 workers at most
+npm test            # 181 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -27,6 +27,7 @@ Stop the demo with Ctrl+C.
 - February tasks 43, 44, 45, 46, 48, 49, 53: article versions with restore; import from Markdown, text and PDF files and from a web page (private addresses refused); word search done in Postgres with English stemming; every answer and draft carries its article and passage; a model answer the articles do not back is refused in code (chat) or flagged sentence by sentence (drafts); public help page of live articles. Proof: `tests/knowledge.test.ts`.
 - February tasks 47, 50, 51, 52, 54, 55, 57: optional meaning search (fake embeddings server; falls back to words); scored question set (`npm run eval`: measured 31 of 40 right, 0 wrong answers, 9 handed to a person, words only, stand-in model); "this answer was wrong" review list; knowledge gaps grouped, and an article from an answered ticket; tone, never-say and always-a-person rules checked in code; injection test set of 15 attacks; a second model shape (chat completions, covers local servers). Proof: `tests/quality.test.ts`, `tests/eval.test.ts`.
 - February tasks 56, 58, 59, 60: licence files and code of two open desks read through the GitHub API (`docs/STATE-OF-THE-ART.md` section 3a); `docs/writing-articles.md`; `docs/use-cases/software-support.md`; `docs/blog/how-we-score-answers.md`. **February is complete.**
+- March tasks 61, 62, 63, 64, 72: teams; routing rules (channel, words, tag, email domain, name; team, person, tag, priority) run on every customer message and never take a ticket from whoever has it; round-robin and least-busy assignment; business hours with time zone and holidays, right across daylight saving changes; the rule log. Proof: `tests/routing.test.ts`, `tests/hours.test.ts`. No screen for teams, rules or hours yet (API only).
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -53,7 +54,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- March, task 61: teams and queues. Then 62 onward in order (routing rules, assignment methods, business hours, reply-time targets, hand-off).
+- March, task 65 (reply-time and resolve-time targets with a warning), then 66 to 71, then screens for the March features, then 73 to 76.
 
 ## Skipped because they need a key, a carrier or the owner
 
