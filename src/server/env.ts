@@ -49,6 +49,12 @@ export const ENV = {
   get embeddingsModel(): string { return e("EMBEDDINGS_MODEL") || "text-embedding-3-small"; },
   /** How alike a question and a passage must be (cosine, 0 to 1) to count as an answer by meaning. Depends on the model. */
   get embeddingsMin(): number { const n = Number(e("EMBEDDINGS_MIN")); return n > 0 && n < 1 ? n : 0.6; },
+  /**
+   * What your model vendor charges you, per million tokens, in your own currency. Inbox ships with no prices: set
+   * these from your own bill and the reports show cost. Unset, they show token counts only.
+   */
+  get priceInPerMillion(): number | null { const n = Number(e("INBOX_PRICE_IN_PER_MTOK")); return e("INBOX_PRICE_IN_PER_MTOK") && n >= 0 ? n : null; },
+  get priceOutPerMillion(): number | null { const n = Number(e("INBOX_PRICE_OUT_PER_MTOK")); return e("INBOX_PRICE_OUT_PER_MTOK") && n >= 0 ? n : null; },
   /** Text provider (Twilio shape). The token checks the signature on inbound texts. */
   get twilioAccountSid(): string { return e("TWILIO_ACCOUNT_SID"); },
   get twilioAuthToken(): string { return e("TWILIO_AUTH_TOKEN"); },

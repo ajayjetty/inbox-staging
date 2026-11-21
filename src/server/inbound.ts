@@ -29,6 +29,7 @@ import { consentByWriting, isStartWord, optBackIn, recordConsent, revokeConsent 
 import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, type Media, type ProviderRequest, type StatusUpdate } from "./channels";
 import { readToken } from "./secrets";
 import { emitLater } from "./events";
+import { confirms } from "./analytics";
 import { proposeFromMessage } from "./actions";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
@@ -37,6 +38,7 @@ export const CHAT_MAX_CHARS = 800;
 export const PERSON_WILL_REPLY = "Thanks. A person on the team will reply here.";
 export const ASKED_FOR_PERSON = "I have asked a person on the team to reply here.";
 export const PERSON_FOR_TOPIC = "A person on the team will reply to this here.";
+export const GLAD = "Glad that helped. If anything else comes up, just ask here.";
 export const SORRY_PERSON = "I am sorry about this. I have asked a person on the team to reply here.";
 
 export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound) };
@@ -74,7 +76,7 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     return { conversation, rows, passages: await searchIn(q, message) };
   });
   const c = filed.conversation;
-  const say = async (sender: "ai" | "system", text: string, patch: { needsPerson?: boolean; pause?: boolean }, action: "ai_answered" | "ai_did_not_know" | "status_changed", src?: { articleId: number; passage: string }) =>
+  const say = async (sender: "ai" | "system", text: string, patch: { needsPerson?: boolean; pause?: boolean }, action: "ai_answered" | "ai_did_not_know" | "status_changed" | "thanked", src?: { articleId: number; passage: string }) =>
     withAccount(account.id, async (q) => {
       await addMessage(q, c as { id: number; account_id: number }, sender, text, src ? { articleId: src.articleId, passage: src.passage } : {});
       if (patch.needsPerson || patch.pause) {
@@ -98,6 +100,11 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     return { reply: text, by: sender, needsPerson: true, conversationId: c.id as number };
   };
 
+  // A closing thank-you is not a question. It gets a fixed line, not a search, a "do not know" or a hand-off.
+  if (confirms(message) && filed.rows.some((r) => r.sender === "ai" || r.sender === "person")) {
+    await say("system", GLAD, {}, "thanked");
+    return { reply: GLAD, by: "system", needsPerson: !!c.needs_person, conversationId: c.id };
+  }
   // Topics the account has said always go to a person: the AI does not try.
   if (phrasesIn(message, (await rulesOf(account.id)).alwaysPerson).length) return handOver("system", PERSON_FOR_TOPIC, "topic", false, "status_changed");
   if (asksForPerson(message)) return handOver("system", ASKED_FOR_PERSON, "asked_for_person", true, "status_changed");
@@ -109,7 +116,7 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     await makeDraft(account, c.id);
     return out;
   }
-  const found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages);
+  const found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages, null, c.id);
   if (found.refused) await withAccount(account.id, (q) => auditIn(q, account.id, { kind: "system" }, "ai_answer_refused", c.id, { why: found.refused, sentences: found.unsupported }));
   if (!found.answer.knew || !found.source) {
     const out = await handOver("ai", found.answer.text, found.refused ? "answer_refused" : "did_not_know", false, "ai_did_not_know");

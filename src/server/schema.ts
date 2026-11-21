@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms", "model_calls",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -189,7 +189,9 @@ CREATE TABLE IF NOT EXISTS answer_reviews (
   answer text NOT NULL,
   article_id int,
   reason text,
-  kind text NOT NULL CHECK (kind IN ('wrong','gap')),
+  kind text NOT NULL CHECK (kind IN ('wrong','gap','sample')),
+  verdict text CHECK (verdict IN ('right','wrong')),
+  reviewed_at timestamptz,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done')),
   created_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -452,6 +454,16 @@ CREATE TABLE IF NOT EXISTS forms (
   links jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (account_id, name)
+);
+CREATE TABLE IF NOT EXISTS model_calls (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int,
+  kind text NOT NULL,
+  model text NOT NULL,
+  input_tokens int NOT NULL DEFAULT 0,
+  output_tokens int NOT NULL DEFAULT 0,
+  at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

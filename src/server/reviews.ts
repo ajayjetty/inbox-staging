@@ -89,3 +89,46 @@ export async function articleFromTicket(staff: Staff, conversationId: number): P
   });
   return { ok: true, id };
 }
+
+/**
+ * Review by sample. Pick AI answers nobody has looked at and have a person mark each right or wrong. The share that
+ * is right, week by week, is the desk's own measure of answer quality on real questions.
+ */
+export async function sampleAnswers(staff: Staff, count = 10): Promise<{ added: number }> {
+  const n = Math.max(1, Math.min(50, Math.round(Number(count) || 10)));
+  return withAccount(staff.accountId, async (q) => {
+    // Chosen at random among answers given from an article and not yet on any review list.
+    const picks = (await q.query(`SELECT m.id, m.conversation_id, m.body, m.source_article_id FROM messages m WHERE m.sender = 'ai' AND m.source_article_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM answer_reviews r WHERE r.message_id = m.id) ORDER BY random() LIMIT $1`, [n])).rows;
+    for (const m of picks) {
+      const asked = (await q.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1 AND sender = 'customer' AND id < $2 ORDER BY id DESC LIMIT 1`, [m.conversation_id, m.id])).rows[0]?.body ?? "";
+      await q.query(`INSERT INTO answer_reviews (account_id, message_id, conversation_id, question, answer, article_id, kind, created_by) VALUES ($1,$2,$3,$4,$5,$6,'sample',$7)`, [staff.accountId, m.id, m.conversation_id, asked, m.body, m.source_article_id, staff.name]);
+    }
+    return { added: picks.length };
+  });
+}
+
+export async function listSamples(staff: Staff) {
+  return (await withAccount(staff.accountId, (q) => q.query(`SELECT r.id, r.question, r.answer, r.conversation_id, a.title AS article_title, r.created_at FROM answer_reviews r LEFT JOIN articles a ON a.id = r.article_id WHERE r.kind = 'sample' AND r.status = 'open' ORDER BY r.id`))).rows;
+}
+
+export async function scoreSample(staff: Staff, id: number, verdict: string, note: string): Promise<{ ok: boolean; why?: string }> {
+  if (verdict !== "right" && verdict !== "wrong") return { ok: false, why: "Mark it right or wrong." };
+  return withAccount(staff.accountId, async (q) => {
+    const r = (await q.query(`UPDATE answer_reviews SET verdict = $2, reason = $3, status = 'done', reviewed_at = now(), created_by = $4 WHERE id = $1 AND kind = 'sample' AND status = 'open' RETURNING conversation_id, message_id, article_id, question, answer`, [id, verdict, String(note ?? "").trim().slice(0, 500) || null, staff.name])).rows[0];
+    if (!r) return { ok: false, why: "That answer is not waiting for a review." };
+    // A sampled answer found wrong also goes on the "answers marked as wrong" list, so the article gets fixed.
+    if (verdict === "wrong") await q.query(`INSERT INTO answer_reviews (account_id, message_id, conversation_id, question, answer, article_id, reason, kind, created_by) VALUES ($1,NULL,$2,$3,$4,$5,$6,'wrong',$7)`, [staff.accountId, r.conversation_id, r.question, r.answer, r.article_id, String(note ?? "").trim().slice(0, 500) || "Found wrong in a review by sample.", staff.name]);
+    await auditIn(q, staff.accountId, person(staff), "sample_scored", r.conversation_id, { reviewId: id, verdict });
+    return { ok: true };
+  });
+}
+
+/** Reviewed answers by week: how many were looked at, and how many were right. */
+export async function sampleScores(staff: Staff): Promise<Array<{ week: string; reviewed: number; right: number; share: number }>> {
+  const rows = (await withAccount(staff.accountId, (q) => q.query<{ reviewed_at: Date; verdict: string }>(`SELECT reviewed_at, verdict FROM answer_reviews WHERE kind = 'sample' AND status = 'done' AND reviewed_at IS NOT NULL ORDER BY reviewed_at`))).rows;
+  const { weekOf } = await import("./analytics");
+  const by = new Map<string, { reviewed: number; right: number }>();
+  for (const r of rows) { const w = weekOf(new Date(r.reviewed_at)); const g = by.get(w) ?? { reviewed: 0, right: 0 }; g.reviewed++; if (r.verdict === "right") g.right++; by.set(w, g); }
+  return [...by].map(([week, g]) => ({ week, ...g, share: Math.round((g.right / g.reviewed) * 1000) / 1000 }));
+}

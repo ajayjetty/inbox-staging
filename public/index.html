@@ -27,6 +27,7 @@
       <button data-tab="conversations" class="tab on">Conversations</button>
       <button data-tab="customers" class="tab">Customers</button>
       <button data-tab="knowledge" class="tab">Knowledge</button>
+      <button data-tab="reports" class="tab">Reports</button>
       <button data-tab="sent" class="tab">Sent</button>
       <button data-tab="audit" class="tab">Audit trail</button>
       <button data-tab="setup" class="tab">Setup</button>
@@ -61,6 +62,25 @@
     <h3>Asked not to be contacted</h3>
     <div id="opt-outs" class="card wide"></div>
     <table id="customers"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Conversations</th><th>Opted out</th></tr></thead><tbody></tbody></table>
+  </main>
+
+  <main id="tab-reports" hidden class="pad">
+    <h2>Reports</h2>
+    <p class="muted">Counted from this desk's own records. Each chart says what kind of claim it makes.</p>
+    <form id="report-period" class="row">
+      <label class="row" style="margin:0">From <input id="r-from" type="date" style="width:auto"></label>
+      <label class="row" style="margin:0">To <input id="r-to" type="date" style="width:auto"></label>
+      <label class="row" style="margin:0" title="A customer who writes again within this many days of a ticket being solved counts as having come back">Came back within <input id="r-days" type="number" min="1" max="60" value="7" style="width:70px"> days</label>
+      <button type="submit">Show</button>
+      <a id="r-export" href="#">Download the event log (CSV)</a>
+    </form>
+    <div id="report-tiles" class="tiles"></div>
+    <div id="report-charts"></div>
+    <h3 style="margin-top:24px">The same numbers as tables</h3>
+    <div id="report-tables"></div>
+    <h3 style="margin-top:24px">Review AI answers by sample</h3>
+    <p class="muted">Pick answers nobody has looked at and mark each right or wrong. The share that was right, week by week, is your own measure of answer quality.</p>
+    <div id="report-review"></div>
   </main>
 
   <main id="tab-knowledge" hidden class="pad">
@@ -118,7 +138,7 @@
     <tr><td><kbd>a</kbd></td><td>Assign to me</td></tr>
     <tr><td><kbd>n</kbd></td><td>Add an internal note</td></tr>
     <tr><td><kbd>t</kbd></td><td>Add a tag</td></tr>
-    <tr><td><kbd>g</kbd> then <kbd>c</kbd> <kbd>u</kbd> <kbd>k</kbd> <kbd>s</kbd> <kbd>a</kbd></td><td>Go to Conversations, Customers, Knowledge, Sent, Audit trail</td></tr>
+    <tr><td><kbd>g</kbd> then <kbd>c</kbd> <kbd>u</kbd> <kbd>k</kbd> <kbd>r</kbd> <kbd>s</kbd> <kbd>a</kbd></td><td>Go to Conversations, Customers, Knowledge, Reports, Sent, Audit trail</td></tr>
     <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
   </table>
   <form method="dialog"><button class="primary">Close</button></form>

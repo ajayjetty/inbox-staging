@@ -6,10 +6,12 @@ Inbox (working name) is an open-source (MIT) AI customer service desk: website c
 
 ## How to run it
 
+The desk needs only Node. The analysis notebooks need Python and are optional (`analytics/README.md`).
+
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 338 tests, no key, no network, 2 workers at most
+npm test            # 357 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -35,6 +37,7 @@ Stop the demo with Ctrl+C.
 - May tasks 97 to 101 and 105 to 108: the channel plug-in shape (check, read, send, answer) with everything else shared above it; the text carrier moved onto it; a WhatsApp plug-in tested against a fake provider, with the provider's 24 hour reply rule; delivery status on each message; pictures in and out of texts through signed links; `docs/texting.md`, `examples/text-desk/`, `docs/use-cases/repair.md`, `docs/blog/stop-means-stop.md`. Proof: `tests/channels.test.ts`, `tests/example-text-desk.test.ts`. **May is complete.**
 - June tasks 109 to 113, 119, 120: actions in other systems as typed proposals that run only on a person's yes, once (order lookup, refund, change of contact details, a builder's own action); a signed connector to an outside system; a lookup proposed when a customer names an order; outgoing webhooks; custom fields on customers, usable in saved replies; limits per action by sum and by count per day. Proof: `tests/actions.test.ts` (against a fake outside system).
 - June tasks 114 to 118 and 121 to 124: form filling (upload a PDF form, link its blanks once, fill from the ticket with no model call and a report of where each value came from, blanks with no value left blank and listed, the filled form attached to a draft that waits for a yes); `docs/actions.md`; `examples/returns/` with a made-up order system that was run as a real process against the real connector; `docs/use-cases/warranty.md`; `docs/blog/form-filling-inside-a-support-reply.md`. Task 118 (Word forms through the sibling FormFill project) is closed by a line in `KNOWN_ISSUES.md`: that project is not published, so Word forms are not supported. Proof: `tests/forms.test.ts`, `tests/example-returns.test.ts`. **June is complete.**
+- July tasks 125 to 140 (analytics): honest resolution counts (confirmed, went quiet, came back, with the window set by the reader); reply and resolve times by channel, team and week as middle and nine-in-ten values; repeat contacts per customer; a tidy event export with no personal details; four analysis notebooks in Python (survival analysis and time-varying Cox with lifelines, mixed models with statsmodels, effect estimation with refutation tests with DoWhy) that **recovered all ten effects planted in made-up data**, including not reporting a placebo; topics by shared words; a label on every chart, enforced; a Reports tab; model cost from recorded token counts with no built-in prices; review of AI answers by sample. `docs/reading-support-data.md`, `docs/use-cases/churn-signals.md`, `docs/blog/silence-is-not-a-resolution.md`, `docs/analytics/report-example.md`. Proof: `tests/reports.test.ts`, `tests/analytics-notebooks.test.ts` (skipped where the Python libraries are not installed; see `analytics/README.md`). Also changed: a closing thank-you in the website chat now gets a fixed line, not a search and a hand-off. **July is complete.**
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -61,7 +64,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- July, task 125: honest resolution counts (confirmed resolved, went quiet, came back within a set number of days). Then 126 onward: reply and resolve times, repeat contacts, the event export, the analysis notebooks (survival analysis, mixed models, refutation tests), topics, the dashboard.
+- August, task 141: roles (owner, admin, agent, read-only) with a rule table and a test per role and action. Then 142 onward: single sign-on, two-step sign-in, audit export with a tamper check, retention, delete and export a person, hiding personal data from the model, session rules, encrypted keys, the security review.
 
 ## Skipped because they need a key, a carrier or the owner
 
@@ -73,6 +76,8 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
   - actions (109 to 113): run against a fake outside system only; no real shop or billing system has been connected;
   - form filling (114 to 117): proven on a form built for the tests, not on real-world forms;
   - Word forms (118): not built; the sibling FormFill project it was to come from is not published;
+  - the analysis notebooks (129 to 132): run on made-up data with planted effects, never on real support data; they need Python libraries that are not part of `npm install`;
+  - model cost (136): token counts are read from a fake model server's replies; no real bill has been compared;
   - the WhatsApp plug-in (99): written from the provider's published shapes and run against a fake provider only.
 
 ## Notes for whoever continues

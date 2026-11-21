@@ -50,7 +50,7 @@ export async function markJunk(staff: Staff, conversationId: number, junk: boole
 export async function makeSummary(staff: Staff, conversationId: number): Promise<{ ok: boolean; why?: string; summary?: string; by?: string }> {
   const rows = await withAccount(staff.accountId, async (q) => ((await q.query(`SELECT 1 FROM conversations WHERE id = $1`, [conversationId])).rows.length ? messagesOf(q, conversationId) : null));
   if (!rows) return { ok: false, why: "There is no such conversation." };
-  const out = await summarise(staff.accountName, rows.filter((r) => r.sender !== "system").map((r) => ({ sender: r.sender as string, body: r.body as string })));
+  const out = await summarise(staff.accountName, rows.filter((r) => r.sender !== "system").map((r) => ({ sender: r.sender as string, body: r.body as string })), { accountId: staff.accountId, conversationId, kind: "summary" });
   await withAccount(staff.accountId, async (q) => {
     await q.query(`UPDATE conversations SET summary = $2, summary_at = now() WHERE id = $1`, [conversationId, out.text]);
     await auditIn(q, staff.accountId, { kind: "model" }, "summary_made", conversationId, { by: out.by, askedBy: staff.userId });

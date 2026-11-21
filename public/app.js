@@ -1,3 +1,4 @@
+import { renderChart } from "/chart.js";
 // The inbox screen. Plain JavaScript, no build step. Text from customers is always put on the page with
 // textContent, never as HTML.
 const $ = (s) => document.querySelector(s);
@@ -47,7 +48,7 @@ $("#signout").addEventListener("click", async () => { await api("/api/logout", {
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
   for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t === b);
   for (const m of document.querySelectorAll("main")) m.hidden = m.id !== `tab-${b.dataset.tab}`;
-  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList, customers: loadCustomers })[b.dataset.tab]().catch((e) => alert(e.message));
+  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => alert(e.message));
 });
 
 const TARGET = { met: "met", ok: "on time", warning: "close", missed: "missed" };
@@ -392,7 +393,7 @@ document.addEventListener("keydown", async (e) => {
   const tab = (name) => document.querySelector(`.tab[data-tab="${name}"]`).click();
   if (Date.now() - gPressed < 1500) {
     gPressed = 0;
-    const to = { c: "conversations", u: "customers", k: "knowledge", s: "sent", a: "audit" }[e.key];
+    const to = { c: "conversations", u: "customers", k: "knowledge", s: "sent", a: "audit", r: "reports" }[e.key];
     if (to) { e.preventDefault(); tab(to); }
     return;
   }
@@ -419,6 +420,37 @@ document.addEventListener("keydown", async (e) => {
   }[e.key];
   if (onTicket) { e.preventDefault(); await onTicket(); }
 });
+
+const day = (d) => d.toISOString().slice(0, 10);
+async function loadReports() {
+  if (!$("#r-to").value) { $("#r-to").value = day(new Date(Date.now() + 86400000)); $("#r-from").value = day(new Date(Date.now() - 90 * 86400000)); }
+  const q = `from=${$("#r-from").value}&to=${$("#r-to").value}&comeBackDays=${$("#r-days").value || 7}`;
+  $("#r-export").href = `/api/desk/export/events.csv?from=${$("#r-from").value}&to=${$("#r-to").value}`;
+  const r = await api(`/api/desk/reports?${q}`), x = r.resolution;
+  const tile = (value, text) => el("div", { class: "tile" }, el("b", { text: value }), el("span", { text }));
+  $("#report-tiles").replaceChildren(
+    tile(x.tickets, "tickets in this period"), tile(x.confirmed, "the customer confirmed it was solved"), tile(x.wentQuiet, "went quiet after our answer (not the same as happy)"),
+    tile(x.cameBack, `came back within ${x.comeBackDays} days of being solved`), tile(x.open, "still open"), tile(x.aiOnlyWentQuiet, "answered by the AI alone, then silence"),
+    tile(`${r.repeat.within30Days} of ${r.repeat.customers}`, "customers contacted us twice within 30 days"),
+    tile(r.cost.total.cost != null ? r.cost.total.cost : `${r.cost.total.inputTokens + r.cost.total.outputTokens}`, r.cost.total.cost != null ? `model cost, at your own prices (${r.cost.total.calls} calls)` : `model tokens used (${r.cost.total.calls} calls). Set your prices to see cost`));
+  // The chart markup is built by chart.js, which escapes every word and refuses a chart with no label.
+  const charts = $("#report-charts"); charts.replaceChildren();
+  for (const c of r.charts) { const box = el("div", {}); try { box.innerHTML = renderChart(c, r.labels); } catch (e) { box.append(el("p", { class: "notice", text: e.message })); } charts.append(box); }
+  const table = (title, head, rows) => el("div", {}, el("strong", { text: title }), el("table", {}, el("thead", {}, el("tr", {}, head.map((h) => el("th", { text: h })))), el("tbody", {}, rows.map((row) => el("tr", {}, row.map((v) => el("td", { text: v == null ? "" : v })))))));
+  const times = (rows) => rows.map((w) => [w.group, w.tickets, w.replied, w.medianFirstReplyMinutes, w.p90FirstReplyMinutes, w.solved, w.medianResolveMinutes, w.p90ResolveMinutes]);
+  const head = ["", "Tickets", "Replied", "First reply, middle (min)", "First reply, nine in ten (min)", "Solved", "To solve, middle (min)", "To solve, nine in ten (min)"];
+  $("#report-tables").replaceChildren(table("By week", head, times(r.tables.byWeek)), table("By channel", head, times(r.tables.byChannel)), table("By team", head, times(r.tables.byTeam)),
+    table("Model use by month", ["Month", "Calls", "Tokens in", "Tokens out", "Cost"], r.cost.byMonth.map((m) => [m.month, m.calls, m.inputTokens, m.outputTokens, m.cost == null ? "prices not set" : m.cost])));
+  const rv = await api("/api/desk/review-samples");
+  $("#report-review").replaceChildren(
+    el("div", { class: "row" }, el("button", { text: "Pick 10 answers to review", onclick: async () => { const out = await api("/api/desk/review-samples", { count: 10 }); if (!out.added) alert("There are no AI answers left that nobody has reviewed."); await loadReports(); } }),
+      el("span", { class: "muted", text: rv.scores.length ? rv.scores.map((s) => `Week of ${s.week}: ${s.right} of ${s.reviewed} right`).join(" · ") : "Nothing reviewed yet." })),
+    rv.samples.map((s) => el("div", { class: "article" }, el("div", {}, el("strong", { text: "Asked: " }), s.question), el("div", {}, el("strong", { text: "The AI answered: " }), s.answer),
+      s.article_title && el("div", { class: "muted small", text: `From the article: ${s.article_title}` }),
+      el("div", { class: "row", style: "margin-top:6px" }, el("button", { text: "Right", onclick: async () => { await api(`/api/desk/review-samples/${s.id}`, { verdict: "right" }); await loadReports(); } }),
+        el("button", { class: "danger", text: "Wrong", onclick: async () => { const note = prompt("What was wrong with it?"); if (note === null) return; await api(`/api/desk/review-samples/${s.id}`, { verdict: "wrong", note }); await loadReports(); } })))));
+}
+$("#report-period").addEventListener("submit", (e) => { e.preventDefault(); loadReports().catch((err) => alert(err.message)); });
 
 async function loadSent() {
   const { outbox } = await api("/api/desk/outbox");

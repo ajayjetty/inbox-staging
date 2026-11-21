@@ -3,3 +3,6 @@ node_modules
 data/
 *.log
 .DS_Store
+analytics/.venv/
+analytics/out/
+__pycache__/

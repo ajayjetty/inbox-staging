@@ -151,22 +151,22 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## July 2027: Analytics over time (125 to 140)
 
-- [ ] 125. [code] Honest resolution counts: confirmed resolved, went quiet, came back within a set number of days. Proof: test on made-up data with a known answer.
-- [ ] 126. [code] First reply time and time to resolution, by channel, team and week. Proof: test.
-- [ ] 127. [code] Repeat contacts per customer over time. Proof: test.
-- [ ] 128. [code] Export of the event log in a tidy long format for analysis tools. Proof: test of the file shape.
-- [ ] 129. [code] `analytics/` notebook: time to resolution with open tickets treated as not finished yet (survival analysis). Proof: runs on demo data; a known made-up effect is recovered.
-- [ ] 130. [code] `analytics/` notebook: what moves with time to churn, with drivers that change over time. Proof: same.
-- [ ] 131. [code] `analytics/` notebook: is a customer's contact rate rising against their own baseline (mixed models). Proof: same.
-- [ ] 132. [code] `analytics/` notebook: did a new article reduce repeat contacts, with refutation tests. Proof: same, and a made-up "no effect" case is not reported as an effect.
-- [ ] 133. [code] Topics people write about, per account, from clustering. Proof: test on demo data with planted topics.
-- [ ] 134. [code] Every chart carries a label: "counts", "moves together, not proven cause" or "tested for cause, see notes". Proof: test that a chart with no label fails to render.
-- [ ] 135. [code] Dashboard screen with the counts and trends. Proof: manual walk.
-- [ ] 136. [code] Model cost per conversation and per month, from recorded token counts. Proof: test.
-- [ ] 137. [code] AI answer review: sampled answers scored by a person, tracked over time. Proof: test.
-- [ ] 138. [docs] Guide: "Reading support data without fooling yourself". Proof: file with the sources from the research.
-- [ ] 139. [use case] Enterprise angle: a subscription company looking for churn signals in support history. Proof: `docs/use-cases/churn-signals.md`.
-- [ ] 140. [blog] Draft: "Silence is not a resolution". Proof: draft.
+- [x] 125. [code] Honest resolution counts: confirmed resolved, went quiet, came back within a set number of days. Proof: test on made-up data with a known answer.
+- [x] 126. [code] First reply time and time to resolution, by channel, team and week. Proof: test.
+- [x] 127. [code] Repeat contacts per customer over time. Proof: test.
+- [x] 128. [code] Export of the event log in a tidy long format for analysis tools. Proof: test of the file shape.
+- [x] 129. [code] `analytics/` notebook: time to resolution with open tickets treated as not finished yet (survival analysis). Proof: runs on demo data; a known made-up effect is recovered.
+- [x] 130. [code] `analytics/` notebook: what moves with time to churn, with drivers that change over time. Proof: same.
+- [x] 131. [code] `analytics/` notebook: is a customer's contact rate rising against their own baseline (mixed models). Proof: same.
+- [x] 132. [code] `analytics/` notebook: did a new article reduce repeat contacts, with refutation tests. Proof: same, and a made-up "no effect" case is not reported as an effect.
+- [x] 133. [code] Topics people write about, per account, from clustering. Proof: test on demo data with planted topics.
+- [x] 134. [code] Every chart carries a label: "counts", "moves together, not proven cause" or "tested for cause, see notes". Proof: test that a chart with no label fails to render.
+- [x] 135. [code] Dashboard screen with the counts and trends. Proof: manual walk.
+- [x] 136. [code] Model cost per conversation and per month, from recorded token counts. Proof: test.
+- [x] 137. [code] AI answer review: sampled answers scored by a person, tracked over time. Proof: test.
+- [x] 138. [docs] Guide: "Reading support data without fooling yourself". Proof: file with the sources from the research.
+- [x] 139. [use case] Enterprise angle: a subscription company looking for churn signals in support history. Proof: `docs/use-cases/churn-signals.md`.
+- [x] 140. [blog] Draft: "Silence is not a resolution". Proof: draft.
 
 ## August 2027: Enterprise controls (141 to 156)
 

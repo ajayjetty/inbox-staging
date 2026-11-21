@@ -19,7 +19,8 @@ import { rulesOf, saveRules } from "./rules";
 import { listRules, listTeams, ruleLog, saveRule, saveTeam, setTicketTeam } from "./routing";
 import { saveSettings, settingsOf } from "./settings";
 import { acceptSuggestion, dismissSuggestion } from "./suggest";
-import { articleFromTicket, closeReview, gaps, listReviews, markWrong } from "./reviews";
+import { articleFromTicket, closeReview, gaps, listReviews, listSamples, markWrong, sampleAnswers, sampleScores, scoreSample } from "./reviews";
+import { dashboard, eventExport, repeatContacts, ticketFacts, timesBy } from "./analytics";
 import { makeSummary, markJunk, nowViewing, snooze } from "./workflow";
 import { addNote, assign, fillSavedReply, listSavedReplies, saveSavedReply, searchConversations, setPriority, setStatus, tag, teamOf, ticketExtras } from "./tickets";
 import { makeDraft } from "./answerer";
@@ -209,6 +210,15 @@ export function registerApi(app: Express): void {
     res.set("Content-Security-Policy", "default-src 'none'; sandbox");
     res.send(Buffer.from(f.content));
   }));
+  // Reports. A period is `from` and `to` as dates; left out, it is the last 90 days.
+  const period = (req: Request) => { const to = req.query.to ? new Date(String(req.query.to)) : new Date(Date.now() + 86400_000), from = req.query.from ? new Date(String(req.query.from)) : new Date(to.getTime() - 91 * 86400_000); return Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to ? null : { from, to }; };
+  app.get("/api/desk/reports", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); res.json({ ...(await dashboard(req.staff.accountId, p.from, p.to, Math.max(1, Math.min(60, Number(req.query.comeBackDays) || 7)))), review: await sampleScores(req.staff) }); }));
+  app.get("/api/desk/reports/times", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); const by = req.query.by === "team" ? "team" : req.query.by === "week" ? "week" : "channel"; res.json({ by, rows: await withAccount(req.staff.accountId, async (q) => timesBy(await ticketFacts(q, p.from, p.to), by, new Map((await q.query<{ id: number; name: string }>(`SELECT id, name FROM teams`)).rows.map((t) => [t.id, t.name])))) }); }));
+  app.get("/api/desk/reports/repeat-contacts", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); res.json(await withAccount(req.staff.accountId, (q) => repeatContacts(q, p.from, p.to))); }));
+  app.get("/api/desk/export/events.csv", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); res.set("Content-Type", "text/csv; charset=utf-8").set("Content-Disposition", 'attachment; filename="inbox-events.csv"').send(await withAccount(req.staff.accountId, (q) => eventExport(q, p.from, p.to))); }));
+  app.get("/api/desk/review-samples", wrap(async (req, res) => res.json({ samples: await listSamples(req.staff), scores: await sampleScores(req.staff) })));
+  app.post("/api/desk/review-samples", wrap(async (req, res) => res.json(await sampleAnswers(req.staff, req.body?.count))));
+  app.post("/api/desk/review-samples/:id", wrap(async (req, res) => res.json(await scoreSample(req.staff, idOf(req), String(req.body?.verdict ?? ""), String(req.body?.note ?? "")))));
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
   app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));
   app.get("/api/desk/alerts", wrap(async (req, res) => res.json({ alerts: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, kind, body, conversation_id, seen, created_at FROM alerts ORDER BY id DESC LIMIT 50`))).rows })));

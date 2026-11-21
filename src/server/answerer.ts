@@ -53,10 +53,10 @@ export async function unsupportedSentences(accountId: number, answer: string, pa
  * answer, it is checked against the passages in code: a website chat answer with an unsupported sentence is replaced
  * by "I do not know"; a draft keeps its words but lists the unsupported sentences for the person who reads it.
  */
-export async function answerFrom(account: { id: number; name: string }, kind: "chat" | "draft", question: string, history: Array<{ role: "user" | "assistant"; content: string }>, passages: Passage[], customerName?: string | null): Promise<Found> {
+export async function answerFrom(account: { id: number; name: string }, kind: "chat" | "draft", question: string, history: Array<{ role: "user" | "assistant"; content: string }>, passages: Passage[], customerName?: string | null, conversationId?: number | null): Promise<Found> {
   const rules = await rulesOf(account.id);
   const good = (await withMeaning(account.id, question, passages)).filter((p) => p.score >= MIN_SCORE);
-  const ask = { business: account.name, kind, question, history, passages: good.map((p) => ({ title: p.title, passage: p.passage })), customerName, tone: rules.tone, neverSay: rules.neverSay };
+  const ask = { business: account.name, kind, question, history, passages: good.map((p) => ({ title: p.title, passage: p.passage })), customerName, tone: rules.tone, neverSay: rules.neverSay, meter: { accountId: account.id, conversationId: conversationId ?? null, kind } };
   const answer = await askModel(ask);
   if (!answer.knew) return { answer, source: null };
   const dontKnow = (): ModelAnswer => ({ ...standIn({ ...ask, passages: [] }), by: answer.by });
@@ -85,7 +85,7 @@ export async function makeDraft(account: { id: number; name: string }, conversat
   });
   if (!ctx) return null;
   // The model is asked outside any transaction, so a slow model never holds the database.
-  const found = await answerFrom(account, "draft", ctx.question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), ctx.passages, ctx.c.visitor_name);
+  const found = await answerFrom(account, "draft", ctx.question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), ctx.passages, ctx.c.visitor_name, conversationId);
   return withAccount(account.id, async (q) => {
     await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' AND made_by = 'model'`, [conversationId]);
     const id = (await q.query<{ id: number }>(

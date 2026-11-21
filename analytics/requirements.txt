@@ -1,0 +1,6 @@
+# The analysis notebooks. These are for studying exported desk data; the desk itself does not need Python.
+lifelines
+statsmodels
+dowhy
+pandas
+numpy

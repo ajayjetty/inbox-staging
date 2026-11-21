@@ -92,6 +92,16 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 56 | Press **Action**, choose the refund, give the order, a sum and a reason; approve it; approve it again | Done once. The second time: already done. The order system's terminal shows one refund |
 | 57 | Propose a refund over the limit | Refused before it is proposed, with the limit named |
 
+## Reports (added with the July tasks)
+
+| # | Do this | You should see |
+|---|---|---|
+| 58 | Reply to and solve two or three email tickets, then open the **Reports** tab | Tiles: tickets, confirmed, went quiet, came back, still open, and "answered by the AI alone, then silence" |
+| 59 | Look at the top right of each chart | One of three labels: Counts; Moves together, not proven cause; Tested for cause, see notes |
+| 60 | Press "Download the event log (CSV)" | A file with the columns ticket_id, customer_id, channel, team_id, event, at, value, and no names, emails or message text |
+| 61 | Press "Pick 10 answers to review", mark one Right and one Wrong | "Week of ...: 1 of 2 right". The wrong one is on the Knowledge tab under "Answers marked as wrong" |
+| 62 | Optional, needs Python: follow `analytics/README.md` | "10 of 10 planted effects recovered" |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48, 50 and 52 to 57 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script), and steps 58 and 59 (seen in a screenshot). Step 62 was run in a terminal. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48, 50, 52 to 57, 60 and 61 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

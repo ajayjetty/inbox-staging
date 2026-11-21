@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-const SKIP_DIRS = new Set(["node_modules", ".git", "data"]);
+const SKIP_DIRS = new Set(["node_modules", ".git", "data", ".venv", "__pycache__"]);
 const TEXT = /\.(ts|mts|js|mjs|json|md|html|css|sql|yml|yaml|txt|example)$|^(LICENSE|\.gitignore|\.env\.example)$/;
 // Names kept for examples and tests by the internet's own rules: example.com, example.org, example.net and anything ending in .example.
 const ALLOWED_MAIL = /@([a-z0-9-]+\.)*(example\.(com|org|net)|[a-z0-9-]+\.example|mail\.com)$/i;
