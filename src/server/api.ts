@@ -1,7 +1,10 @@
 /** The staff API: everything the inbox screen calls. Every address here needs a signed-in person. */
 import type { Express, Request, Response } from "express";
 import { audit, auditFor } from "./audit";
-import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } from "./auth";
+import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed } from "./auth";
+import { ROLE_LABEL, ROLES, RULES, type Role } from "./roles";
+import { addPerson, changePerson, listPeople, saveSessionRules, sessionRules, signOutPerson, twoStepConfirm, twoStepDisable, twoStepStart } from "./people";
+import { saveSso, ssoFinish, ssoOf, ssoStart } from "./sso";
 import { sys, withAccount } from "./db";
 import { approveAndSend, discardDraft, readConversation, replyAsPerson, saveSignature, signatureIn, takeOver, undoSend, type SendOptions } from "./desk";
 import { listMailboxes, pollMailbox, saveMailbox } from "./mailbox";
@@ -31,7 +34,8 @@ import { listArticles, restoreVersion, saveArticle, versionsOf } from "./knowled
 import { fromUrl, importArticle, MAX_IMPORT_BYTES, readFile } from "./imports";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
-const loginLimiter = makeLimiter(LIMITS.login);
+/** Exported so tests that sign in many times can clear it. */
+export const loginLimiter = makeLimiter(LIMITS.login);
 const chatKeyOf = async (accountId: number): Promise<string> => (await sys((q) => q.query<{ chat_key: string }>(`SELECT chat_key FROM accounts WHERE id = $1`, [accountId]))).rows[0]?.chat_key ?? "";
 const idOf = (req: Request): number => Number(req.params.id);
 const wrap = (fn: (req: Authed, res: Response) => Promise<unknown>) => (req: Request, res: Response) => {
@@ -39,13 +43,16 @@ const wrap = (fn: (req: Authed, res: Response) => Promise<unknown>) => (req: Req
 };
 
 export function registerApi(app: Express): void {
+  const cookieFor = (token: string) => `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${ENV.publicUrl.startsWith("https") ? "; Secure" : ""}`;
   app.post("/api/login", async (req, res) => {
     try {
       if (req.headers["x-inbox"] !== "1") return res.status(403).json({ error: "This request did not come from the app." });
       if (!loginLimiter.allow(req.ip ?? "unknown", 0)) return res.status(429).json({ error: "Too many tries. Please wait a few minutes." });
-      const got = await signIn(String(req.body?.email ?? ""), String(req.body?.password ?? ""));
+      const got = await signIn(String(req.body?.email ?? ""), String(req.body?.password ?? ""), typeof req.body?.code === "string" ? req.body.code : undefined, ipOfRequest(req));
       if (!got) return res.status(401).json({ error: "That email and password do not match." });
-      res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(got.token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${ENV.publicUrl.startsWith("https") ? "; Secure" : ""}`);
+      if ("refused" in got) return res.status(403).json({ error: got.refused });
+      if ("needCode" in got) return res.status(401).json({ error: req.body?.code ? "That code is not right." : "Type the code from your authenticator app.", needCode: true });
+      res.setHeader("Set-Cookie", cookieFor(got.token));
       await audit(got.staff.accountId, { kind: "person", userId: got.staff.userId }, "signed_in", null, {});
       res.json({ name: got.staff.name, account: got.staff.accountName });
     } catch (e) { console.error("[login]", (e as Error)?.message); res.status(500).json({ error: "Something went wrong." }); }
@@ -55,18 +62,48 @@ export function registerApi(app: Express): void {
     res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
     res.json({ ok: true });
   });
+  // Single sign-on. Start gives the address to send the browser to; the callback is where the sign-in system sends it back.
+  app.post("/api/sso/start", async (req, res) => {
+    try {
+      if (!loginLimiter.allow(`sso:${req.ip ?? "unknown"}`, 0)) return res.status(429).json({ error: "Too many tries. Please wait a few minutes." });
+      const out = await ssoStart(String(req.body?.email ?? ""));
+      "url" in out ? res.json(out) : res.status(404).json({ error: out.why });
+    } catch (e) { console.error("[sso]", (e as Error)?.message); res.status(500).json({ error: "Something went wrong." }); }
+  });
+  app.get("/api/sso/callback", async (req, res) => {
+    const page = (text: string) => res.status(400).set("Content-Type", "text/html; charset=utf-8").set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'").send(`<!doctype html><meta charset="utf-8"><title>Sign-in</title><body style="font:16px system-ui;max-width:420px;margin:15vh auto;padding:0 16px"><h1 style="font-size:22px">You were not signed in</h1><p>${text.replace(/[<>&]/g, "")}</p><p><a href="/">Back to sign-in</a></p>`);
+    try {
+      const out = await ssoFinish(String(req.query.code ?? ""), String(req.query.state ?? ""), ipOfRequest(req));
+      if ("why" in out) return page(out.why);
+      res.setHeader("Set-Cookie", cookieFor(out.token));
+      res.redirect(302, "/");
+    } catch (e) { console.error("[sso]", (e as Error)?.message); page("Something went wrong."); }
+  });
   app.get("/api/me", async (req, res) => {
-    const staff = await staffOf(cookieOf(req)).catch(() => null);
+    const staff = await staffOf(cookieOf(req), ipOfRequest(req)).catch(() => null);
     if (!staff) return res.status(401).json({ error: "Please sign in." });
     const acct = { id: staff.accountId, name: staff.accountName };
     res.json({
-      name: staff.name, email: staff.email, account: staff.accountName, textLine: staff.textLine, chatKey: await chatKeyOf(staff.accountId),
+      name: staff.name, email: staff.email, role: staff.role, roleLabel: ROLE_LABEL[staff.role as Role] ?? staff.role, account: staff.accountName, textLine: staff.textLine, chatKey: await chatKeyOf(staff.accountId),
       forwardingAddress: inboxAddressFor(acct), model: modelName(),
       sending: ENV.liveSend ? "live" : "catcher (nothing leaves this machine)",
     });
   });
 
   app.use("/api/desk", needStaff);
+  // People, roles and sign-in rules. The rule table in roles.ts keeps these to owners.
+  app.get("/api/desk/people", wrap(async (req, res) => res.json({ people: await listPeople(req.staff), roles: ROLES.map((r) => ({ role: r, label: ROLE_LABEL[r] })), rules: RULES.map(([method, , needs, what]) => ({ method, needs, what })) })));
+  app.post("/api/desk/people", wrap(async (req, res) => res.json(await addPerson(req.staff, req.body ?? {}))));
+  app.post("/api/desk/people/:id", wrap(async (req, res) => res.json(await changePerson(req.staff, idOf(req), { role: req.body?.role, active: req.body?.active }))));
+  app.post("/api/desk/people/:id/sign-out", wrap(async (req, res) => res.json(await signOutPerson(req.staff, idOf(req)))));
+  app.get("/api/desk/session-rules", wrap(async (req, res) => res.json(await sessionRules(req.staff))));
+  app.post("/api/desk/session-rules", wrap(async (req, res) => res.json(await saveSessionRules(req.staff, req.body ?? {}, ipOfRequest(req)))));
+  app.get("/api/desk/sso", wrap(async (req, res) => res.json(await ssoOf(req.staff))));
+  app.post("/api/desk/sso", wrap(async (req, res) => res.json(await saveSso(req.staff, req.body ?? {}))));
+  app.post("/api/desk/two-step/start", wrap(async (req, res) => res.json(await twoStepStart(req.staff))));
+  app.post("/api/desk/two-step/confirm", wrap(async (req, res) => res.json(await twoStepConfirm(req.staff, String(req.body?.code ?? "")))));
+  app.post("/api/desk/two-step/disable", wrap(async (req, res) => res.json(await twoStepDisable(req.staff, String(req.body?.code ?? "")))));
+  app.post("/api/desk/sign-out-everywhere", wrap(async (req, res) => res.json(await signOutPerson(req.staff, req.staff.userId))));
   app.get("/api/desk/conversations", wrap(async (req, res) => {
     const s = (k: string) => (typeof req.query[k] === "string" ? (req.query[k] as string) : undefined);
     const view = s("view");

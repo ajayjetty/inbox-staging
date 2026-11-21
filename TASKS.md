@@ -170,15 +170,15 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## August 2027: Enterprise controls (141 to 156)
 
-- [ ] 141. [code] Roles: owner, admin, agent, read-only, with a rule table. Proof: a test per role and action.
-- [ ] 142. [code] Single sign-on by OpenID Connect. Proof: test with a local identity server.
-- [ ] 143. [code] Two-step sign-in. Proof: test.
+- [x] 141. [code] Roles: owner, admin, agent, read-only, with a rule table. Proof: a test per role and action.
+- [x] 142. [code] Single sign-on by OpenID Connect. Proof: test with a local identity server.
+- [x] 143. [code] Two-step sign-in. Proof: test.
 - [ ] 144. [code] Audit trail export and a tamper check (each row carries the hash of the one before). Proof: test that a changed row is detected.
 - [ ] 145. [code] Retention rules: delete conversations after a set time. Proof: fake-clock test.
 - [ ] 146. [code] Delete a person on request, across all tables, with a receipt. Proof: test that nothing remains.
 - [ ] 147. [code] Export a person's data on request. Proof: test.
 - [ ] 148. [code] Hide personal data (card numbers, ids) before text goes to the model, and in stored text. Proof: test set.
-- [ ] 149. [code] Session rules: time-out, sign out everywhere, allowed networks. Proof: test.
+- [x] 149. [code] Session rules: time-out, sign out everywhere, allowed networks. Proof: test.
 - [ ] 150. [code] Keys for outside services stored encrypted, never shown again. Proof: test.
 - [ ] 151. [test] A written threat model and a security review of every public address. Proof: `docs/security/review.md` with findings and fixes.
 - [ ] 152. [test] The wall test extended to every new table; a new table without row rules fails the build. Proof: test.

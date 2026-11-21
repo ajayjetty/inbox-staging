@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 357 tests, no key, no network, 2 workers at most
+npm test            # 413 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -38,6 +38,7 @@ Stop the demo with Ctrl+C.
 - June tasks 109 to 113, 119, 120: actions in other systems as typed proposals that run only on a person's yes, once (order lookup, refund, change of contact details, a builder's own action); a signed connector to an outside system; a lookup proposed when a customer names an order; outgoing webhooks; custom fields on customers, usable in saved replies; limits per action by sum and by count per day. Proof: `tests/actions.test.ts` (against a fake outside system).
 - June tasks 114 to 118 and 121 to 124: form filling (upload a PDF form, link its blanks once, fill from the ticket with no model call and a report of where each value came from, blanks with no value left blank and listed, the filled form attached to a draft that waits for a yes); `docs/actions.md`; `examples/returns/` with a made-up order system that was run as a real process against the real connector; `docs/use-cases/warranty.md`; `docs/blog/form-filling-inside-a-support-reply.md`. Task 118 (Word forms through the sibling FormFill project) is closed by a line in `KNOWN_ISSUES.md`: that project is not published, so Word forms are not supported. Proof: `tests/forms.test.ts`, `tests/example-returns.test.ts`. **June is complete.**
 - July tasks 125 to 140 (analytics): honest resolution counts (confirmed, went quiet, came back, with the window set by the reader); reply and resolve times by channel, team and week as middle and nine-in-ten values; repeat contacts per customer; a tidy event export with no personal details; four analysis notebooks in Python (survival analysis and time-varying Cox with lifelines, mixed models with statsmodels, effect estimation with refutation tests with DoWhy) that **recovered all ten effects planted in made-up data**, including not reporting a placebo; topics by shared words; a label on every chart, enforced; a Reports tab; model cost from recorded token counts with no built-in prices; review of AI answers by sample. `docs/reading-support-data.md`, `docs/use-cases/churn-signals.md`, `docs/blog/silence-is-not-a-resolution.md`, `docs/analytics/report-example.md`. Proof: `tests/reports.test.ts`, `tests/analytics-notebooks.test.ts` (skipped where the Python libraries are not installed; see `analytics/README.md`). Also changed: a closing thank-you in the website chat now gets a fixed line, not a search and a hand-off. **July is complete.**
+- August tasks 141, 142, 143, 149: four roles with one rule table (an address with no rule is refused for everyone; a test checks every address has one, and a 31-row matrix checks each role); people on an account; two-step sign-in with standard codes and one-time recovery codes; single sign-on by OpenID Connect, tested against a local identity server including eleven kinds of forged or misdirected sign-in; idle time-out, sign out everywhere, allowed networks. Proof: `tests/roles.test.ts`. No screen for people, two-step sign-in or single sign-on yet (API only).
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -64,7 +65,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- August, task 141: roles (owner, admin, agent, read-only) with a rule table and a test per role and action. Then 142 onward: single sign-on, two-step sign-in, audit export with a tamper check, retention, delete and export a person, hiding personal data from the model, session rules, encrypted keys, the security review.
+- August, task 144: audit export with a tamper check (each row carries the hash of the one before). Then 145 to 148 (retention, delete a person, export a person, hiding personal data from the model), 150, 152, then screens for the August features, then 151 and 153 to 156.
 
 ## Skipped because they need a key, a carrier or the owner
 
@@ -78,6 +79,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
   - Word forms (118): not built; the sibling FormFill project it was to come from is not published;
   - the analysis notebooks (129 to 132): run on made-up data with planted effects, never on real support data; they need Python libraries that are not part of `npm install`;
   - model cost (136): token counts are read from a fake model server's replies; no real bill has been compared;
+  - single sign-on (142): proven against a local identity server written for the tests, not against a real identity provider;
   - the WhatsApp plug-in (99): written from the provider's published shapes and run against a fake provider only.
 
 ## Notes for whoever continues

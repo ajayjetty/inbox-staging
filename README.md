@@ -64,6 +64,7 @@ One file. Copy `.env.example` to `.env`.
 | Form filling from the ticket, with no model call | `src/server/forms.ts` |
 | Reports: honest resolution counts, times, repeat contacts, topics, model cost | `src/server/analytics.ts`, `public/chart.js` |
 | Analysis notebooks (Python, optional) | `analytics/` |
+| Roles, people, two-step sign-in, single sign-on, session rules | `src/server/roles.ts`, `src/server/people.ts`, `src/server/totp.ts`, `src/server/sso.ts`, `src/server/auth.ts` |
 | Audit trail | `src/server/audit.ts` |
 | Inbox screen and website chat script | `public/` |
 
@@ -75,7 +76,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-357 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+413 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 

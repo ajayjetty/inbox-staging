@@ -30,12 +30,35 @@ CREATE TABLE IF NOT EXISTS users (
   email text NOT NULL UNIQUE,
   name text NOT NULL,
   password_hash text NOT NULL,
-  role text NOT NULL DEFAULT 'owner'
+  role text NOT NULL DEFAULT 'owner' CHECK (role IN ('owner','admin','agent','read_only')),
+  active boolean NOT NULL DEFAULT true,
+  totp_secret_enc text,
+  totp_enabled boolean NOT NULL DEFAULT false,
+  totp_last_step bigint,
+  recovery_hashes text[] NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash text PRIMARY KEY,
   user_id int NOT NULL REFERENCES users(id),
   account_id int NOT NULL REFERENCES accounts(id),
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now(),
+  ip text
+);
+CREATE TABLE IF NOT EXISTS sso_configs (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL UNIQUE REFERENCES accounts(id),
+  issuer text NOT NULL,
+  client_id text NOT NULL,
+  client_secret_enc text NOT NULL,
+  required boolean NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS sso_states (
+  state_hash text PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  nonce text NOT NULL,
+  verifier text NOT NULL,
   expires_at timestamptz NOT NULL
 );
 CREATE TABLE IF NOT EXISTS customers (
@@ -278,7 +301,10 @@ CREATE TABLE IF NOT EXISTS account_settings (
   quiet_end text,
   stop_text text,
   stop_approved_by int,
-  stop_approved_at timestamptz
+  stop_approved_at timestamptz,
+  idle_minutes int,
+  allowed_networks text[] NOT NULL DEFAULT '{}',
+  retention_days int
 );
 CREATE TABLE IF NOT EXISTS teams (
   id serial PRIMARY KEY,

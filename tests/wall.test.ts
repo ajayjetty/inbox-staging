@@ -40,7 +40,7 @@ describe("the wall between accounts", () => {
 
   it("gives the app role no way to read sign-in tables or to switch the rules off", async () => {
     const { withAccount } = await import("../src/server/db");
-    for (const table of ["users", "sessions", "accounts", "channel_lines"]) await expect(withAccount(t.accountA, (q) => q.query(`SELECT * FROM ${table}`))).rejects.toThrow(/permission denied/);
+    for (const table of ["users", "sessions", "accounts", "channel_lines", "sso_configs", "sso_states"]) await expect(withAccount(t.accountA, (q) => q.query(`SELECT * FROM ${table}`))).rejects.toThrow(/permission denied/);
     await expect(withAccount(t.accountA, (q) => q.query(`ALTER TABLE messages DISABLE ROW LEVEL SECURITY`))).rejects.toThrow();
     await expect(withAccount(t.accountA, (q) => q.query(`SET LOCAL row_security = off; SELECT * FROM messages`))).rejects.toThrow();
   });
@@ -52,7 +52,7 @@ describe("the wall between accounts", () => {
     const outside = withAccountId.filter((n) => !(WALLED_TABLES as readonly string[]).includes(n)).sort();
     // users and sessions name an account but are read only before an account is known; the app role has no access to them at all.
     // channel_lines says which account owns a line on a channel; it too is read only before an account is known.
-    expect(outside).toEqual(["channel_lines", "sessions", "users"]);
+    expect(outside).toEqual(["channel_lines", "sessions", "sso_configs", "sso_states", "users"]);
     const forced = (await sys((q) => q.query<{ relname: string }>(`SELECT relname FROM pg_class WHERE relrowsecurity AND relforcerowsecurity`))).rows.map((r) => r.relname);
     for (const table of WALLED_TABLES) expect(forced, table).toContain(table);
   });
@@ -75,7 +75,8 @@ describe("the wall between accounts", () => {
     // rules.ts: reads and writes the settings row of the one account it is given.
     // targets.ts: only the list of account ids, for the once-a-minute pass.
     // background.ts: only the list of accounts, for the timers.
-    const allowed = ["api.ts", "auth.ts", "background.ts", "inbound.ts", "rules.ts", "seed.ts", "targets.ts", "tickets.ts"];
+    // people.ts and sso.ts: the sign-in tables, always with the account named in the query.
+    const allowed = ["api.ts", "auth.ts", "background.ts", "inbound.ts", "people.ts", "rules.ts", "seed.ts", "sso.ts", "targets.ts", "tickets.ts"];
     const users = readdirSync("src/server").filter((f) => /\bsys\(/.test(readFileSync(`src/server/${f}`, "utf8"))).sort();
     expect(users).toEqual(allowed);
   });

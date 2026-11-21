@@ -83,7 +83,7 @@ describe("actions need a yes (task 109)", () => {
     const id = await ticket("act9@example.com");
     const p = await post(`/api/desk/conversations/${id}/actions`, { action: "refund", input: { order: "5512", amount: 5, reason: "test" } });
     world.calls.length = 0;
-    for (const path of [`/api/desk/actions/${p.id}/run`, `/api/desk/actions/${p.id}`, `/api/desk/conversations/${id}/actions/run`]) expect((await t.call(t.cookieA, path, {})).status, path).toBe(404);
+    for (const path of [`/api/desk/actions/${p.id}/run`, `/api/desk/actions/${p.id}`, `/api/desk/conversations/${id}/actions/run`]) expect([403, 404], path).toContain((await t.call(t.cookieA, path, {})).status); // no such address: refused by the rule table, or not found
     expect((await post(`/api/desk/actions/${p.id}/approve`, {}, t.cookieB)).ok).toBe(false);
     expect((await fetch(`${t.base}/api/desk/actions/${p.id}/approve`, { method: "POST", headers: { "x-inbox": "1" } })).status).toBe(401);
     expect(world.calls).toEqual([]);

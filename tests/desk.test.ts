@@ -102,7 +102,8 @@ describe("the audit trail", () => {
     const a = (await t.call(t.cookieA, "/api/desk/audit")).body.audit as Array<{ id: number }>;
     const b = (await t.call(t.cookieB, "/api/desk/audit")).body.audit as Array<{ id: number }>;
     expect(a.some((x) => b.some((y) => y.id === x.id))).toBe(false);
-    expect((await t.call(t.cookieA, "/api/desk/audit", { action: "sent" })).status).toBe(404);
+    // There is no address that writes to the audit trail: the rule table has no line for it.
+    expect((await t.call(t.cookieA, "/api/desk/audit", { action: "sent" })).status).toBe(403);
   });
 });
 
