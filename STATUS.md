@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 475 tests, no key, no network, 2 workers at most
+npm test            # 481 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -47,6 +47,7 @@ Stop the demo with Ctrl+C.
 - September task 161: the chat script takes options on its tag (colour with readable text, left or right, heading, greeting, labels in English, Spanish, French or German, or following the browser), and the chat also exists as a plain page with no script at `/c/<chat key>` for a link in an email or a site that allows no outside script. Walked in a browser and held by `tests/chat-options.test.ts`.
 - September task 162: a business's own server can vouch for a signed-in chat visitor with a signed token (`docs/chat-identity.md`). The desk marks that chat "Signed in as ..." and any other chat with a typed email as "not checked". A checked visitor's chat is tied to the person, and can be read only with a valid token. Twelve kinds of forged, edited, expired or wrong-account token are refused with nothing filed (`tests/chat-identity.test.ts`). The screen for making the secret was not walked in a browser.
 - September tasks 163 to 166: importers for history in the Zendesk, Intercom and Chatwoot shapes and for a mailbox file (`docs/importing.md`, `src/server/importers.ts`, made-up files in `examples/import/`). An import keeps dates, who said what, internal notes, tags and customers; it sends, drafts and alerts nothing; a second run files nothing; imported open tickets do not set off reply-time warnings. From the Setup screen (look first, then import) or by command for large files. Not run on an export from a real account of any of those products (`tests/importers.test.ts`).
+- September task 167: a JavaScript client for the public API in one file with no dependencies (`clients/js/`), with types. Every method runs against a real server in `tests/client.test.ts`, and a test checks it has a method for every address in the API description. It has no way to send. Not published to a package registry.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -73,7 +74,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- September, task 167: a small client library for JavaScript over the public API, with its own tests. Then 168 (a tool server so other AI apps can read and draft, with sending still held for a yes), 169 to 172 (guide, custom-channel example, agency use case, blog draft). Then October from task 173.
+- September, task 168: a tool server so other AI apps can read and draft in Inbox, with sending still held for a yes. Then 169 to 172 (guide, custom-channel example, agency use case, blog draft). Then October from task 173.
 
 ## Skipped because they need a key, a carrier or the owner
 

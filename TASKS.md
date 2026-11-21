@@ -199,7 +199,7 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 164. [code] Importer: a made-up export in the Intercom shape. Proof: test.
 - [x] 165. [code] Importer: a made-up export in the Chatwoot shape. Proof: test.
 - [x] 166. [code] Importer: mailbox file (mbox). Proof: test.
-- [ ] 167. [code] A small client library for JavaScript. Proof: its own tests.
+- [x] 167. [code] A small client library for JavaScript. Proof: its own tests.
 - [ ] 168. [code] A tool server so other AI apps can read and draft in Inbox, with sending still held for a yes. Proof: test.
 - [ ] 169. [docs] Guide: "Build your own product on Inbox". Proof: file.
 - [ ] 170. [example] Example: a custom channel in under 100 lines. Proof: `examples/custom-channel/` with a test.
