@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="signin" hidden>
+  <form id="signin-form" class="card">
+    <h1>Inbox</h1>
+    <p class="muted">Customer conversations from website chat, email and text. Nothing is sent without your yes.</p>
+    <label>Email <input id="email" type="email" autocomplete="username" required></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">Sign in</button>
+    <p id="signin-error" class="error" role="alert"></p>
+    <p class="muted small">Running the demo? The sign-in details are printed in the terminal where you started it.</p>
+  </form>
+</div>
+
+<div id="desk" hidden>
+  <header>
+    <strong>Inbox</strong>
+    <span id="account" class="muted"></span>
+    <nav>
+      <button data-tab="conversations" class="tab on">Conversations</button>
+      <button data-tab="knowledge" class="tab">Knowledge</button>
+      <button data-tab="sent" class="tab">Sent</button>
+      <button data-tab="audit" class="tab">Audit trail</button>
+      <button data-tab="setup" class="tab">Setup</button>
+    </nav>
+    <span class="spacer"></span>
+    <span id="mode" class="pill" title="How messages leave this install"></span>
+    <button id="signout">Sign out</button>
+  </header>
+
+  <main id="tab-conversations" class="split">
+    <aside>
+      <ul id="list" aria-label="Conversations"></ul>
+    </aside>
+    <section id="thread" aria-live="polite">
+      <p class="muted pad">Pick a conversation.</p>
+    </section>
+  </main>
+
+  <main id="tab-knowledge" hidden class="pad">
+    <h2>Knowledge</h2>
+    <p class="muted">The answerer may only say what a live article says. If no article covers a question, it says it does not know and a person is asked.</p>
+    <div id="articles"></div>
+    <form id="article-form" class="card wide">
+      <h3 id="article-form-title">New article</h3>
+      <input type="hidden" id="article-id">
+      <label>Title <input id="article-title" required maxlength="200"></label>
+      <label>Body <textarea id="article-body" rows="7" required></textarea></label>
+      <label class="row"><input type="checkbox" id="article-live" checked> Live (the answerer can use it)</label>
+      <div class="row"><button class="primary" type="submit">Save article</button><button type="button" id="article-clear">Clear</button></div>
+    </form>
+  </main>
+
+  <main id="tab-sent" hidden class="pad">
+    <h2>Sent</h2>
+    <p class="muted" id="sent-note"></p>
+    <div id="outbox"></div>
+  </main>
+
+  <main id="tab-audit" hidden class="pad">
+    <h2>Audit trail</h2>
+    <p class="muted">Every message in, every draft, every yes, every send and every refusal, with who and when.</p>
+    <table id="audit"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Conversation</th><th>Detail</th></tr></thead><tbody></tbody></table>
+  </main>
+
+  <main id="tab-setup" hidden class="pad">
+    <h2>Setup</h2>
+    <div id="setup"></div>
+  </main>
+</div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

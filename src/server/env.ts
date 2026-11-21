@@ -1,0 +1,44 @@
+/**
+ * The one place settings and the builder's own keys are read. Copy `.env.example` to `.env` and fill in what you have.
+ * With nothing set, Inbox runs with the stand-in model and the local catcher: no key, no network, nothing real is sent.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+
+function loadDotEnv(path = ".env"): void {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!m || line.trim().startsWith("#")) continue;
+    if (process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["'](.*)["']$/, "$1");
+  }
+}
+loadDotEnv();
+
+const e = (k: string): string => (process.env[k] ?? "").trim();
+
+export const ENV = {
+  get port(): number { return Number(e("PORT")) || 4100; },
+  /** Where the database files live. Empty means in memory (tests). */
+  get dataDir(): string { return e("INBOX_DATA_DIR"); },
+  /** Signs sessions, forwarding addresses and inbound mail. The demo makes one up per run if unset. */
+  get secret(): string { return e("INBOX_SECRET") || (process.env.INBOX_SECRET = randomBytes(24).toString("hex")); },
+  /** The domain of the forwarding addresses, e.g. in.example.com. */
+  get inboundEmailDomain(): string { return e("INBOUND_EMAIL_DOMAIN") || "in.example.com"; },
+  /** The model. No key means the stand-in model answers. */
+  get anthropicKey(): string { return e("ANTHROPIC_API_KEY"); },
+  get model(): string { return e("INBOX_MODEL") || "claude-haiku-5-5"; },
+  /** Text provider (Twilio shape). The token checks the signature on inbound texts. */
+  get twilioAccountSid(): string { return e("TWILIO_ACCOUNT_SID"); },
+  get twilioAuthToken(): string { return e("TWILIO_AUTH_TOKEN"); },
+  /** Mail provider (Resend shape). */
+  get resendKey(): string { return e("RESEND_API_KEY"); },
+  get fromEmail(): string { return e("INBOX_FROM_EMAIL"); },
+  /**
+   * Real sending is OFF unless this is exactly "yes" AND the provider keys are set.
+   * Off means every approved message lands in the local catcher and nothing leaves the machine.
+   */
+  get liveSend(): boolean { return e("INBOX_LIVE_SEND") === "yes"; },
+  /** The public address of this install, used to check the text provider's signature. */
+  get publicUrl(): string { return e("INBOX_PUBLIC_URL") || `http://localhost:${Number(e("PORT")) || 4100}`; },
+};

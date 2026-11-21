@@ -1,0 +1,24 @@
+/** The audit trail: who did what, and when. Written in the same transaction as the thing it records where possible. */
+import { withAccount, type Q } from "./db";
+
+export type Actor = { kind: "person"; userId: number } | { kind: "model" } | { kind: "customer" } | { kind: "system" };
+export const actorText = (a: Actor): string => (a.kind === "person" ? `person:${a.userId}` : a.kind);
+
+export type AuditAction =
+  | "message_in" | "ai_answered" | "ai_did_not_know" | "draft_made" | "draft_edited" | "draft_discarded"
+  | "yes_given" | "sent" | "send_refused" | "send_skipped_duplicate" | "send_failed"
+  | "opted_out" | "taken_over" | "handed_back" | "status_changed" | "inbound_refused" | "alert_raised"
+  | "article_saved" | "signed_in";
+
+export async function auditIn(q: Q, accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {
+  await q.query(`INSERT INTO audit (account_id, actor, action, conversation_id, detail) VALUES ($1,$2,$3,$4,$5)`,
+    [accountId, actorText(actor), action, conversationId, JSON.stringify(detail)]);
+}
+
+export async function audit(accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {
+  await withAccount(accountId, (q) => auditIn(q, accountId, actor, action, conversationId, detail));
+}
+
+export async function auditFor(accountId: number, limit = 200) {
+  return (await withAccount(accountId, (q) => q.query(`SELECT id, at, actor, action, conversation_id, detail FROM audit ORDER BY id DESC LIMIT $1`, [limit]))).rows;
+}

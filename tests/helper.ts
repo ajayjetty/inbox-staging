@@ -1,0 +1,66 @@
+/** Test set-up: a fresh in-memory database with the demo data, the server on a free port, and two signed-in people. */
+import crypto from "node:crypto";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+
+process.env.INBOX_SECRET = "test-secret";
+process.env.TWILIO_AUTH_TOKEN = "test-text-token";
+process.env.INBOX_DATA_DIR = "";
+delete process.env.ANTHROPIC_API_KEY;
+delete process.env.INBOX_LIVE_SEND;
+
+export type Booted = Awaited<ReturnType<typeof boot>>;
+
+export async function boot() {
+  const { openDb, withAccount, sys } = await import("../src/server/db");
+  const { buildApp } = await import("../src/server/app");
+  const { seedDemo, DEMO } = await import("../src/server/seed");
+  const { inboxAddressFor, signBody } = await import("../src/server/emailAddress");
+  const { textSignature, limiters } = await import("../src/server/inbound");
+  await openDb("");
+  const { accountA, accountB } = await seedDemo();
+  limiters.chat.reset(); limiters.enquiry.reset(); limiters.inbound.reset();
+  const server: Server = await new Promise((resolve) => { const s = buildApp().listen(0, "127.0.0.1", () => resolve(s)); });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  process.env.INBOX_PUBLIC_URL = base;
+
+  const signIn = async (who: { email: string; password: string }): Promise<string> => {
+    const res = await fetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify(who) });
+    if (!res.ok) throw new Error(`sign-in failed: ${res.status}`);
+    return (res.headers.get("set-cookie") ?? "").split(";")[0];
+  };
+  const cookieA = await signIn(DEMO.a.user), cookieB = await signIn(DEMO.b.user);
+  const call = async (cookie: string, path: string, body?: unknown) => {
+    const res = await fetch(`${base}${path}`, body === undefined ? { headers: { cookie } } : { method: "POST", headers: { cookie, "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
+  };
+  const pub = async (path: string, body?: unknown) => {
+    const res = await fetch(`${base}${path}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
+  };
+  const addressA = inboxAddressFor({ id: accountA, name: DEMO.a.name });
+  /** Post a mail the way a forwarder does. `sign: false` leaves the signature off; a string puts that signature on. */
+  const mailIn = async (mail: Record<string, unknown>, sign: boolean | string = true) => {
+    const raw = JSON.stringify({ to: addressA, messageId: crypto.randomUUID(), ...mail });
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    if (sign === true) headers["x-inbox-signature"] = signBody(raw); else if (typeof sign === "string") headers["x-inbox-signature"] = sign;
+    const res = await fetch(`${base}/api/inbound/email`, { method: "POST", headers, body: raw });
+    return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
+  };
+  /** Post a text the way the carrier does. */
+  const textIn = async (params: { From: string; To?: string; Body: string; MessageSid?: string }, sign: boolean | string = true) => {
+    const p: Record<string, string> = { To: DEMO.a.textLine, MessageSid: `SM${crypto.randomBytes(8).toString("hex")}`, ...params };
+    const url = `${base}/api/inbound/text`;
+    const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded" };
+    if (sign === true) headers["x-twilio-signature"] = textSignature(url, p, "test-text-token"); else if (typeof sign === "string") headers["x-twilio-signature"] = sign;
+    const res = await fetch(url, { method: "POST", headers, body: new URLSearchParams(p).toString() });
+    return { status: res.status, text: await res.text() };
+  };
+  const rowsA = async <T = any>(sql: string, params: unknown[] = []): Promise<T[]> => (await withAccount(accountA, (q) => q.query<T>(sql, params))).rows;
+  const rowsB = async <T = any>(sql: string, params: unknown[] = []): Promise<T[]> => (await withAccount(accountB, (q) => q.query<T>(sql, params))).rows;
+  const auditA = async (action: string) => rowsA(`SELECT * FROM audit WHERE action = $1 ORDER BY id`, [action]);
+  const waitingDraft = async (conversationId: number) => (await rowsA(`SELECT * FROM drafts WHERE conversation_id = $1 AND status = 'waiting' ORDER BY id DESC LIMIT 1`, [conversationId]))[0];
+  const userA = (await sys((q) => q.query<{ id: number }>(`SELECT id FROM users WHERE account_id = $1`, [accountA]))).rows[0].id;
+  const stop = async () => { await new Promise((r) => server.close(() => r(null))); };
+  return { base, accountA, accountB, cookieA, cookieB, call, pub, mailIn, textIn, rowsA, rowsB, auditA, waitingDraft, addressA, userA, DEMO, stop, limiters };
+}

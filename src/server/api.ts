@@ -1,0 +1,79 @@
+/** The staff API: everything the inbox screen calls. Every address here needs a signed-in person. */
+import type { Express, Request, Response } from "express";
+import { audit, auditFor } from "./audit";
+import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } from "./auth";
+import { listFor } from "./conversations";
+import { sys, withAccount } from "./db";
+import { approveAndSend, discardDraft, readConversation, replyAsPerson, setStatus, takeOver } from "./desk";
+import { makeDraft } from "./answerer";
+import { inboxAddressFor } from "./emailAddress";
+import { ENV } from "./env";
+import { listArticles, saveArticle } from "./knowledge";
+import { LIMITS, makeLimiter } from "./rateLimit";
+
+const loginLimiter = makeLimiter(LIMITS.login);
+const chatKeyOf = async (accountId: number): Promise<string> => (await sys((q) => q.query<{ chat_key: string }>(`SELECT chat_key FROM accounts WHERE id = $1`, [accountId]))).rows[0]?.chat_key ?? "";
+const idOf = (req: Request): number => Number(req.params.id);
+const wrap = (fn: (req: Authed, res: Response) => Promise<unknown>) => (req: Request, res: Response) => {
+  fn(req as Authed, res).catch((e) => { console.error("[api]", (e as Error)?.message); if (!res.headersSent) res.status(500).json({ error: "Something went wrong." }); });
+};
+
+export function registerApi(app: Express): void {
+  app.post("/api/login", async (req, res) => {
+    try {
+      if (req.headers["x-inbox"] !== "1") return res.status(403).json({ error: "This request did not come from the app." });
+      if (!loginLimiter.allow(req.ip ?? "unknown", 0)) return res.status(429).json({ error: "Too many tries. Please wait a few minutes." });
+      const got = await signIn(String(req.body?.email ?? ""), String(req.body?.password ?? ""));
+      if (!got) return res.status(401).json({ error: "That email and password do not match." });
+      res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(got.token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${14 * 86400}${ENV.publicUrl.startsWith("https") ? "; Secure" : ""}`);
+      await audit(got.staff.accountId, { kind: "person", userId: got.staff.userId }, "signed_in", null, {});
+      res.json({ name: got.staff.name, account: got.staff.accountName });
+    } catch (e) { console.error("[login]", (e as Error)?.message); res.status(500).json({ error: "Something went wrong." }); }
+  });
+  app.post("/api/logout", async (req, res) => {
+    await signOut(cookieOf(req)).catch(() => undefined);
+    res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    res.json({ ok: true });
+  });
+  app.get("/api/me", async (req, res) => {
+    const staff = await staffOf(cookieOf(req)).catch(() => null);
+    if (!staff) return res.status(401).json({ error: "Please sign in." });
+    const acct = { id: staff.accountId, name: staff.accountName };
+    res.json({
+      name: staff.name, email: staff.email, account: staff.accountName, textLine: staff.textLine, chatKey: await chatKeyOf(staff.accountId),
+      forwardingAddress: inboxAddressFor(acct), model: ENV.anthropicKey ? ENV.model : "stand-in (no key set)",
+      sending: ENV.liveSend ? "live" : "catcher (nothing leaves this machine)",
+    });
+  });
+
+  app.use("/api/desk", needStaff);
+  app.get("/api/desk/conversations", wrap(async (req, res) => res.json({ conversations: await listFor(req.staff.accountId) })));
+  app.get("/api/desk/conversations/:id", wrap(async (req, res) => {
+    const got = await readConversation(req.staff, idOf(req));
+    if (!got) return res.status(404).json({ error: "There is no such conversation." });
+    res.json(got);
+  }));
+  app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? "")))));
+  app.post("/api/desk/conversations/:id/draft", wrap(async (req, res) => res.json({ draftId: await makeDraft({ id: req.staff.accountId, name: req.staff.accountName }, idOf(req)) })));
+  app.post("/api/desk/conversations/:id/takeover", wrap(async (req, res) => res.json({ ok: await takeOver(req.staff, idOf(req), req.body?.take !== false) })));
+  app.post("/api/desk/conversations/:id/status", wrap(async (req, res) => {
+    const s = String(req.body?.status ?? "");
+    if (s !== "open" && s !== "waiting" && s !== "closed") return res.status(400).json({ error: "Unknown status." });
+    res.json({ ok: await setStatus(req.staff, idOf(req), s) });
+  }));
+  app.post("/api/desk/drafts/:id/send", wrap(async (req, res) => res.json(await approveAndSend(req.staff, idOf(req), typeof req.body?.body === "string" ? req.body.body : undefined))));
+  app.post("/api/desk/drafts/:id/discard", wrap(async (req, res) => res.json({ ok: await discardDraft(req.staff, idOf(req)) })));
+
+  app.get("/api/desk/articles", wrap(async (req, res) => res.json({ articles: await listArticles(req.staff.accountId) })));
+  app.post("/api/desk/articles", wrap(async (req, res) => {
+    try {
+      const id = await saveArticle(req.staff.accountId, { id: Number(req.body?.id) || undefined, title: String(req.body?.title ?? ""), body: String(req.body?.body ?? ""), state: req.body?.state });
+      await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "article_saved", null, { articleId: id });
+      res.json({ id });
+    } catch (e) { res.status(400).json({ error: (e as Error).message }); }
+  }));
+  app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
+  app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));
+  app.get("/api/desk/alerts", wrap(async (req, res) => res.json({ alerts: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, kind, body, conversation_id, seen, created_at FROM alerts ORDER BY id DESC LIMIT 50`))).rows })));
+  app.get("/api/desk/customers", wrap(async (req, res) => res.json({ customers: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, name, email, phone, opt_out_email, opt_out_text FROM customers ORDER BY id`))).rows })));
+}

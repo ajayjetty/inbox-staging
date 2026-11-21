@@ -1,0 +1,39 @@
+/** Starts Inbox. `npm run demo` loads made-up data and needs no keys. `npm start` runs it with your own settings. */
+import { ENV } from "./env";
+
+const demo = process.argv.includes("--demo");
+if (demo) {
+  // Fixed made-up values so the demo and `scripts/simulate.mjs` agree. Never use these outside the demo.
+  process.env.INBOX_SECRET ||= "demo-only-secret-not-for-real-use";
+  process.env.TWILIO_AUTH_TOKEN ||= "demo-only-text-token";
+  process.env.INBOX_DATA_DIR ??= "";
+}
+
+const { openDb } = await import("./db");
+const { buildApp } = await import("./app");
+const { DEMO, seedDemo } = await import("./seed");
+const { inboxAddressFor } = await import("./emailAddress");
+
+await openDb();
+let lines: string[] = [];
+if (demo) {
+  const { accountA } = await seedDemo();
+  lines = [
+    "",
+    "  Inbox demo is running with made-up data.",
+    `  Open            http://localhost:${ENV.port}`,
+    `  Sign in as      ${DEMO.a.user.email}   password: ${DEMO.a.user.password}`,
+    `  Second account  ${DEMO.b.user.email}   password: ${DEMO.b.user.password}`,
+    `  Demo website    http://localhost:${ENV.port}/demo-site.html  (the chat a visitor sees)`,
+    `  Forwarding      ${inboxAddressFor({ id: accountA, name: DEMO.a.name })}`,
+    `  Model           ${ENV.anthropicKey ? ENV.model : "stand-in (no key set)"}`,
+    `  Sending         ${ENV.liveSend ? "LIVE" : "local catcher: nothing leaves this machine"}`,
+    "  Pretend to be a customer:  node scripts/simulate.mjs email   |   node scripts/simulate.mjs text",
+    "",
+  ];
+}
+const server = buildApp().listen(ENV.port, "127.0.0.1", () => {
+  console.log(lines.length ? lines.join("\n") : `Inbox is listening on http://localhost:${ENV.port}`);
+  console.log(`  Process id ${process.pid} (stop with: kill ${process.pid})`);
+});
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => server.close(() => process.exit(0)));

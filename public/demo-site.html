@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor Bikes (a made-up shop for the Inbox demo)</title>
+<style>
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#15181d;background:#f6f7f9}
+main{max-width:720px;margin:0 auto;padding:48px 20px}h1{font-size:34px;margin:0 0 8px}
+.card{background:#fff;border:1px solid #e3e6eb;border-radius:12px;padding:20px;margin:20px 0}
+label{display:block;margin:10px 0;font-weight:600;font-size:14px}input,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #e3e6eb;border-radius:8px;box-sizing:border-box}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#1f5eff;color:#fff;cursor:pointer}.trap{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Harbor Bikes</h1>
+  <p>This is a made-up shop. It exists to show the website chat and the enquiry form of the Inbox demo.</p>
+  <div class="card">
+    <strong>Try the chat (bottom right).</strong>
+    <p>Ask "What are your opening hours?" or "Can I return a helmet?" and it answers from the shop's articles. Ask something the articles do not cover and it says so and asks a person. Then reply from the inbox and watch the answer arrive here.</p>
+  </div>
+  <form class="card" id="enquiry">
+    <strong>Or send an enquiry</strong>
+    <label>Your name <input name="name" maxlength="120"></label>
+    <label>Your email <input name="email" type="email" required></label>
+    <label>Message <textarea name="message" rows="4" required maxlength="4000"></textarea></label>
+    <label class="trap" aria-hidden="true">Leave this blank <input name="leave_blank" tabindex="-1" autocomplete="off"></label>
+    <button type="submit">Send enquiry</button>
+    <p id="enquiry-said" role="status"></p>
+  </form>
+</main>
+<script>
+document.getElementById("enquiry").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target), said = document.getElementById("enquiry-said");
+  const res = await fetch("/api/public/enquiry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "demo-harbor-bikes", ...Object.fromEntries(f) }) });
+  const d = await res.json().catch(() => ({}));
+  said.textContent = res.ok ? "Thanks. Your message is with the team." : (d.error || "That did not go through.");
+  if (res.ok) e.target.reset();
+});
+</script>
+<script src="/widget.js" data-chat-key="demo-harbor-bikes" async></script>
+</body>
+</html>
