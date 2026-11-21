@@ -111,6 +111,40 @@ describe("building a new database and upgrading an old one (task 175)", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
+  // Only when the tests are pointed at a Postgres server (INBOX_TEST_DATABASE_URL): the same upgrade, there.
+  it.runIf(!!process.env.INBOX_TEST_DATABASE_URL)("on a Postgres server: the first version's database upgrades to the shape of a new one, as an ordinary role", async () => {
+    const pg = (await import("pg")).default;
+    const admin = new URL(process.env.INBOX_TEST_DATABASE_URL!);
+    const names = [`inbox_up_old_${Date.now()}`, `inbox_up_new_${Date.now()}`];
+    const onAdmin = async (sql: string) => { const c = new pg.Client({ connectionString: admin.href }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+    const { migrate } = await import("../src/server/migrations");
+    const { wallSql } = await import("../src/server/db");
+    const open = async (name: string) => { const u = new URL(admin.href); u.pathname = `/${name}`; const c = new pg.Client({ connectionString: u.href }); await c.connect(); return c; };
+    const inTx = (c: any) => async <T>(fn: (db: any) => Promise<T>): Promise<T> => { await c.query("BEGIN"); try { const out = await fn({ query: (q: string, p?: unknown[]) => c.query(q, p), exec: (q: string) => c.query(q) }); await c.query("COMMIT"); return out; } catch (e) { await c.query("ROLLBACK"); throw e; } };
+    const cols = async (c: any) => (await c.query(`SELECT table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable AS k FROM information_schema.columns WHERE table_schema = 'public' ORDER BY 1`)).rows.map((r: any) => r.k);
+    const checks = async (c: any) => (await c.query(`SELECT conrelid::regclass::text || '.' || conname || ' ' || pg_get_constraintdef(oid) || ' ' || convalidated AS k FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace ORDER BY 1`)).rows.map((r: any) => r.k);
+    for (const n of names) await onAdmin(`CREATE DATABASE ${n}`);
+    const old = await open(names[0]), fresh = await open(names[1]);
+    try {
+      await old.query(OLD);
+      await old.query(`INSERT INTO accounts (name, chat_key) VALUES ('Old Harbor Bikes', 'old-harbor'); INSERT INTO conversations (account_id, channel, visitor_key, status) VALUES (1, 'email', 'k1', 'waiting'); INSERT INTO audit (account_id, actor, action, detail) VALUES (1, 'customer', 'message_in', '{"channel":"email"}')`);
+      const out = await migrate(inTx(old));
+      await migrate(inTx(fresh));
+      expect(out.notes).toEqual(["1 audit row(s) of account 1 written before the tamper check existed were sealed as they stood"]);
+      expect(await cols(old)).toEqual(await cols(fresh));
+      expect(await checks(old)).toEqual(await checks(fresh));
+      expect((await old.query(`SELECT status FROM conversations`)).rows).toEqual([{ status: "waiting_us" }]);
+      await old.query(wallSql());
+      // As the app role, with no account named, nothing can be read; with the account named, its row can.
+      await old.query("BEGIN"); await old.query("SET LOCAL ROLE inbox_app");
+      expect((await old.query(`SELECT 1 FROM conversations`)).rows.length).toBe(0);
+      await old.query(`SELECT set_config('app.account_id', '1', true)`);
+      expect((await old.query(`SELECT 1 FROM conversations`)).rows.length).toBe(1);
+      await old.query("ROLLBACK");
+      expect((await old.query(`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`)).rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+    } finally { await old.end(); await fresh.end(); for (const n of names) await onAdmin(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`); }
+  });
+
   it("a step that fails changes nothing, and the next start tries it again", async () => {
     const { migrate, MIGRATIONS } = await import("../src/server/migrations");
     const d = new PGlite();

@@ -19,8 +19,19 @@ const e = (k: string): string => (process.env[k] ?? "").trim();
 
 export const ENV = {
   get port(): number { return Number(e("PORT")) || 4100; },
+  /** The address to listen on. This machine only by default; a container sets 0.0.0.0. */
+  get host(): string { return e("INBOX_HOST") || "127.0.0.1"; },
+  /**
+   * How many proxies stand between the internet and this server (0, the default, means none: the caller's address is
+   * taken from the connection itself and any X-Forwarded-For header is ignored). Set it to exactly the number you
+   * run, never higher: each extra one lets a caller choose the address the limits see.
+   */
+  get trustProxy(): number { const n = Number(e("INBOX_TRUST_PROXY")); return Number.isInteger(n) && n > 0 && n <= 5 ? n : 0; },
   /** Where the database files live. Empty means in memory (tests). */
   get dataDir(): string { return e("INBOX_DATA_DIR"); },
+  /** A Postgres server to use in place of the built-in database, for example postgres://inbox:password@db:5432/inbox. */
+  get databaseUrl(): string { return e("DATABASE_URL"); },
+  get databasePool(): number { return Math.min(50, Math.max(2, Number(e("DATABASE_POOL")) || 10)); },
   /** Signs sessions, forwarding addresses and inbound mail. The demo makes one up per run if unset. */
   get secret(): string { return e("INBOX_SECRET") || (process.env.INBOX_SECRET = randomBytes(24).toString("hex")); },
   /** The domain of the forwarding addresses, e.g. in.example.com. */

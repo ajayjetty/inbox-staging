@@ -36,7 +36,7 @@ if (demo) {
 // A builder's own channels, named in INBOX_PLUGINS. A plug-in that cannot be loaded stops the start: better than running without it.
 const plugged = await (await import("./plugins")).loadPlugins();
 if (plugged.length) lines.push(`  Plug-ins        ${plugged.join(", ")}`, "");
-const server = buildApp().listen(ENV.port, "127.0.0.1", () => {
+const server = buildApp().listen(ENV.port, ENV.host, () => {
   console.log(lines.length ? lines.join("\n") : `Inbox is listening on http://localhost:${ENV.port}`);
   console.log(`  Process id ${process.pid} (stop with: kill ${process.pid})`);
 });

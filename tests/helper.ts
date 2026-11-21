@@ -17,7 +17,21 @@ export async function boot() {
   const { seedDemo, DEMO } = await import("../src/server/seed");
   const { inboxAddressFor, signBody } = await import("../src/server/emailAddress");
   const { textSignature, limiters } = await import("../src/server/inbound");
+  // By default each test file gets its own built-in database in memory. With INBOX_TEST_DATABASE_URL set (a Postgres
+  // server and a role that may create databases), each test file gets its own new database on that server instead:
+  // the same tests, run against a real server.
+  let dropServerDb = async () => {};
+  if (process.env.INBOX_TEST_DATABASE_URL) {
+    const pg = (await import("pg")).default;
+    const admin = new URL(process.env.INBOX_TEST_DATABASE_URL), name = `inbox_t_${crypto.randomBytes(6).toString("hex")}`;
+    const run = async (sql: string) => { const c = new pg.Client({ connectionString: admin.href }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+    await run(`CREATE DATABASE ${name}`);
+    const own = new URL(admin.href); own.pathname = `/${name}`;
+    process.env.DATABASE_URL = own.href;
+    dropServerDb = async () => { await (await import("../src/server/db")).closeDb(); await run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); };
+  }
   await openDb("");
+  if (process.env.INBOX_TEST_DATABASE_URL && (await import("../src/server/db")).databaseKind() !== "server") throw new Error("The tests were told to use a Postgres server but are not on one.");
   const { accountA, accountB } = await seedDemo();
   limiters.chat.reset(); limiters.enquiry.reset(); limiters.inbound.reset(); limiters.chatRead.reset();
   const server: Server = await new Promise((resolve) => { const s = buildApp().listen(0, "127.0.0.1", () => resolve(s)); });
@@ -61,6 +75,6 @@ export async function boot() {
   const auditA = async (action: string) => rowsA(`SELECT * FROM audit WHERE action = $1 ORDER BY id`, [action]);
   const waitingDraft = async (conversationId: number) => (await rowsA(`SELECT * FROM drafts WHERE conversation_id = $1 AND status = 'waiting' ORDER BY id DESC LIMIT 1`, [conversationId]))[0];
   const userA = (await sys((q) => q.query<{ id: number }>(`SELECT id FROM users WHERE account_id = $1 ORDER BY id`, [accountA]))).rows[0].id;
-  const stop = async () => { await new Promise((r) => server.close(() => r(null))); };
+  const stop = async () => { await new Promise((r) => server.close(() => r(null))); await dropServerDb(); };
   return { base, accountA, accountB, cookieA, cookieB, call, pub, mailIn, textIn, rowsA, rowsB, auditA, waitingDraft, addressA, userA, DEMO, stop, limiters };
 }

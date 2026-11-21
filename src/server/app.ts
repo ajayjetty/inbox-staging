@@ -1,6 +1,7 @@
 /** Puts the server together: body reading, the public and inbound addresses, the staff API, and the screens. */
 import express, { type Express } from "express";
 import { registerPublicApi } from "./publicApi";
+import { ENV } from "./env";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerApi } from "./api";
@@ -12,7 +13,9 @@ export const PUBLIC_DIR = path.resolve(here, "../../public");
 export function buildApp(extra?: (app: Express) => void): Express {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", false);
+  // The caller's address is used for limits and for "allowed networks". Behind a proxy it must be read from the
+  // header the proxy sets, and only as many hops back as there are proxies. See ENV.trustProxy.
+  app.set("trust proxy", ENV.trustProxy || false);
   app.use((req, res, next) => {
     res.set("X-Content-Type-Options", "nosniff");
     res.set("Referrer-Policy", "same-origin");

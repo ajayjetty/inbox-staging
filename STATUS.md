@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 499 tests, no key, no network, 2 workers at most
+npm test            # 500 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -51,6 +51,7 @@ Stop the demo with Ctrl+C.
 - September task 168: a tool server (`tools/inbox-mcp.mjs`, Model Context Protocol over standard input and output, no dependencies) with seven tools: list and read conversations, find a customer, list and read articles, leave a draft, add a note. No tool sends or changes an article. Tested by starting it and talking to it with a scripted client, including a planted message that orders the AI to send (`tests/tool-server.test.ts`). Not connected to a real AI app.
 - September tasks 169 to 172, and September is complete (157 to 172): the guide `docs/build-on-inbox.md`; a custom channel in one 74-line file, loaded at start by `INBOX_PLUGINS` (`examples/custom-channel/`, `src/server/plugins.ts`, `tests/example-custom-channel.test.ts`, also started for real once and seen to load and to refuse an unsigned request); the agency use case; the blog draft on moving off a paid desk. 172 of 200 tasks are ticked.
 - October task 175: database migrations (`src/server/migrations.ts`). A new database is built, and a database made by any earlier copy is upgraded, in numbered steps, each in one transaction. Tested by upgrading the schema of the very first commit (13 tables, with rows) and comparing every column, rule and index with a new database: the same. A failed step changes nothing; a database from a newer copy is refused untouched. The schema file is now frozen by a fingerprint test: a change is a new step.
+- October, part of 173: the same code runs on a Postgres server when `DATABASE_URL` is set (`src/server/db.ts`: two back ends behind one shape). The role that owns the tables needs no superuser rights: a row rule lets it read across accounts for the few lookups made before an account is known, and the app role stays walled. At every start the server proves on its own database that the app role sees nothing with no account named, or refuses to start. **All 500 tests pass against a local Postgres 17.11 server** (Postgres.app binaries, a throwaway cluster, an ordinary role), one test file per fresh database, including the upgrade of a first-commit database. Also added: `INBOX_HOST`, and `INBOX_TRUST_PROXY` for running behind a proxy (security finding F11, now fixed and tested). `Dockerfile` and `compose.yaml` are written but **not run: this machine has no Docker**.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -77,11 +78,12 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- October: a real Postgres server behind the same code (set `DATABASE_URL`), proven by running the whole test suite against a local Postgres 17 server; then 174 (job queue), 176 (backup and restore), 178 (health, metrics, logs), 182 (upgrade guide), 173 (Docker files: cannot be run here, there is no Docker on this machine), 179 to 181 (languages, accessibility, phone layout), 177 (load test), 183 to 186 (docs).
+- October: 178 (health and metrics addresses, logs with no personal data; the Dockerfile's health check needs `/healthz`), then 174 (job queue: the first new migration step), 176 (backup and restore), 182 (upgrade guide), 179 to 181 (languages, accessibility, phone layout), 177 (load test), 183 to 186 (docs). Task 173 stays unticked until someone runs `docker compose up` and records it.
 
 ## Skipped because they need a key, a carrier or the owner
 
 - No task has been skipped outright. These were done against fake or local test servers only, and need the owner's key, mailbox or carrier to be proven for real:
+  - Docker (173): `Dockerfile` and `compose.yaml` are written and the compose file parses, but neither was run: there is no Docker on the build machine. To prove it: `docker compose up -d`, then `curl localhost:4100/healthz`, and record the output;
   - the tool server (168): tested with a scripted client only, never with a real AI app;
   - the importers (163 to 166): proven on made-up files in each product's published shape, never on an export from a real account;
   - the model call in both shapes (tasks 5, 49, 57), meaning search (47), the injection set against a live model (55), suggestions from a model (69);

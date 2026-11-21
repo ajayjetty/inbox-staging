@@ -1,0 +1,45 @@
+# Inbox with a real Postgres server. Not run by the build session (no Docker on that machine).
+#
+#   cp .env.example .env      then set INBOX_SECRET and POSTGRES_PASSWORD in it (long random values)
+#   docker compose up -d
+#   docker compose exec inbox node_modules/.bin/tsx scripts/new-account.mts "Your business" you@your-company.example "Your name"
+#
+# It listens on this machine only (127.0.0.1:4100). Put a proxy with a certificate in front before anyone else
+# uses it, and read docs/self-hosting.md first.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: inbox
+      POSTGRES_DB: inbox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - inbox-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inbox -d inbox"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  inbox:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://inbox:${POSTGRES_PASSWORD}@db:5432/inbox
+      INBOX_SECRET: ${INBOX_SECRET:?Set INBOX_SECRET in .env}
+      INBOX_PUBLIC_URL: ${INBOX_PUBLIC_URL:-http://localhost:4100}
+      # Real sending stays off until you set this to yes and add your mail or text keys.
+      INBOX_LIVE_SEND: ${INBOX_LIVE_SEND:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      # How many proxies stand in front, so the caller's real address is used for limits. 0 means none.
+      INBOX_TRUST_PROXY: ${INBOX_TRUST_PROXY:-0}
+    ports:
+      - "127.0.0.1:4100:4100"
+
+volumes:
+  inbox-db:

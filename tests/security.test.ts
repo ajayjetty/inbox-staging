@@ -69,6 +69,26 @@ describe("findings from the security review stay fixed (task 151)", () => {
     expect(await say("nobody.at.all@example.com")).toEqual(await say(t.DEMO.a.user.email));
   });
 
+  it("F11: the caller's address comes from the connection unless told how many proxies stand in front, and then from exactly that many hops back", async () => {
+    const { buildApp } = await import("../src/server/app");
+    const seenBy = async (trust: string | undefined, forwarded: string) => {
+      if (trust === undefined) delete process.env.INBOX_TRUST_PROXY; else process.env.INBOX_TRUST_PROXY = trust;
+      const app = buildApp((a) => a.get("/whoami-for-test", (req, res) => res.json({ ip: req.ip })));
+      const server: any = await new Promise((r) => { const s = app.listen(0, "127.0.0.1", () => r(s)); });
+      try { return (await (await fetch(`http://127.0.0.1:${server.address().port}/whoami-for-test`, { headers: { "x-forwarded-for": forwarded } })).json()).ip.replace("::ffff:", ""); }
+      finally { await new Promise((r) => server.close(() => r(null))); delete process.env.INBOX_TRUST_PROXY; }
+    };
+    // No proxy named: a caller cannot pick its own address by sending the header.
+    expect(await seenBy(undefined, "203.0.113.9")).toBe("127.0.0.1");
+    expect(await seenBy("0", "203.0.113.9")).toBe("127.0.0.1");
+    expect(await seenBy("lots", "203.0.113.9")).toBe("127.0.0.1");
+    // One proxy: the address that proxy saw. A caller who adds an address of its own in front is not believed.
+    expect(await seenBy("1", "203.0.113.9")).toBe("203.0.113.9");
+    expect(await seenBy("1", "198.51.100.1, 203.0.113.9")).toBe("203.0.113.9");
+    // Two proxies: one hop further back.
+    expect(await seenBy("2", "198.51.100.1, 203.0.113.9")).toBe("198.51.100.1");
+  });
+
   it("every public address is one the review covers: a new one fails here until it is reviewed", async () => {
     const { buildApp } = await import("../src/server/app");
     const seen = new Set<string>();
