@@ -153,7 +153,7 @@ export async function needStaff(req: Request, res: Response, next: NextFunction)
     const no = refusal(staff.role, req.method, req.path);
     if (no) {
       const { audit } = await import("./audit");
-      await audit(staff.accountId, { kind: "person", userId: staff.userId }, "refused_by_role", null, { method: req.method, path: req.path.slice(0, 200), role: staff.role }).catch(() => undefined);
+      await audit(staff.accountId, { kind: "person", userId: staff.userId }, "refused_by_role", null, { method: req.method, path: req.path.slice(0, 200), role: staff.role });
       res.status(403).json({ error: no, ok: false, why: no });
       return;
     }

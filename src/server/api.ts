@@ -64,7 +64,9 @@ export function registerApi(app: Express): void {
     } catch (e) { console.error("[login]", (e as Error)?.message); res.status(500).json({ error: "Something went wrong." }); }
   });
   app.post("/api/logout", async (req, res) => {
-    await signOut(cookieOf(req)).catch(() => undefined);
+    // If the session could not be ended on the server, say so: telling someone they are signed out when they are not would be a lie.
+    try { await signOut(cookieOf(req)); }
+    catch (e) { console.error("[logout]", (e as Error)?.message); return res.status(500).json({ error: "You could not be signed out just now. Close the browser, and try again." }); }
     res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
     res.json({ ok: true });
   });
@@ -86,7 +88,10 @@ export function registerApi(app: Express): void {
     } catch (e) { console.error("[sso]", (e as Error)?.message); page("Something went wrong."); }
   });
   app.get("/api/me", async (req, res) => {
-    const staff = await staffOf(cookieOf(req), ipOfRequest(req), isBackground(req)).catch(() => null);
+    // A failed read of the session is a failure (500), not "you are signed out" (401).
+    let staff: Awaited<ReturnType<typeof staffOf>>;
+    try { staff = await staffOf(cookieOf(req), ipOfRequest(req), isBackground(req)); }
+    catch (e) { console.error("[me]", (e as Error)?.message); return res.status(500).json({ error: "Something went wrong." }); }
     if (!staff) return res.status(401).json({ error: "Please sign in." });
     const acct = { id: staff.accountId, name: staff.accountName };
     res.json({

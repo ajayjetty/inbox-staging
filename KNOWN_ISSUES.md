@@ -90,7 +90,7 @@ Three of the 200 tasks are not ticked. Each needs something the build session di
 57. **Meaning is decided by word matching** in many places (stop requests, asking for a person, the "always a person" list, routing by words, thank-yous, automatic mail, the customer's language, search, the answer check). The owner's rule is that the model reads and code never decides by words. Not fixed: it needs the owner's ruling (check A4).
 58. **Rows are deleted for good** by erase-a-person, retention, removing example data and others: 27 delete statements. The owner's rule is that removal is a mark. Needs a ruling (K3).
 59. **Hard limits cut work off**: chat limits per caller and per account per day, message length, text length. Needs a ruling (J4).
-60. **Fourteen places swallow a failure into an empty value** with `.catch(() => ...)` (B5).
+60. **A failure shown as an empty value** (B5): nine of the fourteen places found are fixed and a check now holds the rest to a reviewed list. One known bad one remains and fails the check: an invalid time zone silently becomes UTC, and saving desk settings quietly replaces other bad values with defaults.
 61. **There is no CI.** Every "passes" in this repository means "passed on the build laptop" (C2, L3).
 62. **The audit trail records events, not the old and new value of each change** (J1). Model calls are recorded without the time they took (J2).
 63. **No real model has ever answered a question in this product.** There is no eval with written success criteria (C6, D1 to D4).

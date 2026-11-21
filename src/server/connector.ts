@@ -9,6 +9,7 @@
  *   POST {base}/contacts  { match: { email, phone }, set: { email, phone, address } } -> { ok }
  */
 import crypto from "node:crypto";
+import { readJson } from "./readJson";
 import { withAccount } from "./db";
 import { auditIn } from "./audit";
 import { ENV } from "./env";
@@ -37,10 +38,12 @@ export function httpConnector(baseUrl: string, secret: string): Connector {
   const call = async (method: string, path: string, payload?: unknown): Promise<any> => {
     const body = payload === undefined ? "" : JSON.stringify(payload);
     const resp = await fetch(`${base}${path}`, { method, redirect: "manual", signal: AbortSignal.timeout(20_000), headers: signedRequest(secret, body), ...(payload === undefined ? {} : { body }) });
-    const data = await resp.json().catch(() => ({}));
+    const data = await readJson<Record<string, unknown>>(resp);
     if (resp.status === 404) return null;
     if (resp.status >= 400 && resp.status < 500) throw new SystemRefused(String((data as { message?: string }).message ?? `the system answered ${resp.status}`));
     if (!resp.ok) throw new Error(`the system answered ${resp.status}`);
+    // An "OK" that cannot be read is a failure, not an empty answer.
+    if (data.notJson) throw new Error(String(data.message));
     return data;
   };
   return {

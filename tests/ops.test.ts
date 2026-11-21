@@ -114,6 +114,9 @@ describe("health, metrics and logs (task 178)", () => {
     await closeDb();
     process.env.DATABASE_URL = "postgres://nobody@127.0.0.1:1/none";
     try {
+      // "Who am I" with the database gone is a failure (500). It must not say "please sign in" (401), which would be a lie about why.
+      expect((await fetch(`${t.base}/api/me`, { headers: { cookie: t.cookieA } })).status).toBe(500);
+      expect((await fetch(`${t.base}/api/logout`, { method: "POST", headers: { cookie: t.cookieA } })).status).toBe(500);
       const res = await fetch(`${t.base}/healthz`);
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ ok: false });

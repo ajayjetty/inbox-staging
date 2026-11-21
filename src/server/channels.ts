@@ -9,6 +9,7 @@
  */
 import crypto from "node:crypto";
 import { ENV } from "./env";
+import { readJson } from "./readJson";
 
 export type ProviderRequest = { url: string; method: string; headers: Record<string, unknown>; rawBody: Buffer; body: any; query: Record<string, unknown> };
 export type Media = { url: string; type: string };
@@ -98,8 +99,9 @@ export const textChannel: ChannelPlugin = {
       headers: { authorization: `Basic ${Buffer.from(`${ENV.twilioAccountSid}:${ENV.twilioAuthToken}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
       body: params.toString(),
     });
-    const data = (await resp.json().catch(() => ({}))) as { sid?: string; message?: string };
-    if (resp.ok) return { ok: true, id: data.sid };
+    const data = await readJson<{ sid?: string }>(resp);
+    if (resp.ok && !data.notJson) return { ok: true, id: data.sid };
+    if (resp.ok) return { ok: false, error: data.message };
     return { ok: false, error: data.message || `HTTP ${resp.status}`, refusal: resp.status >= 400 && resp.status < 500 };
   },
   answer: { type: "text/xml", body: "<Response></Response>" },
@@ -147,9 +149,10 @@ export const whatsappChannel: ChannelPlugin = {
       method: "POST", signal: AbortSignal.timeout(30_000), headers: { authorization: `Bearer ${wa.token()}`, "content-type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", to: m.to.replace(/^\+/, ""), type: "text", text: { body: m.body } }),
     });
-    const data = (await resp.json().catch(() => ({}))) as { messages?: Array<{ id?: string }>; error?: { message?: string } };
-    if (resp.ok) return { ok: true, id: data.messages?.[0]?.id };
-    return { ok: false, error: data.error?.message || `HTTP ${resp.status}`, refusal: resp.status >= 400 && resp.status < 500 };
+    const data = await readJson<{ messages?: Array<{ id?: string }>; error?: { message?: string } }>(resp);
+    if (resp.ok && !data.notJson) return { ok: true, id: data.messages?.[0]?.id };
+    if (resp.ok) return { ok: false, error: data.message };
+    return { ok: false, error: data.error?.message || data.message || `HTTP ${resp.status}`, refusal: resp.status >= 400 && resp.status < 500 };
   },
   answer: { type: "text/plain", body: "ok" },
 };

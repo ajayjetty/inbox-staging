@@ -6,6 +6,7 @@
  * Only sendDoor.ts may call a carrier. `tests/no-send-without-yes.test.ts` holds that.
  */
 import { ENV } from "./env";
+import { readJson } from "./readJson";
 import { withAccount } from "./db";
 import { decrypt } from "./secrets";
 import { channelByName, type ChannelPlugin } from "./channels";
@@ -41,8 +42,10 @@ const liveEmail: Carrier = {
       body: JSON.stringify({ from: `${m.fromName} <${ENV.fromEmail}>`, to: m.to, subject: m.subject ?? "", text: m.body, ...(m.cc?.length ? { cc: m.cc } : {}), ...(m.headers ? { headers: m.headers } : {}),
         ...(m.attachments?.length ? { attachments: m.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}) }),
     });
-    const data = (await resp.json().catch(() => ({}))) as { id?: string; message?: string };
-    if (resp.ok) return { ok: true, id: data.id };
+    const data = await readJson<{ id?: string }>(resp);
+    // "OK" with an answer that cannot be read is not a known send: it is reported as a failure, and send-once keeps it from going again unasked.
+    if (resp.ok && !data.notJson) return { ok: true, id: data.id };
+    if (resp.ok) return { ok: false, error: data.message };
     return { ok: false, error: data.message || `HTTP ${resp.status}`, refusal: resp.status >= 400 && resp.status < 500 };
   },
 };

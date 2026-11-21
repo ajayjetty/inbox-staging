@@ -135,12 +135,12 @@ export async function makeDraft(account: { id: number; name: string }, conversat
   const flags: string[] = [];
   const canTranslate = !!lang && lang !== "en" && ENV.modelProvider !== "stand-in";
   if (canTranslate) {
-    const english = await translateText(ctx.question, "English", meter).catch(() => null);
+    const english = await translateText(ctx.question, "English", meter).catch((e) => { console.error("[translate] the question could not be translated:", (e as Error)?.message); return null; });
     if (english) { question = english; passages = await search(account.id, english); }
   }
   const found = await answerFrom(account, "draft", question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), passages, ctx.c.visitor_name, conversationId);
   if (canTranslate && found.answer.knew) {
-    const there = await translateText(found.answer.text, LANG_NAME[lang!], meter).catch(() => null);
+    const there = await translateText(found.answer.text, LANG_NAME[lang!], meter).catch((e) => { console.error("[translate] the answer could not be translated:", (e as Error)?.message); return null; });
     const numbers = (t: string) => (t.match(/\d+(?:[.,]\d+)?/g) ?? []).sort().join(" ");
     if (there && numbers(there) === numbers(found.answer.text)) { translated = { to: lang!, checked: found.answer.text }; found.answer = { ...found.answer, text: there }; }
     else flags.push(there ? `The model's ${LANG_NAME[lang!]} translation changed a number, so the draft was left in English.` : `The model gave no ${LANG_NAME[lang!]} translation, so the draft is in English.`);

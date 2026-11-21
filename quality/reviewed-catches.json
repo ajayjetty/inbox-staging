@@ -1,0 +1,102 @@
+[
+  {
+    "file": "chatIdentity.ts",
+    "has": "catch { return no(",
+    "why": "A token that is not valid base64 JSON. The caller gets a stated refusal (\"could not be read\") and the message is not filed; tested."
+  },
+  {
+    "file": "db.ts",
+    "has": "client.query(\"ROLLBACK\").catch(() => undefined)",
+    "why": "Already on the failure path: the original error is rethrown on the same line. A failed rollback must not replace it."
+  },
+  {
+    "file": "db.ts",
+    "has": "made.close().catch(() => undefined)",
+    "why": "Already on the failure path of opening the database: the original error is rethrown on the same line."
+  },
+  {
+    "file": "db.ts",
+    "has": "SELECT 1 FROM users LIMIT 1",
+    "why": "The start-up wall check. Being refused is the expected, good outcome; being allowed stops the server from starting."
+  },
+  {
+    "file": "health.ts",
+    "has": "databaseOk",
+    "why": "The health check's whole purpose is to turn 'the database did not answer' into false, which is reported as 503; tested."
+  },
+  {
+    "file": "health.ts",
+    "has": "3000).catch(() => null)",
+    "why": "Metrics: a database that does not answer is reported as inbox_database_ok 0, not hidden; tested."
+  },
+  {
+    "file": "hours.ts",
+    "has": "catch { return \"UTC\"; }",
+    "why": "NOT ACCEPTABLE, kept visible here until fixed: an invalid time zone silently becomes UTC, on read and on save. It belongs to V2 (hours) and is listed in QUALITY-AUDIT.md."
+  },
+  {
+    "file": "importers.ts",
+    "has": "The file is not valid JSON",
+    "why": "A file that is not JSON comes back as a stated problem the screen shows; tested."
+  },
+  {
+    "file": "imports.ts",
+    "has": "catch { throw new Error(\"That is not a web address.\"); }",
+    "why": "Rethrown as a plain-words error."
+  },
+  {
+    "file": "imports.ts",
+    "has": ".catch(() => [] as string[])",
+    "why": "A name that cannot be looked up yields no addresses, and the next line refuses the fetch for having no public address. A failed lookup can only refuse, never allow."
+  },
+  {
+    "file": "inbound.ts",
+    "has": "try { const u = new URL(m.url);",
+    "why": "A picture link that is not a URL is left out of the list of pictures to show. Format check on one link."
+  },
+  {
+    "file": "log.ts",
+    "has": "catch { return String(a); }",
+    "why": "Inside the logger: a value that cannot be made into JSON is printed as text. The logger cannot report its own failure by logging."
+  },
+  {
+    "file": "mailbox.ts",
+    "has": "/* already closed */",
+    "why": "Closing a mail connection that is already closed, after the work is done."
+  },
+  {
+    "file": "phone.ts",
+    "has": "/* fall through to the plain reading */",
+    "why": "A phone number the library cannot parse is read by its digits. This IS a fallback, by design, on a format; it is listed so the owner can rule on it."
+  },
+  {
+    "file": "phone.ts",
+    "has": "formatInternational() ?? key; } catch { return key; }",
+    "why": "Display only: a number that cannot be formatted is shown as stored."
+  },
+  {
+    "file": "phone.ts",
+    "has": "?.country ?? null; } catch { return null; }",
+    "why": "The country of a number that cannot be parsed is 'not known', which callers treat as not known."
+  },
+  {
+    "file": "plugins.ts",
+    "has": ".catch(() => import(full))",
+    "why": "Tries the plain path when the file address form fails; if both fail the error is thrown with the file named, and the server does not start."
+  },
+  {
+    "file": "readJson.ts",
+    "has": "catch { return { notJson: true",
+    "why": "This is the fix for B5 itself: an answer that is not JSON becomes a stated failure with the text received, never an empty object."
+  },
+  {
+    "file": "secrets.ts",
+    "has": "JSON.parse(Buffer.from(payload",
+    "why": "A signed link whose payload cannot be read is not valid: null, which every caller treats as 'not valid' and refuses."
+  },
+  {
+    "file": "sso.ts",
+    "has": "The sign-in system could not be reached",
+    "why": "Returned as a stated failure to the person signing in. The underlying error is not logged: to improve."
+  }
+]

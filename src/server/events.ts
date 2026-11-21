@@ -26,7 +26,7 @@ export async function emit(accountId: number, event: EventName, data: Record<str
       status = resp.status;
       if (resp.ok) ok++; else error = `it answered ${resp.status}`;
     } catch (e) { error = String((e as Error)?.message ?? e).slice(0, 200); }
-    await withAccount(accountId, (q) => q.query(`INSERT INTO webhook_log (account_id, webhook_id, event, status, ok, error) VALUES ($1,$2,$3,$4,$5,$6)`, [accountId, h.id, event, status, error == null, error])).catch(() => undefined);
+    await withAccount(accountId, (q) => q.query(`INSERT INTO webhook_log (account_id, webhook_id, event, status, ok, error) VALUES ($1,$2,$3,$4,$5,$6)`, [accountId, h.id, event, status, error == null, error])).catch((e) => console.error(`[webhook] the result of a call could not be recorded: ${(e as Error)?.message}`));
   }
   return ok;
 }

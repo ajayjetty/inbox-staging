@@ -5,6 +5,7 @@
  *
  * The same rule as for messages: nothing leaves without a yes. A model may propose an action. It can never run one.
  */
+import { readJson } from "./readJson";
 import crypto from "node:crypto";
 import { withAccount, type Q, type Row } from "./db";
 import { auditIn } from "./audit";
@@ -95,9 +96,10 @@ function customDef(row: Row): ActionDef {
       const secret = await hookSecret(ctx.accountId);
       const body = JSON.stringify({ action: row.name, input: i, ticket: ctx.conversationId, customer: ctx.customer ? { name: ctx.customer.name, email: ctx.customer.email, phone: ctx.customer.phone } : null, idempotencyKey: ctx.key });
       const resp = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(20_000), headers: signedRequest(secret, body), body });
-      const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      const data = await readJson<{ ok?: boolean }>(resp);
       if (resp.status >= 400 && resp.status < 500) throw new SystemRefused(String(data.message ?? `it answered ${resp.status}`));
       if (!resp.ok) throw new Error(`it answered ${resp.status}`);
+      if (data.notJson) throw new Error(String(data.message));
       if (data.ok === false) throw new SystemRefused(String(data.message ?? "it said no"));
       return { said: String(data.message ?? "Done.").slice(0, 500), data: data as Record<string, unknown> };
     },
