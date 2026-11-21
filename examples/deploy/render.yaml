@@ -1,0 +1,50 @@
+# A one-click deploy file ("Blueprint") for Render: Inbox as a web service built from the Dockerfile, with a managed
+# Postgres database. Copy this file to the top of your own copy of the repository as render.yaml, then create a new
+# Blueprint from that repository in Render.
+#
+# NOT RUN by the build session: no host account was available. It was checked against Render's published schema for
+# this file (tests/deploy-files.test.ts). Plans and prices are the host's and change; pick your own.
+#
+# After the first deploy:
+#   1. Set INBOX_PUBLIC_URL to the address Render gives the service (or your own domain).
+#   2. Make your first account from the service's shell:
+#        node_modules/.bin/tsx scripts/new-account.mts "Your business" you@your-company.example "Your name"
+#   3. Real sending stays off until you set INBOX_LIVE_SEND=yes and add your mail or text keys.
+services:
+  - type: web
+    name: inbox
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /healthz
+    numInstances: 1
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: inbox-db
+          property: connectionString
+      # The secret that protects stored keys and signed links. Generated once and kept by the host.
+      - key: INBOX_SECRET
+        generateValue: true
+      - key: INBOX_HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "4100"
+      # One proxy (the host's) stands in front, so callers' real addresses are used for limits.
+      - key: INBOX_TRUST_PROXY
+        value: "1"
+      - key: INBOX_LOG
+        value: json
+      # Set these yourself in the host's dashboard. "sync: false" means the value is asked for, never stored in this file.
+      - key: INBOX_PUBLIC_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: INBOX_METRICS_TOKEN
+        sync: false
+
+databases:
+  - name: inbox-db
+    databaseName: inbox
+    user: inbox
+    plan: basic-256mb

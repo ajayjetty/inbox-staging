@@ -142,10 +142,31 @@ async function languageColumns(db: Raw): Promise<void> {
   `);
 }
 
+/**
+ * Step 4: indexes. The first load test (docs/perf) found the desk's list of conversations taking seconds at two
+ * thousand tickets: every row looked through every message to find its own. These let each lookup go straight there.
+ */
+async function lookupIndexes(db: Raw): Promise<void> {
+  const byConversation = ["messages", "drafts", "notes", "attachments", "alerts", "audit", "action_runs", "routing_log", "email_ids", "answer_reviews", "reply_claims"];
+  for (const t of byConversation) await db.exec(`CREATE INDEX IF NOT EXISTS ${t}_conversation ON ${t} (conversation_id, id)`);
+  await db.exec(`
+    CREATE INDEX IF NOT EXISTS conversations_newest ON conversations (account_id, last_message_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS conversations_customer ON conversations (customer_id);
+    CREATE INDEX IF NOT EXISTS drafts_waiting ON drafts (conversation_id) WHERE status = 'waiting';
+    CREATE INDEX IF NOT EXISTS drafts_scheduled ON drafts (send_at) WHERE status = 'scheduled';
+    CREATE INDEX IF NOT EXISTS audit_account ON audit (account_id, id);
+    CREATE INDEX IF NOT EXISTS passages_article ON passages (article_id);
+    CREATE INDEX IF NOT EXISTS attachments_draft ON attachments (draft_id);
+    CREATE INDEX IF NOT EXISTS attachments_message ON attachments (message_id);
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
+  `);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
   { version: 3, name: "the customer's language on a conversation; the checked text behind a translated draft", up: languageColumns },
+  { version: 4, name: "indexes for looking things up by conversation, found wanting by the first load test", up: lookupIndexes },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 
