@@ -21,7 +21,7 @@ const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numer
 const CHANNEL = { web: "Website chat", email: "Email", text: "Text" };
 const SENDER = { customer: "Customer", ai: "AI answer", person: "Team", system: "" };
 
-let me = null, openId = null, timer = null;
+let me = null, openId = null, timer = null, openStatus = null;
 
 function showSignIn() { $("#desk").hidden = true; $("#signin").hidden = false; clearInterval(timer); }
 async function start() {
@@ -46,11 +46,11 @@ $("#signout").addEventListener("click", async () => { await api("/api/logout", {
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
   for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t === b);
   for (const m of document.querySelectorAll("main")) m.hidden = m.id !== `tab-${b.dataset.tab}`;
-  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList })[b.dataset.tab]().catch((e) => alert(e.message));
+  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList, customers: loadCustomers })[b.dataset.tab]().catch((e) => alert(e.message));
 });
 
 const STATUS = { open: "Open", waiting_us: "Waiting on us", waiting_customer: "Waiting on customer", solved: "Solved", closed: "Closed" };
-let team = [], savedReplies = [];
+let team = [], savedReplies = [], listIds = [], lastMerge = null, presenceTimer = null;
 function filterQuery() {
   const p = new URLSearchParams();
   for (const [k, id] of [["q", "#f-q"], ["view", "#f-view"], ["status", "#f-status"], ["tag", "#f-tag"]]) { const v = $(id).value.trim(); if (v && v !== "all") p.set(k, v); }
@@ -73,7 +73,8 @@ async function loadList(quiet) {
       c.takenOver && el("span", { class: "tag", text: "Taken over" }),
       (c.priority === "high" || c.priority === "urgent") && el("span", { class: `tag ${c.priority}`, text: c.priority === "urgent" ? "Urgent" : "High" })),
     el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
-    el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}` }))));
+    el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}${c.snoozedUntil ? ` · snoozed until ${when(c.snoozedUntil)}` : ""}` }))));
+  listIds = conversations.map((c) => c.id);
   if (!conversations.length) list.append(el("li", { class: "muted", text: filterQuery() ? "Nothing matches." : "No conversations yet." }));
   if (!quiet && openId == null && conversations[0]) await openConversation(conversations[0].id);
 }
@@ -89,19 +90,32 @@ async function openConversation(id, keepNotice) {
   const who = c.visitor_name || c.visitor_email || c.visitor_phone || "A visitor";
   const draft = drafts[0];
   const box = el("textarea", { id: "reply", "aria-label": "Reply", placeholder: "Write a reply. It is sent only when you press Send." });
-  box.value = draft ? draft.body : "";
-  const send = el("button", { class: "primary", text: draft ? "Send this reply" : "Send", onclick: async () => {
+  box.value = notice && notice.keep ? notice.keep : draft ? draft.body : "";
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send.click(); } });
+  let sendAnyway = false, noteMode = false;
+  const noteBox = el("textarea", { id: "note", "aria-label": "Internal note", placeholder: "Internal note. The customer never sees it." });
+  const saveNote = async () => { const body = noteBox.value.trim(); if (!body) return; await post("notes", { body }); };
+  noteBox.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } });
+  const noteRow = el("div", { class: "note-row", hidden: true }, noteBox, el("div", { class: "row", style: "margin-top:8px" },
+    el("button", { class: "primary", text: "Save note", onclick: saveNote }), el("button", { text: "Cancel", onclick: () => { noteMode = false; draw(); } }),
+    el("span", { class: "muted small", text: "A note is for the team. It cannot be sent." })));
+  const draw = () => { noteRow.hidden = !noteMode; if (noteMode) noteBox.focus(); };
+  const send = el("button", { class: "primary", id: "send", text: draft ? "Send this reply" : "Send", onclick: async () => {
     send.disabled = true;
     try {
       const body = box.value.trim();
-      const out = draft ? await api(`/api/desk/drafts/${draft.id}/send`, { body }) : await api(`/api/desk/conversations/${id}/reply`, { body });
+      const out = draft ? await api(`/api/desk/drafts/${draft.id}/send`, { body, sendAnyway }) : await api(`/api/desk/conversations/${id}/reply`, { body, sendAnyway });
+      sendAnyway = false;
+      if (out.collision) { notice = { ok: false, text: out.refused, keep: body, anyway: true }; await openConversation(id, true); return; }
       notice = out.sent ? { ok: true, text: c.channel === "web" ? "Sent to the visitor's chat." : `Sent by ${out.carrier === "catcher" ? "the local catcher (see the Sent tab; nothing left this machine)" : out.carrier}.` }
         : { ok: !!out.already, text: out.refused || "Nothing was sent." };
     } catch (err) { notice = { ok: false, text: err.message }; }
     await openConversation(id, true); await loadList(true);
   } });
   const composer = el("div", { class: "composer" },
-    notice && el("div", { class: `notice ${notice.ok ? "ok" : ""}`, role: "status", text: notice.text }),
+    notice && el("div", { class: `notice ${notice.ok ? "ok" : ""}`, role: "status" }, notice.text,
+      notice.anyway && el("button", { style: "margin-left:8px", text: "Send anyway", onclick: () => { sendAnyway = true; send.click(); } }),
+      notice.undo && el("button", { style: "margin-left:8px", text: "Undo", onclick: async () => { const out = await api(`/api/desk/merges/${notice.undo}/undo`, {}); notice = { ok: out.ok, text: out.ok ? "The merge was undone." : out.why }; await openConversation(id, true); await loadList(true); } })),
     optedOut && el("div", { class: "notice", text: "This person has asked not to be contacted on this channel. A reply will be refused." }),
     el("div", { class: "draft-label" },
       el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : "Your draft.") : "Your reply" }),
@@ -115,6 +129,7 @@ async function openConversation(id, keepNotice) {
       box.value = out.text; box.focus();
       if (out.missing.length) alert(`Fill in before sending: ${out.missing.join(", ")}`);
     } }, el("option", { value: "", text: "Insert a saved reply" }), savedReplies.map((r) => el("option", { value: r.id, text: r.title })))),
+    noteRow,
     box,
     el("div", { class: "row", style: "margin-top:8px" }, send,
       draft && el("button", { class: "danger", text: "Discard draft", onclick: async () => { await api(`/api/desk/drafts/${draft.id}/discard`, {}); await openConversation(id); await loadList(true); } }),
@@ -130,22 +145,49 @@ async function openConversation(id, keepNotice) {
     m.source_passage && el("span", { class: "src", text: "Answered from the knowledge base." }),
     m.note && el("span", { class: "src", text: m.note }))));
   const sel = (label, options, value, onchange) => el("select", { "aria-label": label, onchange: (e) => onchange(e.target.value) }, options.map(([v, text]) => el("option", { value: v, text, selected: String(v) === String(value) })));
-  const tagBox = el("input", { placeholder: "Add a tag", "aria-label": "Add a tag", size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
+  const tagBox = el("input", { id: "add-tag", placeholder: "Add a tag", "aria-label": "Add a tag", size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
   const bar = el("div", { class: "ticket-bar" },
     sel("Status", Object.entries(STATUS), c.status, (v) => post("status", { status: v })),
     sel("Assigned to", [["", "Unassigned"], ...team.map((u) => [u.id, u.name])], c.assigned_to ?? "", (v) => post("assign", { userId: v ? Number(v) : null })),
     sel("Priority", [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]], c.priority, (v) => post("priority", { priority: v, dueAt: c.due_at })),
     tags.map((t) => el("span", { class: "tag" }, t, el("button", { "aria-label": `Remove tag ${t}`, text: "\u00d7", onclick: () => post("tags", { tag: t, add: false }) }))),
     tagBox, el("span", { class: "spacer" }),
-    el("button", { text: "Add internal note", onclick: () => { const body = prompt("Internal note (the customer never sees it):"); if (body && body.trim()) post("notes", { body }); } }));
-  $("#thread").replaceChildren(
-    el("div", { class: "thread-head" }, el("h2", { text: who }), el("span", { class: "tag", text: CHANNEL[c.channel] }),
+    sel("Snooze", [["", c.snoozed_until && new Date(c.snoozed_until) > new Date() ? `Snoozed until ${when(c.snoozed_until)}` : "Snooze"], ["1h", "For one hour"], ["1d", "Until tomorrow"], ["7d", "For a week"], ["wake", "Wake now"]], "", (v) => {
+      if (!v) return;
+      const ms = { "1h": 3600e3, "1d": 86400e3, "7d": 7 * 86400e3 }[v];
+      post("snooze", { until: ms ? new Date(Date.now() + ms).toISOString() : null }).then(() => loadList(true));
+    }),
+    el("button", { text: "Summarise", onclick: () => post("summary", {}) }),
+    el("button", { text: "Merge into", onclick: async () => {
+      const into = Number(prompt(`Merge ticket ${id} into which ticket number? Its messages, notes and tags move there. You can undo it.`));
+      if (!into) return;
+      const out = await api(`/api/desk/conversations/${id}/merge`, { into });
+      if (!out.ok) return alert(out.why);
+      notice = { ok: true, text: `Ticket ${id} was merged into this one.`, undo: out.mergeId };
+      await loadList(true); await openConversation(into, true);
+    } }),
+    el("button", { class: c.junk ? "" : "danger", text: c.junk ? "Not junk" : "Junk", onclick: async () => { await post("junk", { junk: !c.junk }); await loadList(true); } }),
+    el("button", { id: "add-note", text: "Add internal note", onclick: () => { noteMode = true; draw(); } }));
+  $("#thread").replaceChildren(...[
+    el("div", { class: "thread-head" }, el("h2", {}, c.customer_id ? el("button", { class: "linkish", title: "Open the customer page", text: who, onclick: () => showCustomer(c.customer_id) }) : who), el("span", { class: "tag", text: CHANNEL[c.channel] }),
       c.subject && el("span", { class: "muted", text: c.subject }), el("span", { class: "spacer" }),
       c.channel === "web" && el("button", { text: c.taken_over_by ? "Hand back to the AI" : "Take over from the AI", onclick: async () => { await api(`/api/desk/conversations/${id}/takeover`, { take: !c.taken_over_by }); await openConversation(id); await loadList(true); } }),
       el("span", { class: "muted small", text: `Ticket ${c.id}` })),
-    bar, msgs, composer);
+    bar, el("div", { id: "presence", class: "presence", hidden: true }),
+    c.summary && el("div", { class: "summary" }, el("b", { text: `Summary written by the AI · ${when(c.summary_at)} · for the team, never sent` }), c.summary),
+    msgs, composer].filter(Boolean));
+  openStatus = c.status;
+  clearInterval(presenceTimer);
+  const beat = async () => {
+    if (openId !== id || $("#tab-conversations").hidden) return;
+    const { others } = await api(`/api/desk/conversations/${id}/viewing`, {}).catch(() => ({ others: [] }));
+    const p = $("#presence"); if (!p) return;
+    p.hidden = !others.length;
+    p.textContent = others.length ? `${others.map((o) => o.name).join(" and ")} ${others.length === 1 ? "is" : "are"} also looking at this ticket.` : "";
+  };
+  beat(); presenceTimer = setInterval(beat, 8000);
   msgs.scrollTop = msgs.scrollHeight;
-  if (!keepNotice) loadList(true).catch(() => {});
+  await loadList(true).catch(() => {});
 }
 
 async function loadArticles() {
@@ -161,6 +203,78 @@ $("#article-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try { await api("/api/desk/articles", { id: Number($("#article-id").value) || undefined, title: $("#article-title").value, body: $("#article-body").value, state: $("#article-live").checked ? "live" : "draft" }); clearArticle(); await loadArticles(); }
   catch (err) { alert(err.message); }
+});
+
+async function loadCustomers() {
+  const { customers } = await api("/api/desk/customers");
+  $("#customers tbody").replaceChildren(...customers.map((c) => el("tr", { tabindex: "0", onclick: () => showCustomer(c.id), onkeydown: (e) => { if (e.key === "Enter") showCustomer(c.id); } },
+    el("td", { text: c.name || "" }), el("td", { text: c.email || "" }), el("td", { text: c.phone || "" }), el("td", { text: c.conversations }),
+    el("td", { text: [c.opt_out_email && "email", c.opt_out_text && "text"].filter(Boolean).join(", ") }))));
+}
+async function showCustomer(id) {
+  for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t.dataset.tab === "customers");
+  for (const m of document.querySelectorAll("main")) m.hidden = m.id !== "tab-customers";
+  await loadCustomers();
+  const p = await api(`/api/desk/customers/${id}`);
+  const c = p.customer;
+  $("#customer-page").replaceChildren(el("div", { class: "article" },
+    el("h3", {}, el("span", { text: c.name || c.email || c.phone || "A customer" }), el("span", { class: "tag", text: `Customer ${c.id}` })),
+    el("div", { class: "muted", text: [c.email, c.phone, ...p.also.flatMap((a) => [a.email, a.phone])].filter(Boolean).join(" · ") }),
+    (p.optOuts.email.length > 0 || p.optOuts.text.length > 0) && el("div", { class: "notice", text: `Asked not to be contacted: ${[...p.optOuts.email, ...p.optOuts.text].join(", ")}` }),
+    el("table", {}, el("tbody", {}, p.conversations.map((v) => el("tr", { style: "cursor:pointer", tabindex: "0", onclick: () => goConversation(v.id), onkeydown: (e) => { if (e.key === "Enter") goConversation(v.id); } },
+      el("td", { text: `Ticket ${v.id}` }), el("td", { text: CHANNEL[v.channel] }), el("td", { text: STATUS[v.status] || v.status }), el("td", { text: `${v.messages} messages` }), el("td", { text: v.last.slice(0, 80) }), el("td", { text: when(v.at) }))))),
+    el("div", { class: "row", style: "margin-top:10px" },
+      el("button", { text: "Merge another customer into this one", onclick: async () => {
+        const from = Number(prompt("Customer number to merge into this one (their conversations move here; you can undo it):"));
+        if (!from) return;
+        const out = await api(`/api/desk/customers/${from}/merge`, { into: id });
+        if (!out.ok) return alert(out.why);
+        lastMerge = out.mergeId; await showCustomer(id);
+      } }),
+      lastMerge && el("button", { text: "Undo the last merge", onclick: async () => { const out = await api(`/api/desk/merges/${lastMerge}/undo`, {}); if (!out.ok) alert(out.why); lastMerge = null; await showCustomer(id); } }))));
+}
+async function goConversation(id) {
+  for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t.dataset.tab === "conversations");
+  for (const m of document.querySelectorAll("main")) m.hidden = m.id !== "tab-conversations";
+  await loadList(true); await openConversation(id);
+}
+
+// Keyboard: the whole queue can be worked with no mouse. Keys do nothing while you are typing in a box.
+let gPressed = 0;
+$("#keys-help").addEventListener("click", () => $("#keys").showModal());
+document.addEventListener("keydown", async (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if (e.key === "Escape" && typing) { e.target.blur(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || $("#desk").hidden || $("#keys").open) return;
+  const tab = (name) => document.querySelector(`.tab[data-tab="${name}"]`).click();
+  if (Date.now() - gPressed < 1500) {
+    gPressed = 0;
+    const to = { c: "conversations", u: "customers", k: "knowledge", s: "sent", a: "audit" }[e.key];
+    if (to) { e.preventDefault(); tab(to); }
+    return;
+  }
+  const onList = !$("#tab-conversations").hidden;
+  const key = e.key === "/" && e.shiftKey ? "?" : e.key;
+  const act = { "?": () => $("#keys").showModal(), g: () => { gPressed = Date.now(); }, "/": () => { if (!onList) tab("conversations"); $("#f-q").focus(); } }[key];
+  if (act) { e.preventDefault(); act(); return; }
+  if (!onList) return;
+  if (e.key === "j" || e.key === "k") {
+    e.preventDefault();
+    const i = listIds.indexOf(openId), next = listIds[Math.max(0, Math.min(listIds.length - 1, (i < 0 ? 0 : i + (e.key === "j" ? 1 : -1))))];
+    if (next != null && next !== openId) { await openConversation(next); document.querySelector("#list li.on")?.scrollIntoView({ block: "nearest" }); }
+    return;
+  }
+  if (openId == null) return;
+  const id = openId;
+  const call = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why); await openConversation(id); await loadList(true); };
+  const onTicket = {
+    r: () => $("#reply")?.focus(),
+    e: () => call("status", { status: openStatus === "solved" ? "open" : "solved" }),
+    a: async () => call("assign", { userId: (await api("/api/desk/team")).me }),
+    n: () => $("#add-note")?.click(),
+    t: () => $("#add-tag")?.focus(),
+  }[e.key];
+  if (onTicket) { e.preventDefault(); await onTicket(); }
 });
 
 async function loadSent() {

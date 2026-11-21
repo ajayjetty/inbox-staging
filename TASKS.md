@@ -44,13 +44,13 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 33. [code] Merge two customers and merge two tickets, with an undo. Proof: test.
 - [x] 34. [code] Reopen on reply: a solved ticket reopens when the customer writes again. Proof: test.
 - [x] 35. [code] Collision warning: two people in the same ticket see each other; two yeses cannot send two replies. Proof: test.
-- [ ] 36. [code] Keyboard use for the whole queue. Proof: manual walk with no mouse.
+- [x] 36. [code] Keyboard use for the whole queue. Proof: manual walk with no mouse.
 - [x] 37. [code] Snooze a ticket until a time. Proof: fake-clock test.
 - [x] 38. [code] Conversation summary by the model, shown above long threads, marked as written by the model. Proof: test with the stand-in.
 - [x] 39. [code] Spam and junk marking, with a junk view. Proof: test.
-- [ ] 40. [docs] Guide: "A day on the desk", with screenshots from demo data. Proof: file in `docs/`.
-- [ ] 41. [use case] Consumer angle: a family-run shop answering order questions. Written walk-through on demo data. Proof: `docs/use-cases/shop.md`.
-- [ ] 42. [blog] Draft: "Why nothing leaves our desk without a yes". Proof: `docs/blog/` draft.
+- [x] 40. [docs] Guide: "A day on the desk", with screenshots from demo data. Proof: file in `docs/`.
+- [x] 41. [use case] Consumer angle: a family-run shop answering order questions. Written walk-through on demo data. Proof: `docs/use-cases/shop.md`.
+- [x] 42. [blog] Draft: "Why nothing leaves our desk without a yes". Proof: `docs/blog/` draft.
 
 ## February 2027: Knowledge and answer quality (43 to 60)
 

@@ -35,6 +35,16 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 22 | Choose "Insert a saved reply" above the reply box | The reply box fills with the customer's first name and the ticket number. Nothing is sent until you press Send |
 | 23 | Type "helmet" in the search box | Only the conversation that mentions a helmet stays in the list |
 
+| 24 | With no mouse: press `j` twice, `a`, `t`, type a tag, Enter, Esc | The third ticket is open, assigned to you, with the tag |
+| 25 | Press `r`, then Ctrl+Enter on a ticket with a draft | The draft is sent to the catcher |
+| 26 | Press `n`, type a note, Ctrl+Enter | A dashed note appears in the thread |
+| 27 | Press `e`, then `/`, type a word, Esc, then `g` `u`, then `?` | The ticket is solved; the list is searched; the Customers tab opens; the shortcut list shows |
+| 28 | Click a customer's name on a ticket | Their page: every ticket with them, and any opt-out |
+| 29 | On a ticket choose Snooze, "For one hour" | It leaves the list. Choose "Snoozed" in the first filter and it is there |
+| 30 | Press **Summarise** on a ticket | A summary box above the thread, marked as written by the AI and never sent |
+| 31 | Press **Junk** on a ticket | It leaves the list. Choose "Junk" in the first filter and it is there, with a "Not junk" button |
+| 32 | Sign in as the second person on the first account in another browser, open the same ticket | Each of you sees a line that the other is looking at it |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8, 9, 20 and 23. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21 and 22 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), and the customer page of step 28 (opened from the Customers tab, not from a ticket). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22 and 29 to 32 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

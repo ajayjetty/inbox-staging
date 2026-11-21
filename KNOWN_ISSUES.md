@@ -26,12 +26,12 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 17. **Database runs inside the Node process (PGlite).** One process, one connection. Fine for a demo and a low-traffic desk; not load tested. A real Postgres server option is not built (task 173). `npm run demo` keeps data in memory and loses it on stop; set `INBOX_DATA_DIR` to keep it.
 18. **Rate limits are kept in memory** and reset on restart. They do not work across more than one process. Behind a proxy every caller looks like one address, because proxy headers are not trusted.
 19. **Staff alerts are rows shown in the inbox.** No push, no email to staff, and the inbox screen has no alert bell yet; unread dots and tags carry it.
-20. **The inbox screen polls every five seconds** and redraws the list. An open thread does not refresh by itself when a new message arrives; click it again.
+20. **The inbox screen polls every five seconds** and redraws the list. Keyboard shortcuts were walked in one browser only. An open thread does not refresh by itself when a new message arrives; click it again.
 21. **Stopping the demo:** use Ctrl+C. Killing only the printed process id can leave the `tsx` launcher running.
 
 ## Missing against other desks (see the gap list in `docs/STATE-OF-THE-ART.md`)
 
-22. Tickets have status, assignment, priority, due date, tags, internal notes, saved replies and search. Still missing from January: the customer page across channels, merge, collision warning, keyboard use, snooze, summaries, junk marking (tasks 32, 33, 35 to 39). The due date has no control on the screen yet (API only). There is no screen to write a saved reply (API only); two come with the demo. Search is a plain substring match, slow on a large desk.
+22. The January desk is built (tasks 25 to 42). Gaps left in it: the due date has no control on the screen (API only); there is no screen to write a saved reply (API only; two come with the demo); merging asks for a ticket or customer number in a browser pop-up; search is a plain substring match and will be slow on a large desk; "who else is looking" is kept in memory and is a hint only; the stand-in summary only quotes first sentences.
 23. Every person on an account can do everything; there are no roles. No teams, routing, hours or reply-time targets (March). People are made by the demo seed only.
 24. No public help page (task 53). No article import (tasks 44, 45).
 25. No actions in other systems and no form filling (June).

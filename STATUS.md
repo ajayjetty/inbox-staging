@@ -22,6 +22,7 @@ Stop the demo with Ctrl+C.
 - December tasks 1 to 24: all ticked. See "Proven" for what the proof is.
 - January tasks 25 to 31 and 34: ticket status with rules, assignment with mine and unassigned views, priority and due date, tags, internal notes, saved replies with fill-in fields, search, reopen on reply.
 - January tasks 32, 33, 35, 37, 38, 39: customer page across channels, merge customers and merge tickets with undo, collision guard (who else is looking; two people cannot both answer the same message without a warning), snooze, thread summary, junk. Proof: `tests/customers-workflow.test.ts`.
+- January tasks 36, 40, 41, 42: keyboard use for the whole queue (walked by hand with no mouse, see `MANUAL_TEST.md` 24 to 27), `docs/a-day-on-the-desk.md` with two screenshots, `docs/use-cases/shop.md`, `docs/blog/why-nothing-leaves-without-a-yes.md`. **January is complete.**
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -48,7 +49,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- Screen controls for tasks 32 to 39, then task 36 (keyboard use, walked by hand), then 40 to 42 (guide, use case, blog draft), then February from task 43.
+- February, task 43: knowledge articles with versions. Then 44 onward in order.
 
 ## Skipped because they need a key, a carrier or the owner
 

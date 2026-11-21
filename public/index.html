@@ -25,6 +25,7 @@
     <span id="account" class="muted"></span>
     <nav>
       <button data-tab="conversations" class="tab on">Conversations</button>
+      <button data-tab="customers" class="tab">Customers</button>
       <button data-tab="knowledge" class="tab">Knowledge</button>
       <button data-tab="sent" class="tab">Sent</button>
       <button data-tab="audit" class="tab">Audit trail</button>
@@ -32,6 +33,7 @@
     </nav>
     <span class="spacer"></span>
     <span id="mode" class="pill" title="How messages leave this install"></span>
+    <button id="keys-help" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">?</button>
     <button id="signout">Sign out</button>
   </header>
 
@@ -40,7 +42,7 @@
       <form id="filters" class="filters" role="search">
         <input id="f-q" type="search" placeholder="Search messages and customers" aria-label="Search">
         <div class="row">
-          <select id="f-view" aria-label="Whose tickets"><option value="all">All</option><option value="mine">Mine</option><option value="unassigned">Unassigned</option></select>
+          <select id="f-view" aria-label="Whose tickets"><option value="all">All</option><option value="mine">Mine</option><option value="unassigned">Unassigned</option><option value="snoozed">Snoozed</option><option value="junk">Junk</option></select>
           <select id="f-status" aria-label="Status"><option value="">Any status</option><option value="active">Not solved</option><option value="open">Open</option><option value="waiting_us">Waiting on us</option><option value="waiting_customer">Waiting on customer</option><option value="solved">Solved</option><option value="closed">Closed</option></select>
           <input id="f-tag" placeholder="Tag" aria-label="Tag" size="8">
         </div>
@@ -50,6 +52,13 @@
     <section id="thread" aria-live="polite">
       <p class="muted pad">Pick a conversation.</p>
     </section>
+  </main>
+
+  <main id="tab-customers" hidden class="pad">
+    <h2>Customers</h2>
+    <p class="muted">One person, every conversation with them across website chat, email and text.</p>
+    <div id="customer-page"></div>
+    <table id="customers"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Conversations</th><th>Opted out</th></tr></thead><tbody></tbody></table>
   </main>
 
   <main id="tab-knowledge" hidden class="pad">
@@ -83,6 +92,23 @@
     <div id="setup"></div>
   </main>
 </div>
+<dialog id="keys">
+  <h3>Keyboard</h3>
+  <table>
+    <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Next and previous conversation</td></tr>
+    <tr><td><kbd>r</kbd></td><td>Write in the reply box</td></tr>
+    <tr><td><kbd>Ctrl</kbd> or <kbd>Cmd</kbd> + <kbd>Enter</kbd></td><td>Send the reply (this is your yes)</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Leave the box you are typing in</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+    <tr><td><kbd>e</kbd></td><td>Mark solved</td></tr>
+    <tr><td><kbd>a</kbd></td><td>Assign to me</td></tr>
+    <tr><td><kbd>n</kbd></td><td>Add an internal note</td></tr>
+    <tr><td><kbd>t</kbd></td><td>Add a tag</td></tr>
+    <tr><td><kbd>g</kbd> then <kbd>c</kbd> <kbd>u</kbd> <kbd>k</kbd> <kbd>s</kbd> <kbd>a</kbd></td><td>Go to Conversations, Customers, Knowledge, Sent, Audit trail</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+  </table>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
 <script src="/app.js" type="module"></script>
 </body>
 </html>
