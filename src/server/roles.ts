@@ -51,6 +51,7 @@ export const RULES: Rule[] = [
   ["POST", new RegExp(`^/messages/${ID}/wrong$`), "agent", "mark an answer as wrong"],
   ["POST", new RegExp(`^/review-samples(/${ID})?$`), "agent", "review answers"],
   ["POST", /^\/(signature|text-size)$/, "agent", "set your signature"],
+  ["POST", /^\/try-question$/, "agent", "try a question against the articles"],
   ["POST", /^\/two-step\/(start|confirm|disable)$/, "read_only", "set up your own two-step sign-in"],
   ["POST", /^\/sign-out-everywhere$/, "read_only", "sign yourself out everywhere"],
   ["POST", /^\/my-password$/, "read_only", "change your own password"],

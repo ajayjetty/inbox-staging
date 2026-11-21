@@ -81,6 +81,7 @@ Everything below, taken together. See `docs/release/1.0-rc.md` for the one-page 
 - **Changed for anyone forwarding mail in:** a post to the inbound mail addresses must now carry `x-inbox-time`, and the signature covers the time and the body. A post more than five minutes old is refused.
 - A visitor key must be 16 to 64 characters with at least six different ones.
 - API keys: a `draft_only` kind that cannot change what customers are told, end dates, and a list of what each key wrote.
+- "Try a question" on the Knowledge page: what the chat would say right now, and why.
 - The answer check catches a sentence that says the opposite of the article with the same words.
 - Search: an account's own word list ("item, helmet"), and filler words left out of scoring. 32 of 40 on the question set, 0 wrong.
 

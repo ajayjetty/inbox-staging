@@ -76,7 +76,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-579 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `INBOX_TEST_DATABASE_URL=postgres://... npm run test:server` runs the same tests against a Postgres server (each test file gets its own new database there). `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+583 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `INBOX_TEST_DATABASE_URL=postgres://... npm run test:server` runs the same tests against a Postgres server (each test file gets its own new database there). `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 
@@ -94,6 +94,7 @@ npm test
 - `docs/perf/README.md`: what a load test measured on both databases, and what it did not. `examples/deploy/render.yaml`: a one-click deploy file for one host.
 - `docs/self-hosting.md`: three ways to run it for real (a server you look after, Docker Compose, a hosting platform).
 - `docs/release/1.0-rc.md`: the release candidate on one page, and what is left for the owner. `CHANGELOG.md`, `SUPPORT.md`, `docs/comparison.md`, `docs/what-you-can-build.md`, `docs/licences.md`. `npm run docs` builds all of it as a site into `site/`.
+- `docs/why-the-ai-did-not-know.md`: the six reasons the chat hands a question to a person, and how to see which.
 - `KNOWN_ISSUES.md`: what does not work yet. Read it before relying on anything.
 - `STATUS.md`: where the build is today.
 

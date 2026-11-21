@@ -130,6 +130,24 @@ export async function searchIn(q: Q, question: string, limit = 3): Promise<Passa
     .filter((p) => p.score > 0).sort((x, y) => y.score - x.score || x.passageId! - y.passageId!).slice(0, limit);
 }
 
+/**
+ * The same search, with its working shown: which words of the question counted, which the account's word list
+ * stood in for, and for each passage found, which of the question's words it does not have. For the "try a
+ * question" box, so someone writing articles can see why a question was or was not answered.
+ */
+export async function explainSearch(accountId: number, question: string): Promise<{ words: string[]; left_out: string[]; through_word_list: string[]; passages: Array<{ title: string; passage: string; score: number; enough: boolean; missing: string[] }> }> {
+  return withAccount(accountId, async (q) => {
+    const asked = (await lexemesOf(q, [question]))[0] ?? [];
+    const words = meaningful(asked), alt = await alternativesFor(q, asked);
+    const found = await searchIn(q, question, 5);
+    const passageLex = await lexemesOf(q, found.map((p) => `${p.title}. ${p.passage}`));
+    return {
+      words, left_out: asked.filter((w) => !words.includes(w)), through_word_list: [...alt.keys()],
+      passages: found.map((p, i) => { const in_ = new Set(passageLex[i] ?? []); return { title: p.title, passage: p.passage, score: Math.round(p.score * 100) / 100, enough: p.score >= MIN_SCORE, missing: words.filter((w) => !has(w, in_, alt)) }; }),
+    };
+  });
+}
+
 export async function search(accountId: number, question: string, limit = 3): Promise<Passage[]> {
   return withAccount(accountId, (q) => searchIn(q, question, limit));
 }

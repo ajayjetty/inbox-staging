@@ -27,8 +27,8 @@ Same rules as before. Each task has a proof. A task is ticked when the proof exi
 - [x] 216. [code] A support check that catches a sentence saying the opposite of the article ("can" for "cannot"). From known issue 10. Proof: a test set of twenty reversed sentences, all caught.
 - [ ] 217. [code] Website chat that keeps to the visitor's language for its fixed lines after the first message, and says so to staff when the articles are in another language. Proof: test.
 - [ ] 218. [code] Thank-you and stop detection in Spanish, French and German. From known issue 12. Proof: a test set per language.
-- [ ] 219. [code] "Ask the chat this question" on the Knowledge page: try a question against the articles and see what would be answered and why, without a visitor. Proof: test and manual walk.
-- [ ] 220. [docs] Guide: "Why did the AI say it did not know?" Proof: file.
+- [x] 219. [code] "Ask the chat this question" on the Knowledge page: try a question against the articles and see what would be answered and why, without a visitor. Proof: test and manual walk.
+- [x] 220. [docs] Guide: "Why did the AI say it did not know?" Proof: file.
 
 ## For teams that run it (221 to 230)
 

@@ -403,12 +403,32 @@ async function loadArticles() {
   }));
   await loadLearning();
 }
+// Try a question: what the chat would say right now, and why. Nothing is filed.
+function tryQuestionCard() {
+  const q = el("input", { "aria-label": T("A question a customer might ask"), placeholder: "A question a customer might ask", style: "flex:1" }), out = el("div", { role: "status" });
+  const go = async () => {
+    if (!q.value.trim()) return;
+    out.replaceChildren(el("p", { class: "muted", text: "Asking..." }));
+    const r = await api("/api/desk/try-question", { question: q.value }).catch((e) => ({ why: e.message, search: { passages: [], words: [] } }));
+    out.replaceChildren(...[
+      el("div", { class: r.would_answer ? "notice ok" : "notice", text: r.would_answer ? `The chat would answer: ${r.answer}` : "The chat would say it does not know, and a person would reply." }),
+      el("p", { text: r.why }),
+      r.search.passages.length > 0 && el("details", {}, el("summary", { text: "What the search found" }),
+        el("p", { class: "muted small", text: `Words searched by: ${r.search.words.join(", ")}${r.search.left_out && r.search.left_out.length ? `. Left out as carrying no subject: ${r.search.left_out.join(", ")}` : ""}. A passage needs a score of 0.5.` }),
+        el("table", {}, el("tbody", {}, r.search.passages.map((p) => el("tr", {}, el("td", { text: p.title }), el("td", { text: `${p.score}${p.enough ? "" : " (not enough)"}` }), el("td", { text: p.missing.length ? `nothing for: ${p.missing.join(", ")}` : "every word found" }), el("td", { class: "muted small", text: p.passage.slice(0, 140) })))))),
+    ].filter(Boolean));
+  };
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  return el("div", { class: "card wide" }, el("p", { class: "muted", text: "See what the website chat would say to a question, and why. Nothing is filed and nobody is written to." }), el("div", { class: "row" }, q, el("button", { class: "primary", text: T("Try it"), onclick: go })), out);
+}
+
 // The account's own word list: other ways its customers say what its articles say.
 async function loadWordList() {
   const { groups } = await api("/api/desk/word-list");
   const box = el("textarea", { rows: "5", "aria-label": T("Your own words"), placeholder: "One line for each set of words that mean the same to you, with commas.\nrefund, money back\nitem, helmet, lock, light" });
   box.value = groups.map((g) => g.join(", ")).join("\n");
   const said = el("span", { class: "muted", role: "status" });
+  $("#try-question").replaceChildren(tryQuestionCard());
   $("#word-list").replaceChildren(el("div", { class: "card wide" },
     el("p", { class: "muted", text: "Search is by words. If your article says \"item\" and a customer asks about a \"helmet\", it will not be found unless you say here that, to you, they mean the same. One line for each set, with commas. It changes what is found, never what is said: answers still come only from your articles." }),
     box, el("div", { class: "row" }, el("button", { class: "primary", text: T("Save"), onclick: async () => {

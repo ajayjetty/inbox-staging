@@ -127,6 +127,8 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 81 | Make a new account (`scripts/new-account.mts`), start the server with `npm start`, sign in | "Getting started" with six steps, all "To do", and a menu of three example desks |
 | 82 | Pick "An online shop" and press "Load this example" | Four conversations appear. Three are emails; two have "Draft waiting". The one that mentions a chargeback has no draft and is marked for a person |
 | 83 | On **Setup**, in "Getting started", press "Remove the 4 example conversations" | The list is empty again. The seven articles and two teams are still there. The audit check still passes |
+| 84 | On **Knowledge**, under "Try a question", type "Can I return a kayak?" and press "Try it" | "The chat would say it does not know", and why: the closest article is Returns, but it has nothing for "kayak" |
+| 85 | Type "Can I return a helmet?" | The answer from the Returns article, and "with your own word list standing in for helmet". The list is just below, under "Your own words" |
 
 ## What was walked by the build session (2026-11-21)
 
@@ -145,3 +147,5 @@ Languages, on the demo in a browser: step 77 as written (tabs, filters, a conver
 Phone layout and accessibility, on the demo in a browser: step 79 at 375 and 320 pixels on all eight screens (measured, no sideways scrolling; every tap target at least 40 pixels at 375); step 80 by script (the skip link is the first focusable thing and moves focus; focus stayed on the same conversation across a list refresh). Contrast was measured in the light and dark themes. No screen reader was used.
 
 First run, in a browser on a brand-new account on a real (not demo) server with a throwaway data folder: steps 81 to 83 as written (by script in the page for the clicks). The data folder was deleted afterwards. The check that the chargeback email has no draft was seen in the test, after the fix, not re-walked.
+
+Knowledge page, on the demo in a browser (by script in the page): steps 84 and 85 as written.

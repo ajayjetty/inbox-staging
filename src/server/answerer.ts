@@ -163,3 +163,27 @@ export async function makeDraft(account: { id: number; name: string }, conversat
 export function asksForPerson(text: string): boolean {
   return /\b(human|real person|a person|an agent|someone (real|on your team)|representative|speak (to|with) (someone|somebody|a manager)|talk (to|with) (someone|somebody|a manager))\b/i.test(text);
 }
+
+/**
+ * What the website chat would say to this question right now, and why, without a visitor and without filing
+ * anything. The answer is made the same way a real one is (same search, same model, same checks).
+ */
+export async function tryQuestion(account: { id: number; name: string }, question: string): Promise<{ would_answer: boolean; answer: string | null; from: string | null; why: string; search: Awaited<ReturnType<typeof import("./knowledge").explainSearch>> }> {
+  const { explainSearch, search } = await import("./knowledge");
+  const text = String(question ?? "").trim().slice(0, 800);
+  const shown = await explainSearch(account.id, text);
+  const none = (why: string) => ({ would_answer: false, answer: null, from: null, why, search: shown });
+  if (!text) return none("Type a question.");
+  const topics = phrasesIn(text, (await rulesOf(account.id)).alwaysPerson);
+  if (topics.length) return none(`This mentions "${topics[0]}", which is on your "always a person" list. The AI does not answer it; the visitor is told a person will reply.`);
+  if (asksForPerson(text)) return none("This asks for a person. The AI steps back and the visitor is told a person will reply.");
+  if (!shown.words.length) return none("There is no word in this question to search by.");
+  if (!shown.passages.length) return none(`No live article has any of these words: ${shown.words.join(", ")}. Write an article that does, or add a line to "Your own words".`);
+  const best = shown.passages[0];
+  if (!best.enough) return none(`The closest is "${best.title}", but it does not cover enough of the question${best.missing.length ? `: it has nothing for ${best.missing.map((w) => `"${w}"`).join(", ")}` : ""}. The chat would say it does not know, and a person would reply. If "${best.title}" is the right article, say it in the customer's words, or add a line to "Your own words".`);
+  const found = await answerFrom(account, "chat", text, [], await search(account.id, text), null, null);
+  if (found.refused) return none(`"${best.title}" was found, but the answer was not let through: ${found.refused}.`);
+  if (!found.answer.knew || !found.source) return none(`"${best.title}" was found, but the model said it did not know from it.`);
+  return { would_answer: true, answer: found.answer.text, from: found.source.title, why: `Answered from "${found.source.title}"${shown.through_word_list.length ? `, with your own word list standing in for ${shown.through_word_list.map((w) => `"${w}"`).join(", ")}` : ""}.`, search: shown };
+}
+

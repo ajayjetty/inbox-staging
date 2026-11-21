@@ -171,6 +171,8 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/example", wrap(async (req, res) => res.json(await loadExampleDesk(req.staff, String(req.body?.name ?? "") as ExampleDesk))));
   app.post("/api/desk/example/remove", wrap(async (req, res) => res.json(await removeExampleData(req.staff))));
   // The account's own list of words that mean the same thing, used by search.
+  // What the chat would say to a question right now, and why. Nothing is filed and nobody is written to.
+  app.post("/api/desk/try-question", wrap(async (req, res) => res.json(await (await import("./answerer")).tryQuestion({ id: req.staff.accountId, name: req.staff.accountName }, String(req.body?.question ?? "")))));
   app.get("/api/desk/word-list", wrap(async (req, res) => res.json({ groups: await wordGroupsOf(req.staff.accountId) })));
   app.post("/api/desk/word-list", wrap(async (req, res) => { const out = await saveWordGroups(req.staff.accountId, req.body?.groups); if (out.ok) await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "settings_saved", null, { wordList: out.groups.length }); res.json(out); }));
   app.get("/api/desk/api-keys", wrap(async (req, res) => res.json({ keys: await listApiKeys(req.staff), scopes: SCOPES })));

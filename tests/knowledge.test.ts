@@ -342,3 +342,52 @@ describe("the account's own word list, and words that ask but name nothing (task
   });
 });
 
+describe("try a question: what the chat would say right now, and why (task 219)", () => {
+  const tryIt = (question: string, cookie = t.cookieA) => t.call(cookie, "/api/desk/try-question", { question }).then((r) => r.body);
+
+  it("gives the answer and the article for a question the articles cover, with the search's working", async () => {
+    const before = { conversations: (await t.rowsA(`SELECT 1 FROM conversations`)).length, messages: (await t.rowsA(`SELECT 1 FROM messages`)).length, audit: (await t.rowsA(`SELECT 1 FROM audit`)).length };
+    const out = await tryIt("How long is the warranty on a frame?");
+    expect(out).toMatchObject({ would_answer: true, from: "Warranty" });
+    expect(out.answer).toMatch(/five year warranty/);
+    expect(out.why).toBe('Answered from "Warranty".');
+    // Two of its three words are in the passage, which is enough; the working says which one was not.
+    expect(out.search.passages[0]).toMatchObject({ title: "Warranty", enough: true, missing: ["long"] });
+    expect(out.search.words).toEqual(expect.arrayContaining(["warranti", "frame"]));
+    // Trying a question files nothing: no conversation, no message, no line in the trail.
+    expect({ conversations: (await t.rowsA(`SELECT 1 FROM conversations`)).length, messages: (await t.rowsA(`SELECT 1 FROM messages`)).length, audit: (await t.rowsA(`SELECT 1 FROM audit`)).length }).toEqual(before);
+  });
+
+  it("says why a question would not be answered: nothing found, not enough found, a listed subject, or a request for a person", async () => {
+    const none = await tryIt("Do you rent kayaks?");
+    expect(none).toMatchObject({ would_answer: false, answer: null, from: null });
+    expect(none.why).toMatch(/^No live article has any of these words: (rent, kayak|kayak, rent)\./);
+    const part = await tryIt("Can I return a kayak?");
+    expect(part.would_answer).toBe(false);
+    expect(part.why).toMatch(/The closest is "Returns", but it does not cover enough of the question: it has nothing for "kayak"/);
+    expect(part.search.passages[0]).toMatchObject({ title: "Returns", enough: false, missing: ["kayak"] });
+    await t.call(t.cookieA, "/api/desk/rules", { tone: "", neverSay: [], alwaysPerson: ["legal"], webChatMode: "answer" });
+    expect((await tryIt("I want legal advice about my warranty")).why).toMatch(/mentions "legal", which is on your "always a person" list/);
+    expect((await tryIt("Can I talk to a real person?")).why).toMatch(/asks for a person/);
+    expect((await tryIt("   ")).why).toBe("Type a question.");
+    await t.call(t.cookieA, "/api/desk/rules", { tone: "", neverSay: [], alwaysPerson: [], webChatMode: "answer" });
+  });
+
+  it("says when the account's own word list is what found the answer, and leaves out words that name nothing", async () => {
+    const out = await tryIt("Can I get my money back for a helmet?");
+    expect(out).toMatchObject({ would_answer: true, from: "Returns" });
+    expect(out.why).toMatch(/with your own word list standing in for/);
+    expect(out.search.left_out).toEqual(["get"]);
+    expect(out.search.through_word_list).toEqual(expect.arrayContaining(["helmet", "money", "back"]));
+  });
+
+  it("is for the people who answer: an agent may use it, a read-only person may not, and it stays inside the account", async () => {
+    const { refusal } = await import("../src/server/roles");
+    expect(refusal("agent", "POST", "/try-question")).toBeNull();
+    expect(refusal("read_only", "POST", "/try-question")).toBeTruthy();
+    const other = await tryIt("How long is the warranty on a frame?", t.cookieB);
+    expect(other.would_answer).toBe(false); // the other account's articles say nothing of frames
+    expect(JSON.stringify(other)).not.toMatch(/five year/);
+  });
+});
+
