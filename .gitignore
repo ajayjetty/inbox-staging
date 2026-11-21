@@ -6,3 +6,4 @@ data/
 analytics/.venv/
 analytics/out/
 __pycache__/
+site/

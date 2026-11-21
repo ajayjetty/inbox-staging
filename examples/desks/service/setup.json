@@ -1,0 +1,142 @@
+{
+  "about": "A complete example desk for a made-up service business, Brightwater Plumbing. Everything in it is invented.",
+  "settings": {
+    "timezone": "Europe/Dublin",
+    "hours": {
+      "mon": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "tue": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "wed": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "thu": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "fri": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ]
+    },
+    "firstReplyMinutes": 60,
+    "resolveMinutes": 480,
+    "warnFraction": 0.75,
+    "escalateAfterMinutes": 120,
+    "askSatisfaction": true
+  },
+  "aiRules": {
+    "tone": "Friendly and practical.",
+    "neverSay": [
+      "we will be there in",
+      "free of charge"
+    ],
+    "alwaysPerson": [
+      "gas",
+      "flood",
+      "burst pipe",
+      "no heating",
+      "carbon monoxide"
+    ]
+  },
+  "teams": [
+    {
+      "name": "Bookings",
+      "assignMethod": "least_busy",
+      "members": "all"
+    },
+    {
+      "name": "Emergencies",
+      "assignMethod": "round_robin",
+      "members": "all"
+    }
+  ],
+  "rules": [
+    {
+      "name": "Emergencies first",
+      "conditions": {
+        "words": [
+          "emergency",
+          "flood",
+          "burst pipe",
+          "leak",
+          "no heating",
+          "gas"
+        ]
+      },
+      "actions": {
+        "team": "Emergencies",
+        "priority": "urgent",
+        "addTag": "emergency"
+      }
+    },
+    {
+      "name": "Quotes and bookings",
+      "conditions": {
+        "words": [
+          "quote",
+          "book",
+          "appointment",
+          "visit",
+          "price"
+        ]
+      },
+      "actions": {
+        "team": "Bookings",
+        "addTag": "booking"
+      }
+    },
+    {
+      "name": "Everything else goes to Bookings",
+      "conditions": {},
+      "actions": {
+        "team": "Bookings"
+      }
+    }
+  ],
+  "articles": [
+    {
+      "title": "Booking a visit",
+      "body": "You can book a visit by replying with two days that suit you. We confirm a two hour arrival window the day before.\n\nA standard visit is booked within three working days."
+    },
+    {
+      "title": "Call-out fee",
+      "body": "The call-out fee is 60 euro and covers the first half hour of work. Parts are charged at cost."
+    },
+    {
+      "title": "Areas we cover",
+      "body": "We cover the city and the towns within 25 kilometres. We do not cover the islands."
+    },
+    {
+      "title": "Boiler service",
+      "body": "A boiler service takes about one hour. We recommend a boiler service once a year, before winter."
+    },
+    {
+      "title": "Paying",
+      "body": "You can pay by card or bank transfer when the work is finished. We send a receipt by email the same day."
+    },
+    {
+      "title": "Cancelling a visit",
+      "body": "You can cancel or move a visit up to 24 hours before it at no cost. A visit cancelled later is charged the call-out fee."
+    },
+    {
+      "title": "Opening hours",
+      "body": "The office is open Monday to Friday, 8am to 6pm. Emergency cover outside those hours is by phone only."
+    }
+  ]
+}

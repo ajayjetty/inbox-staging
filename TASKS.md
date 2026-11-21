@@ -226,14 +226,14 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 ## November 2027: Release 1.0 (187 to 200)
 
 - [ ] 187. [docs] Full documentation site source: start, guides, reference. Proof: builds locally.
-- [ ] 188. [example] Three complete example desks (shop, software, service business) with seed data and tests. Proof: `examples/`.
+- [x] 188. [example] Three complete example desks (shop, software, service business) with seed data and tests. Proof: `examples/`.
 - [ ] 189. [docs] "What you can build on Inbox": ten concrete products. Proof: file.
 - [ ] 190. [test] Every task above is ticked or moved to `KNOWN_ISSUES.md` with a reason. Proof: script that checks the two files.
 - [ ] 191. [test] Full manual test walked from a clean clone on a second machine. Proof: recorded result.
 - [ ] 192. [test] Secret scan, name scan and licence check of every package. Proof: all pass; no copyleft package.
 - [ ] 193. [docs] Comparison page against other desks, sourced, with "unknown" where unchecked. Proof: file.
 - [ ] 194. [docs] `CHANGELOG.md` and a release note. Proof: files.
-- [ ] 195. [code] Sample data reset and a guided first-run screen. Proof: manual walk.
+- [x] 195. [code] Sample data reset and a guided first-run screen. Proof: manual walk.
 - [ ] 196. [docs] A named maintainer, a support promise and how to report a problem. Proof: files.
 - [ ] 197. [use case] Consumer angle: a community group answering member questions. Proof: `docs/use-cases/community.md`.
 - [ ] 198. [blog] Draft: "Inbox 1.0: an open desk where a person always says yes". Proof: draft.

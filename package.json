@@ -16,7 +16,8 @@
     "scan": "node scripts/scan-names.mjs",
     "eval": "tsx scripts/eval.mts",
     "api-docs": "tsx scripts/api-docs.mts",
-    "test:server": "vitest run --no-file-parallelism"
+    "test:server": "vitest run --no-file-parallelism",
+    "docs": "tsx scripts/build-docs.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",
@@ -43,6 +44,7 @@
     "ajv": "^8.20.0",
     "hoodiecrow-imap": "^3.3.1",
     "js-yaml": "^5.5.0",
+    "marked": "^18.2.1",
     "smtp-server": "^3.21.7",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

@@ -17,7 +17,7 @@ export type AuditAction =
   | "consent_recorded" | "consent_revoked" | "opted_back_in" | "stop_confirmation_approved" | "stop_confirmed" | "delivery_update"
   | "action_proposed" | "action_approved" | "action_done" | "action_failed" | "action_cancelled" | "action_refused" | "limit_saved" | "connector_saved" | "webhook_saved" | "field_saved" | "customer_field_set" | "form_saved" | "form_filled" | "sample_scored" | "thanked"
   | "account_created" | "password_changed" | "person_added" | "role_changed" | "person_deactivated" | "signed_out_everywhere" | "two_step_on" | "two_step_off" | "sso_saved" | "session_rules_saved" | "refused_by_role"
-  | "history_imported" | "api_key_created" | "api_key_revoked" | "retention_deleted" | "person_deleted" | "person_exported" | "audit_exported";
+  | "example_loaded" | "example_removed" | "history_imported" | "api_key_created" | "api_key_revoked" | "retention_deleted" | "person_deleted" | "person_exported" | "audit_exported";
 
 /** What a row's hash covers: the row before it, and everything the row says. */
 export function rowHash(prev: string | null, r: { accountId: number; at: string; actor: string; action: string; conversationId: number | null; detailText: string }): string {
@@ -47,7 +47,7 @@ export async function verifyAudit(accountId: number): Promise<AuditCheck> {
   return withAccount(accountId, async (q) => {
     const rows = (await q.query(`SELECT id, at, actor, action, conversation_id, detail, detail_text, prev_hash, hash, erased FROM audit ORDER BY id`)).rows;
     const allowed = new Set<number>();
-    for (const r of rows) if (r.action === "person_deleted" || r.action === "retention_deleted") for (const id of (r.detail?.auditRows ?? []) as number[]) allowed.add(id);
+    for (const r of rows) if (r.action === "person_deleted" || r.action === "retention_deleted" || r.action === "example_removed") for (const id of (r.detail?.auditRows ?? []) as number[]) allowed.add(id);
     let prev: string | null = null, erased = 0;
     for (const r of rows) {
       const bad = (why: string): AuditCheck => ({ ok: false, rows: rows.length, erased, head: null, firstBadId: r.id, why });

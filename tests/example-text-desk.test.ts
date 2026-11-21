@@ -29,7 +29,11 @@ describe("the text desk example (task 106)", () => {
     expect(leak.draft).toMatch(/looking into this/);
 
     await t.textIn({ From: "+12025550184", Body: "This is a gas emergency" });
-    expect(await land("+12025550184")).toMatchObject({ team: "Dispatch", source: null });
+    // "gas" and "emergency" are on this desk's "always a person" list: the AI writes no draft at all, and the ticket is marked for a person.
+    const gas = await land("+12025550184");
+    expect(gas.team).toBe("Dispatch");
+    expect(gas.draft).toBeUndefined();
+    expect((await t.rowsA<any>(`SELECT needs_person, handoff FROM conversations WHERE id = $1`, [gas.id]))[0]).toMatchObject({ needs_person: true, handoff: { reason: "topic" } });
 
     await t.textIn({ From: "+12025550185", Body: "Do you cover my town?" });
     await t.textIn({ From: "+12025550185", Body: "STOP" });

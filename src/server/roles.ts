@@ -29,6 +29,7 @@ export const RULES: Rule[] = [
   ["*", /^\/mailboxes(\/.*)?$/, "admin", "connect a mailbox"],
   ["*", /^\/webhooks$/, "admin", "set up webhooks"],
   ["POST", /^\/import$/, "admin", "import history from another desk"],
+  ["POST", /^\/example(\/remove)?$/, "admin", "load or remove an example desk"],
   ["GET", new RegExp(`^/jobs/${ID}$`), "admin", "see how a background job went"],
   ["*", /^\/chat-identity(\/secret)?$/, "admin", "set up checking of signed-in chat visitors"],
   ["*", /^\/api-keys(\/.*)?$/, "admin", "create and revoke API keys"],

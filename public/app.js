@@ -107,6 +107,7 @@ async function loadList(quiet) {
     el("div", { class: "last", text: `${({ ai: "AI: ", person: "Team: " })[c.lastFrom] || ""}${c.last}` }),
     el("div", { class: "muted small", text: `${STATUS[c.status] || c.status} · ${c.assignedTo ? (team.find((u) => u.id === c.assignedTo)?.name || "Assigned") : "Unassigned"} · ${when(c.at)}${c.tags.length ? ` · ${c.tags.join(", ")}` : ""}${c.snoozedUntil ? ` · snoozed until ${when(c.snoozedUntil)}` : ""}` }))));
   listIds = conversations.map((c) => c.id);
+  if (openId == null && !conversations.length && !filterQuery()) showFirstRun().catch(() => {});
   if (focusedId) { const again = list.querySelector(`li[data-id="${focusedId}"]`); if (again) again.focus({ preventScroll: true }); list.parentElement.scrollTop = scrolled; }
   if (!conversations.length) list.append(el("li", { class: "muted", text: filterQuery() ? "Nothing matches." : "No conversations yet." }));
   // On a wide screen the first conversation is opened for you. On a phone you start at the list.
@@ -625,6 +626,32 @@ async function loadSecurity() {
   box.replaceChildren(...parts);
 }
 
+// The first-run guide: what to do with an empty desk, each step ticked from the account's own data.
+async function firstRunCard(after) {
+  const fr = await api("/api/desk/first-run");
+  const said = el("span", { class: "muted", role: "status" });
+  const pick = el("select", { "aria-label": T("Example desk") }, fr.examples.map((n) => el("option", { value: n, text: ({ shop: "An online shop", software: "A software company", service: "A service business" })[n] || n })));
+  const go = (tab) => document.querySelector(`.tab[data-tab="${({ Knowledge: "knowledge", Setup: "setup", "People and security": "security", Conversations: "conversations" })[tab]}"]`).click();
+  return el("div", { class: "card wide" }, el("h3", { text: T("Getting started") }),
+    el("p", { class: "muted", text: "Six steps from an empty desk to answering customers. Each is ticked when the desk can see it is done. Nothing here sends anything." }),
+    el("ol", {}, fr.steps.map((s) => el("li", { style: "margin:6px 0" }, el("span", { class: s.done ? "tag ok" : "tag", text: s.done ? "Done" : "To do" }), " ", s.text, " ", el("button", { class: "link", text: `Open ${s.where}`, onclick: () => go(s.where) })))),
+    fr.mayLoad && el("div", { class: "row" }, el("span", { text: "Try it with made-up data:" }), pick,
+      el("button", { class: "primary", text: "Load this example", onclick: async () => {
+        said.textContent = "Loading...";
+        const out = await api("/api/desk/example", { name: pick.value });
+        if (!out.ok) { said.textContent = out.why; return; }
+        said.textContent = `Loaded: ${out.articles} articles, ${out.teams} teams, ${out.rules} routing rules, ${out.conversations} made-up conversations. Nothing was sent.`;
+        openId = null; await loadList(); if (after) await after();
+      } }),
+      fr.exampleConversations > 0 && el("button", { class: "danger", text: `Remove the ${fr.exampleConversations} example conversations`, onclick: async () => {
+        if (!confirm("Remove the made-up conversations and their made-up customers? Articles, teams and rules stay. Real conversations are not touched.")) return;
+        const out = await api("/api/desk/example/remove", {});
+        said.textContent = `Removed ${out.conversations} conversations and ${out.customers} made-up customers.`;
+        openId = null; $("#thread").replaceChildren(); await loadList(); if (after) await after();
+      } }), said));
+}
+async function showFirstRun() { $("#thread").replaceChildren(el("div", { class: "pad" }, await firstRunCard(null))); }
+
 async function loadSetup() {
   const origin = location.origin;
   const rules = await api("/api/desk/rules");
@@ -780,7 +807,9 @@ async function loadSetup() {
     el("div", { class: "row" }, impSource, impFile), el("label", {}, "", impOwn),
     el("div", { class: "row" }, el("button", { text: T("Look first (writes nothing)"), onclick: () => impRun(true) }), el("button", { class: "primary", text: T("Import"), onclick: () => { if (confirm("File this history into the desk? It cannot be undone in one step.")) impRun(false); } })), impSaid);
 
+  const startCard = await firstRunCard(loadSetup).catch(() => null);
   $("#setup").replaceChildren(
+    startCard,
     el("h3", { text: T("Website chat") }), el("p", { class: "muted", text: T("Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know.") }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
     el("p", {}, el("a", { href: "/demo-site.html", target: "_blank", text: T("Open the demo website") })),

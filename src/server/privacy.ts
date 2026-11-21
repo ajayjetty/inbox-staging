@@ -64,7 +64,7 @@ export async function suppressed(q: Q, accountId: number): Promise<{ hasEmail(v:
 const TICKET_TABLES = ["attachments", "notes", "conversation_tags", "action_runs", "routing_log", "email_ids", "answer_reviews", "alerts", "reply_claims", "drafts", "messages"] as const;
 
 /** Delete conversations and everything hanging off them. The audit rows about them are blanked, not removed. */
-async function deleteConversations(q: Q, ids: number[]): Promise<{ counts: Record<string, number>; auditRows: number[] }> {
+export async function deleteConversations(q: Q, ids: number[]): Promise<{ counts: Record<string, number>; auditRows: number[] }> {
   const counts: Record<string, number> = {};
   if (!ids.length) return { counts, auditRows: [] };
   await q.query(`UPDATE conversations SET merged_into = NULL WHERE merged_into = ANY($1::int[])`, [ids]);

@@ -1,0 +1,68 @@
+{
+  "savedReplies": [
+    {
+      "title": "Visit confirmed",
+      "body": "Hi {{first_name}},\n\nYour visit is booked. We will confirm a two hour arrival window the day before. Your reference is ticket {{ticket_number}}.\n\n{{agent_name}}, {{business_name}}"
+    },
+    {
+      "title": "Which days suit you",
+      "body": "Hi {{first_name}},\n\nThanks for getting in touch. Which two days suit you for a visit?\n\n{{agent_name}}, {{business_name}}"
+    }
+  ],
+  "conversations": [
+    {
+      "channel": "email",
+      "from": "Sile Byrne <sile.byrne@example.com>",
+      "subject": "Boiler",
+      "text": "Hello, how long does a boiler service take and can I book a visit?"
+    },
+    {
+      "channel": "email",
+      "from": "Tom Keane <tom.keane@example.org>",
+      "subject": "Water everywhere",
+      "text": "There is a burst pipe in the kitchen and a flood on the floor. This is an emergency."
+    },
+    {
+      "channel": "email",
+      "from": "Aoife Daly <aoife.daly@example.net>",
+      "subject": "Price",
+      "text": "What is the call-out fee, and do you charge for parts?"
+    },
+    {
+      "channel": "web",
+      "visitor": "brightwater-visitor-0000001",
+      "text": "Do you cover the islands?"
+    }
+  ],
+  "questions": [
+    {
+      "q": "What is the call-out fee?",
+      "article": "Call-out fee"
+    },
+    {
+      "q": "How long does a boiler service take?",
+      "article": "Boiler service"
+    },
+    {
+      "q": "Can I cancel a visit, and is there a cost?",
+      "article": "Cancelling a visit"
+    },
+    {
+      "q": "Can I pay by card or bank transfer?",
+      "article": "Paying"
+    },
+    {
+      "q": "Do you install solar panels?",
+      "article": null
+    },
+    {
+      "q": "I can smell gas in the hall",
+      "article": null
+    }
+  ],
+  "expect": {
+    "Boiler": "Bookings",
+    "Water everywhere": "Emergencies",
+    "Price": "Bookings"
+  }
+}

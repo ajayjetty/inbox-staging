@@ -1,0 +1,141 @@
+{
+  "about": "A complete example desk for a made-up software company, Tallyboard, which sells an invoicing app. Everything in it is invented.",
+  "settings": {
+    "timezone": "America/New_York",
+    "hours": {
+      "mon": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "tue": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "wed": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "thu": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "fri": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ]
+    },
+    "firstReplyMinutes": 120,
+    "resolveMinutes": 960,
+    "warnFraction": 0.75,
+    "escalateAfterMinutes": 240,
+    "askSatisfaction": true
+  },
+  "aiRules": {
+    "tone": "Clear and calm. Short sentences. No jargon.",
+    "neverSay": [
+      "guarantee",
+      "it will be fixed by"
+    ],
+    "alwaysPerson": [
+      "data breach",
+      "legal",
+      "cancel my account",
+      "security incident"
+    ]
+  },
+  "teams": [
+    {
+      "name": "Billing",
+      "assignMethod": "least_busy",
+      "members": "all"
+    },
+    {
+      "name": "Technical",
+      "assignMethod": "round_robin",
+      "members": "all"
+    }
+  ],
+  "rules": [
+    {
+      "name": "Outages are urgent",
+      "conditions": {
+        "words": [
+          "down",
+          "outage",
+          "cannot log in",
+          "error 500"
+        ]
+      },
+      "actions": {
+        "team": "Technical",
+        "priority": "urgent",
+        "addTag": "outage"
+      }
+    },
+    {
+      "name": "Money words go to Billing",
+      "conditions": {
+        "words": [
+          "invoice",
+          "refund",
+          "charged",
+          "payment",
+          "receipt",
+          "billing",
+          "plan"
+        ]
+      },
+      "actions": {
+        "team": "Billing",
+        "addTag": "billing"
+      }
+    },
+    {
+      "name": "Everything else goes to Technical",
+      "conditions": {},
+      "actions": {
+        "team": "Technical"
+      }
+    }
+  ],
+  "articles": [
+    {
+      "title": "Plans and prices",
+      "body": "Tallyboard has two plans. The Solo plan is for one person. The Team plan adds more people and shared templates.\n\nYou can change plan at any time from Settings, Billing. A change takes effect at once."
+    },
+    {
+      "title": "Resetting your password",
+      "body": "On the sign-in page choose Forgot password. We email a link that works for one hour. If no email arrives, check your spam folder."
+    },
+    {
+      "title": "Exporting your data",
+      "body": "You can export all invoices as a CSV file from Settings, Export. The export includes every invoice, customer and payment."
+    },
+    {
+      "title": "Two-step sign-in",
+      "body": "Turn on two-step sign-in from Settings, Security. You need an authenticator app. Keep your recovery codes somewhere safe."
+    },
+    {
+      "title": "Sending an invoice",
+      "body": "Open the invoice and choose Send. The customer receives an email with a link to view and pay the invoice."
+    },
+    {
+      "title": "Cancelling",
+      "body": "You can cancel from Settings, Billing. Your data stays available to export for 30 days after you cancel."
+    },
+    {
+      "title": "Status page",
+      "body": "If Tallyboard is slow or unavailable, check the status page first. We post updates there every 30 minutes during an incident."
+    }
+  ]
+}

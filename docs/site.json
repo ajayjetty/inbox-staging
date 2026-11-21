@@ -1,0 +1,82 @@
+{
+  "title": "Inbox",
+  "tagline": "An open desk for customer conversations, where a person always says yes.",
+  "sections": [
+    { "name": "Start", "pages": [
+      ["README.md", "What Inbox is, and how to start it"],
+      ["docs/a-day-on-the-desk.md", "A day on the desk"],
+      ["MANUAL_TEST.md", "Try it by hand"],
+      ["STATUS.md", "Where the build is"],
+      ["KNOWN_ISSUES.md", "What does not work yet"]
+    ] },
+    { "name": "Guides", "pages": [
+      ["docs/writing-articles.md", "Writing articles the AI can answer from"],
+      ["docs/routing-and-hours.md", "Routing, hours and reply-time targets"],
+      ["docs/email.md", "Email"],
+      ["docs/texting.md", "Texting and messaging channels"],
+      ["docs/actions.md", "Actions, webhooks and forms"],
+      ["docs/reading-support-data.md", "Reading support data"],
+      ["docs/languages.md", "Languages"],
+      ["docs/importing.md", "Moving in from another desk"],
+      ["docs/many-accounts.md", "Many client accounts on one install"],
+      ["docs/chat-identity.md", "Telling the chat who a signed-in visitor is"],
+      ["docs/build-on-inbox.md", "Build your own product on Inbox"],
+      ["docs/what-you-can-build.md", "Ten products you could build"]
+    ] },
+    { "name": "Running it", "pages": [
+      ["docs/self-hosting.md", "Self-hosting"],
+      ["docs/upgrading.md", "Upgrading, backups and moving databases"],
+      ["docs/perf/README.md", "What was measured"],
+      ["docs/security/review.md", "Threat model and security review"],
+      ["SECURITY.md", "Security"],
+      ["docs/privacy.md", "Privacy laws: what it does and does not do"],
+      ["docs/accessibility.md", "Accessibility walk"]
+    ] },
+    { "name": "Reference", "pages": [
+      ["docs/api/README.md", "The public API"],
+      ["clients/js/README.md", "JavaScript client"],
+      ["docs/tool-server.md", "Tool server for other AI apps"],
+      ["examples/custom-channel/README.md", "A custom channel in one file"],
+      ["docs/STATE-OF-THE-ART.md", "How other desks work, with sources"],
+      ["docs/comparison.md", "Comparison with other desks"],
+      ["docs/decisions/auto-send.md", "Decision study: auto-send"],
+      ["docs/eval/latest.md", "Answer score"],
+      ["docs/PROVENANCE.md", "Where the code came from"]
+    ] },
+    { "name": "Use cases", "pages": [
+      ["docs/use-cases/shop.md", "An online shop"],
+      ["docs/use-cases/software-support.md", "Software support"],
+      ["docs/use-cases/clinic.md", "A clinic"],
+      ["docs/use-cases/freelancer.md", "A freelancer"],
+      ["docs/use-cases/repair.md", "A repair workshop"],
+      ["docs/use-cases/warranty.md", "Warranty claims"],
+      ["docs/use-cases/churn-signals.md", "Churn signals"],
+      ["docs/use-cases/regulated.md", "A regulated team"],
+      ["docs/use-cases/agency.md", "An agency"],
+      ["docs/use-cases/own-servers.md", "Your own servers, a local model"],
+      ["docs/use-cases/community.md", "A community group"]
+    ] },
+    { "name": "Drafts (not published)", "pages": [
+      ["docs/blog/why-nothing-leaves-without-a-yes.md", "Why nothing leaves without a yes"],
+      ["docs/blog/the-same-email-cannot-go-twice.md", "The same email cannot go twice"],
+      ["docs/blog/stop-means-stop.md", "Stop means stop"],
+      ["docs/blog/when-the-ai-should-step-back.md", "When the AI should step back"],
+      ["docs/blog/how-we-score-answers.md", "How we score answers"],
+      ["docs/blog/silence-is-not-a-resolution.md", "Silence is not a resolution"],
+      ["docs/blog/form-filling-inside-a-support-reply.md", "Form filling inside a support reply"],
+      ["docs/blog/the-wall-between-accounts.md", "The wall between accounts"],
+      ["docs/blog/moving-off-a-paid-desk.md", "Moving off a paid desk"],
+      ["docs/blog/what-we-measured.md", "What we measured, and what we did not"],
+      ["docs/blog/inbox-1-0.md", "Inbox 1.0"],
+      ["docs/blog/a-year-of-building.md", "A year of building in the open"]
+    ] },
+    { "name": "Project", "pages": [
+      ["ROADMAP.md", "Roadmap"],
+      ["TASKS.md", "The 200 tasks"],
+      ["CHANGELOG.md", "Changelog"],
+      ["docs/release/1.0-rc.md", "Release candidate: one-page summary"],
+      ["CONTRIBUTING.md", "Contributing"],
+      ["SUPPORT.md", "Maintainer and support"]
+    ] }
+  ]
+}

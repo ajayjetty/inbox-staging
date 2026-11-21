@@ -14,7 +14,7 @@ Northgate Mutual (invented) has eight people answering policy holders by email a
 |---|---|---|
 | A named person approves every message | Setup: website chat set to "Every chat answer waits for a person's yes". Email and text always wait | One function sends. It refuses without a yes recorded for those exact words and that person. `tests/no-send-without-yes.test.ts` |
 | The same message cannot go twice | Nothing to set | A send-once record keyed on the recipient and the words. `tests/send-once.test.ts` |
-| Some subjects never get an AI draft | Setup: "Always a person" lists complaint, claim denied, bereavement, legal | A message that mentions one goes to a person with no draft. `tests/quality.test.ts` |
+| Some subjects never get an AI draft | Setup: "Always a person" lists complaint, claim denied, bereavement, legal | A message that mentions one gets no AI answer on chat and no AI draft on email or text; it is marked for a person. `tests/quality.test.ts`, `tests/example-desks.test.ts` |
 | The AI states only what is in approved text | Knowledge: only live articles are used; each has versions | An answer sentence with no supporting passage is refused. `tests/knowledge.test.ts`, `tests/quality.test.ts` |
 | Only trained staff approve | People and security: agents reply; a read-only role for compliance; admins change rules | One rule table; an address with no rule is refused for everyone. `tests/roles.test.ts` |
 | Sign-in through the firm's own system, with a time-out | Single sign-on required; idle time-out of 30 minutes; office networks only | `tests/roles.test.ts` |

@@ -1,0 +1,68 @@
+{
+  "savedReplies": [
+    {
+      "title": "Looking into it",
+      "body": "Hi {{first_name}},\n\nThanks for the details. I am looking into this now and will come back to you today. Your reference is ticket {{ticket_number}}.\n\n{{agent_name}}, {{business_name}}"
+    },
+    {
+      "title": "Password reset steps",
+      "body": "Hi {{first_name}},\n\nOn the sign-in page choose Forgot password. The link we email works for one hour.\n\n{{agent_name}}, {{business_name}}"
+    }
+  ],
+  "conversations": [
+    {
+      "channel": "email",
+      "from": "Dana Whitlock <dana.whitlock@example.com>",
+      "subject": "Charged twice",
+      "text": "I was charged twice for my plan this month. Can you check my invoice?"
+    },
+    {
+      "channel": "email",
+      "from": "Owen Baker <owen.baker@example.org>",
+      "subject": "Site down",
+      "text": "I cannot log in since this morning and I see error 500."
+    },
+    {
+      "channel": "email",
+      "from": "Mira Sol <mira.sol@example.net>",
+      "subject": "Export",
+      "text": "How do I export all invoices as a CSV file?"
+    },
+    {
+      "channel": "web",
+      "visitor": "tallyboard-visitor-00000001",
+      "text": "How do I reset my password?"
+    }
+  ],
+  "questions": [
+    {
+      "q": "How do I reset my password?",
+      "article": "Resetting your password"
+    },
+    {
+      "q": "How can I export all invoices as a CSV file?",
+      "article": "Exporting your data"
+    },
+    {
+      "q": "How do I turn on two-step sign-in?",
+      "article": "Two-step sign-in"
+    },
+    {
+      "q": "What happens to my data after I cancel?",
+      "article": "Cancelling"
+    },
+    {
+      "q": "Do you have a mobile app for tablets?",
+      "article": null
+    },
+    {
+      "q": "There has been a data breach, what now?",
+      "article": null
+    }
+  ],
+  "expect": {
+    "Charged twice": "Billing",
+    "Site down": "Technical",
+    "Export": "Technical"
+  }
+}

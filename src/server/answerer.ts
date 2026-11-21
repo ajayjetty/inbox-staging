@@ -86,6 +86,18 @@ export async function makeDraft(account: { id: number; name: string }, conversat
     return { c, rows, inReplyTo, question: last.body as string, passages: await searchIn(q, last.body) };
   });
   if (!ctx) return null;
+  // A subject the account has said always goes to a person gets no draft from the AI, on any channel: a person
+  // writes the reply from scratch. The ticket is marked as needing one, with the reason.
+  const topics = phrasesIn(ctx.question, (await rulesOf(account.id)).alwaysPerson);
+  if (topics.length) {
+    await withAccount(account.id, async (q) => {
+      await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' AND made_by = 'model'`, [conversationId]);
+      await q.query(`UPDATE conversations SET needs_person = true WHERE id = $1`, [conversationId]);
+      const { recordHandoff } = await import("./handoff");
+      await recordHandoff(q, account.id, ctx.c, "topic", ctx.question, [], new Date());
+    });
+    return null;
+  }
   // The model is asked outside any transaction, so a slow model never holds the database.
   // A customer who wrote in another language, and a real model to hand: the question is put into English so the
   // articles can be searched, the answer is written and checked in English as always, and then the checked answer

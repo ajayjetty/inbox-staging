@@ -1,0 +1,145 @@
+{
+  "about": "A complete example desk for a made-up online shop, Fernbank Outdoor. Everything in it is invented.",
+  "settings": {
+    "timezone": "Europe/London",
+    "hours": {
+      "mon": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "tue": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "wed": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "thu": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "fri": [
+        [
+          "09:00",
+          "17:30"
+        ]
+      ],
+      "sat": [
+        [
+          "10:00",
+          "14:00"
+        ]
+      ]
+    },
+    "firstReplyMinutes": 240,
+    "resolveMinutes": 1440,
+    "warnFraction": 0.75,
+    "escalateAfterMinutes": 480,
+    "askSatisfaction": true
+  },
+  "aiRules": {
+    "tone": "Warm and brief. Plain words.",
+    "neverSay": [
+      "guaranteed delivery",
+      "refund approved"
+    ],
+    "alwaysPerson": [
+      "chargeback",
+      "trading standards",
+      "injury",
+      "allergic"
+    ]
+  },
+  "teams": [
+    {
+      "name": "Orders",
+      "assignMethod": "least_busy",
+      "members": "all"
+    },
+    {
+      "name": "Returns",
+      "assignMethod": "round_robin",
+      "members": "all"
+    }
+  ],
+  "rules": [
+    {
+      "name": "Returns and refunds go to Returns",
+      "conditions": {
+        "words": [
+          "return",
+          "refund",
+          "exchange",
+          "faulty",
+          "damaged"
+        ]
+      },
+      "actions": {
+        "team": "Returns",
+        "addTag": "returns"
+      }
+    },
+    {
+      "name": "Late parcels are high priority",
+      "conditions": {
+        "words": [
+          "not arrived",
+          "late",
+          "missing parcel",
+          "where is my order"
+        ]
+      },
+      "actions": {
+        "team": "Orders",
+        "priority": "high",
+        "addTag": "delivery"
+      }
+    },
+    {
+      "name": "Everything else goes to Orders",
+      "conditions": {},
+      "actions": {
+        "team": "Orders"
+      }
+    }
+  ],
+  "articles": [
+    {
+      "title": "Delivery times",
+      "body": "Standard delivery takes three to five working days. Express delivery takes one to two working days and costs 6 pounds.\n\nOrders placed before 2pm on a working day are packed the same day."
+    },
+    {
+      "title": "Returns",
+      "body": "You can return an unused item within 30 days of delivery for a full refund. Start a return from your order page and print the label.\n\nRefunds are paid to the card you used within five working days of the item reaching us."
+    },
+    {
+      "title": "Exchanges",
+      "body": "To exchange an item for another size, return it and place a new order. We do not hold stock for exchanges."
+    },
+    {
+      "title": "Tent care",
+      "body": "Dry your tent fully before storing it. Never machine wash a tent. Clean it with a sponge and cold water."
+    },
+    {
+      "title": "Boot sizing",
+      "body": "Our boots run half a size small. If you are between sizes, choose the larger size."
+    },
+    {
+      "title": "Gift cards",
+      "body": "Gift cards never expire. A gift card can be used for any item but not for delivery costs."
+    },
+    {
+      "title": "Opening hours",
+      "body": "Our customer team is here Monday to Friday, 9am to 5.30pm, and Saturday 10am to 2pm."
+    }
+  ]
+}

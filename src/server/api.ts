@@ -2,6 +2,7 @@
 import type { Express, Request, Response } from "express";
 import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
 import { IMPORT_SOURCES, importHistory, parseExport, type ImportSource } from "./importers";
+import { EXAMPLE_DESKS, firstRun, loadExampleDesk, removeExampleData, type ExampleDesk } from "./exampleDesk";
 import { identitySecretState, newIdentitySecret } from "./chatIdentity";
 import { createApiKey, listApiKeys, revokeApiKey, SCOPES } from "./publicApi";
 import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
@@ -159,6 +160,12 @@ export function registerApi(app: Express): void {
     res.json(await importHistory(req.staff, source as ImportSource, parsed));
   }));
   app.get("/api/desk/jobs/:id", wrap(async (req, res) => { const job = await (await import("./jobs")).jobFor(req.staff.accountId, idOf(req)); job ? res.json(job) : res.status(404).json({ error: "There is no such job." }); }));
+  app.get("/api/desk/first-run", wrap(async (req, res) => {
+    const people = await listPeople(req.staff);
+    res.json({ ...(await firstRun(req.staff, { people: people.filter((p: any) => p.active).length, twoStep: !!people.find((p: any) => p.id === req.staff.userId)?.two_step })), examples: EXAMPLE_DESKS, mayLoad: req.staff.role === "owner" || req.staff.role === "admin" });
+  }));
+  app.post("/api/desk/example", wrap(async (req, res) => res.json(await loadExampleDesk(req.staff, String(req.body?.name ?? "") as ExampleDesk))));
+  app.post("/api/desk/example/remove", wrap(async (req, res) => res.json(await removeExampleData(req.staff))));
   app.get("/api/desk/api-keys", wrap(async (req, res) => res.json({ keys: await listApiKeys(req.staff), scopes: SCOPES })));
   app.post("/api/desk/api-keys", wrap(async (req, res) => res.json(await createApiKey(req.staff, req.body ?? {}))));
   app.post("/api/desk/api-keys/:id/revoke", wrap(async (req, res) => res.json(await revokeApiKey(req.staff, idOf(req)))));

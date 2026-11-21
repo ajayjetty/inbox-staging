@@ -124,6 +124,9 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 78 | On the demo site chat, write "Hola, ¿puedo alquilar un kayak para el fin de semana con mi familia?" | The chat answers in Spanish that it does not know and a person will reply. In the desk the conversation is tagged "Wrote in Spanish" |
 | 79 | Make the browser window as narrow as a phone (about 375 pixels), or open the desk on a phone | The list fills the screen. Tap a conversation: it replaces the list, with a Back button. The tabs are one row you can slide. Nothing scrolls sideways |
 | 80 | With the keyboard only: press Tab once on the desk | "Skip to the content" appears. Press Enter: focus moves past the header. Tab into the list and wait ten seconds: your place in the list is kept |
+| 81 | Make a new account (`scripts/new-account.mts`), start the server with `npm start`, sign in | "Getting started" with six steps, all "To do", and a menu of three example desks |
+| 82 | Pick "An online shop" and press "Load this example" | Four conversations appear. Three are emails; two have "Draft waiting". The one that mentions a chargeback has no draft and is marked for a person |
+| 83 | On **Setup**, in "Getting started", press "Remove the 4 example conversations" | The list is empty again. The seven articles and two teams are still there. The audit check still passes |
 
 ## What was walked by the build session (2026-11-21)
 
@@ -140,3 +143,5 @@ Import screen, on the demo in a browser (by script in the page, with a one-ticke
 Languages, on the demo in a browser: step 77 as written (tabs, filters, a conversation's buttons and the draft label in Spanish; the customer's English message unchanged; some labels such as Unassigned, Snooze and Attach still English, as the guide says). Step 78 was not walked; it is covered by a test.
 
 Phone layout and accessibility, on the demo in a browser: step 79 at 375 and 320 pixels on all eight screens (measured, no sideways scrolling; every tap target at least 40 pixels at 375); step 80 by script (the skip link is the first focusable thing and moves focus; focus stayed on the same conversation across a list refresh). Contrast was measured in the light and dark themes. No screen reader was used.
+
+First run, in a browser on a brand-new account on a real (not demo) server with a throwaway data folder: steps 81 to 83 as written (by script in the page for the clicks). The data folder was deleted afterwards. The check that the chargeback email has no draft was seen in the test, after the fix, not re-walked.

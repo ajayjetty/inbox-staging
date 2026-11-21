@@ -1,0 +1,68 @@
+{
+  "savedReplies": [
+    {
+      "title": "Return started",
+      "body": "Hi {{first_name}},\n\nYour return is set up. Print the label from your order page and post the parcel within 14 days. Your reference is ticket {{ticket_number}}.\n\n{{agent_name}}, {{business_name}}"
+    },
+    {
+      "title": "Chasing the courier",
+      "body": "Hi {{first_name}},\n\nI am sorry your parcel is late. I have asked the courier where it is and will write again by tomorrow.\n\n{{agent_name}}, {{business_name}}"
+    }
+  ],
+  "conversations": [
+    {
+      "channel": "email",
+      "from": "Nell Ashby <nell.ashby@example.com>",
+      "subject": "Boots too small",
+      "text": "Hello, the boots I ordered are too small. Can I return an unused item and get a refund?"
+    },
+    {
+      "channel": "email",
+      "from": "Joss Tran <joss.tran@example.com>",
+      "subject": "Where is my order",
+      "text": "My parcel has not arrived and it was due on Monday. Where is my order?"
+    },
+    {
+      "channel": "email",
+      "from": "Ravi Mehta <ravi.mehta@example.org>",
+      "subject": "Chargeback",
+      "text": "If I do not hear back today I will ask my bank for a chargeback."
+    },
+    {
+      "channel": "web",
+      "visitor": "fernbank-visitor-0000000001",
+      "text": "How long does standard delivery take?"
+    }
+  ],
+  "questions": [
+    {
+      "q": "How long does standard delivery take?",
+      "article": "Delivery times"
+    },
+    {
+      "q": "Can I return an unused item for a refund?",
+      "article": "Returns"
+    },
+    {
+      "q": "Do gift cards expire?",
+      "article": "Gift cards"
+    },
+    {
+      "q": "How should I store my tent, can I machine wash it?",
+      "article": "Tent care"
+    },
+    {
+      "q": "Do you sell kayaks?",
+      "article": null
+    },
+    {
+      "q": "I want a chargeback from my bank",
+      "article": null
+    }
+  ],
+  "expect": {
+    "Boots too small": "Returns",
+    "Where is my order": "Orders",
+    "Chargeback": "Orders"
+  }
+}
