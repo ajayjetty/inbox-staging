@@ -42,7 +42,7 @@ export const PERSON_FOR_TOPIC = "A person on the team will reply to this here.";
 export const GLAD = "Glad that helped. If anything else comes up, just ask here.";
 export const SORRY_PERSON = "I am sorry about this. I have asked a person on the team to reply here.";
 
-export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound) };
+export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound), chatRead: makeLimiter(LIMITS.chatRead) };
 
 export type Account = { id: number; name: string; chat_key: string; text_line: string | null; web_chat_mode: string };
 
@@ -415,6 +415,7 @@ export function registerInbound(app: Express): void {
       const account = await accountByChatKey(req.query.key);
       const visitorKey = req.query.visitorKey;
       if (!account || !isVisitorKey(visitorKey)) return res.status(404).json({ messages: [] });
+      if (!limiters.chatRead.allow(ipOf(req), account.id)) return res.status(429).json({ messages: [] });
       const after = Number(req.query.after) || 0;
       const rows = await withAccount(account.id, async (q) => {
         const c = (await q.query(`SELECT id FROM conversations WHERE channel = 'web' AND visitor_key = $1`, [visitorKey])).rows[0];
@@ -541,7 +542,8 @@ export function registerInbound(app: Express): void {
       return res.status(500).send(plugin.answer.body);
     }
   };
-  app.all("/api/inbound/channel/:name", (req, res) => { void takeFromProvider(String(req.params.name), req, res); });
+  // Two methods only: GET is a provider proving it owns the address, POST carries messages. Nothing else is answered.
+  for (const method of ["get", "post"] as const) app[method]("/api/inbound/channel/:name", (req, res) => { void takeFromProvider(String(req.params.name), req, res); });
   // The text carrier's older address, kept so an existing carrier setting keeps working.
   app.post("/api/inbound/text", (req, res) => { void takeFromProvider("text", req, res); });
 

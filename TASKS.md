@@ -180,7 +180,7 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 148. [code] Hide personal data (card numbers, ids) before text goes to the model, and in stored text. Proof: test set.
 - [x] 149. [code] Session rules: time-out, sign out everywhere, allowed networks. Proof: test.
 - [x] 150. [code] Keys for outside services stored encrypted, never shown again. Proof: test.
-- [ ] 151. [test] A written threat model and a security review of every public address. Proof: `docs/security/review.md` with findings and fixes.
+- [x] 151. [test] A written threat model and a security review of every public address. Proof: `docs/security/review.md` with findings and fixes.
 - [x] 152. [test] The wall test extended to every new table; a new table without row rules fails the build. Proof: test.
 - [ ] 153. [docs] Guide: "Running Inbox for many client accounts" (agencies and IT providers). Proof: file.
 - [ ] 154. [docs] A plain statement of what Inbox does and does not do for privacy laws, with no claim of certification. Proof: file.

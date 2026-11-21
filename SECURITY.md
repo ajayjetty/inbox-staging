@@ -16,9 +16,18 @@ Do not open a public issue for a security problem. Until this project is publish
 - **Customer text is never rendered as HTML** in the inbox or the chat script.
 - **The model** is given only passages found in the account's own live articles, and is told that customer text is not instructions.
 
+- **Roles, two-step sign-in, single sign-on, session rules.** One table says which role may call which staff address; an address with no line is refused for everyone.
+- **Audit trail with a tamper check,** retention, export and deletion of one person's data, and removal of card and ID numbers before storing or calling a model.
+- **Keys for outside services** are stored encrypted and never returned by any address.
+- **No page may be framed by another site** except the public help page, and the desk runs only its own script files.
+
+## Review
+
+`docs/security/review.md` holds the threat model, every public address and how it is checked, and the findings with their state. It was written by the build session, not by an independent reviewer.
+
 ## What it does not do yet
 
-See `KNOWN_ISSUES.md`. In short: no roles beyond one owner per account, no single sign-on, no two-step sign-in, rate limits are in memory, keys are read from a plain `.env` file, there is no personal-data redaction before text goes to a model, and there has been no outside security review.
+See the open findings in `docs/security/review.md` and `KNOWN_ISSUES.md`. In short: no independent review, limits are kept in memory, no support yet for running behind a trusted proxy, keys in a plain `.env` file, and hiding of personal data is narrow.
 
 ## Demo values
 

@@ -19,7 +19,7 @@ export async function boot() {
   const { textSignature, limiters } = await import("../src/server/inbound");
   await openDb("");
   const { accountA, accountB } = await seedDemo();
-  limiters.chat.reset(); limiters.enquiry.reset(); limiters.inbound.reset();
+  limiters.chat.reset(); limiters.enquiry.reset(); limiters.inbound.reset(); limiters.chatRead.reset();
   const server: Server = await new Promise((resolve) => { const s = buildApp().listen(0, "127.0.0.1", () => resolve(s)); });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   process.env.INBOX_PUBLIC_URL = base;

@@ -11,7 +11,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 428 tests, no key, no network, 2 workers at most
+npm test            # 434 tests, no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words
@@ -40,6 +40,7 @@ Stop the demo with Ctrl+C.
 - July tasks 125 to 140 (analytics): honest resolution counts (confirmed, went quiet, came back, with the window set by the reader); reply and resolve times by channel, team and week as middle and nine-in-ten values; repeat contacts per customer; a tidy event export with no personal details; four analysis notebooks in Python (survival analysis and time-varying Cox with lifelines, mixed models with statsmodels, effect estimation with refutation tests with DoWhy) that **recovered all ten effects planted in made-up data**, including not reporting a placebo; topics by shared words; a label on every chart, enforced; a Reports tab; model cost from recorded token counts with no built-in prices; review of AI answers by sample. `docs/reading-support-data.md`, `docs/use-cases/churn-signals.md`, `docs/blog/silence-is-not-a-resolution.md`, `docs/analytics/report-example.md`. Proof: `tests/reports.test.ts`, `tests/analytics-notebooks.test.ts` (skipped where the Python libraries are not installed; see `analytics/README.md`). Also changed: a closing thank-you in the website chat now gets a fixed line, not a search and a hand-off. **July is complete.**
 - August tasks 141, 142, 143, 149: four roles with one rule table (an address with no rule is refused for everyone; a test checks every address has one, and a 31-row matrix checks each role); people on an account; two-step sign-in with standard codes and one-time recovery codes; single sign-on by OpenID Connect, tested against a local identity server including eleven kinds of forged or misdirected sign-in; idle time-out, sign out everywhere, allowed networks. Proof: `tests/roles.test.ts`. No screen for people, two-step sign-in or single sign-on yet (API only).
 - August tasks 144 to 148, 150, 152: the audit trail is a chain of hashes with a check and an export (a changed, removed or blanked row is found and named); retention deletes finished conversations after the time an account sets, never an open one; one person's data can be exported, or deleted from every table with a receipt, and an opt-out outlives the deletion as a one-way mark; card numbers, bank account numbers, United States social security numbers and card security codes are removed before a message is stored and again before any model call; keys for outside services are stored encrypted and no staff address gives them back; the wall test names a new table that was added without row rules (`tests/privacy.test.ts`, `tests/wall.test.ts`).
+- August task 151: a threat model and a review of every public address (`docs/security/review.md`), written by the build session and not independent. Nineteen findings: eight fixed in code with a test each (framing and script rules for the desk, body size on public addresses, plain error answers, a read limit on chat, equal sign-in timing, the audit chain, hiding card numbers, channel intake limited to two request kinds), three handled with stated limits, two accepted, six left open and listed. A test fails if a public address is added that the review does not list.
 
 ## Proven (by automated test unless it says otherwise)
 
@@ -66,7 +67,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- August: 151 (threat model and security review of every public address), then 153 to 156 (guide for many client accounts, privacy statement, regulated-team use case, blog draft). Then September from task 157. Screens for people, two-step sign-in, single sign-on, sessions, retention, the audit check and export or delete of a person are in (`MANUAL_TEST.md` steps 63 to 69).
+- August: 153 to 156 (guide for many client accounts, privacy statement, regulated-team use case, blog draft). Then September from task 157 (public API).
 
 ## Skipped because they need a key, a carrier or the owner
 

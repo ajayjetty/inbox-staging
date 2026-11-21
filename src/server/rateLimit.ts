@@ -24,6 +24,8 @@ export function makeLimiter(limit: Limit) {
 
 export const LIMITS = {
   chat: { perKey: 15, windowMs: 10 * 60_000, perAccountDay: 300 },
+  // Reading one's own chat: the page asks every four seconds while it is open, so this is generous. It is there to slow guessing of visitor keys.
+  chatRead: { perKey: 400, windowMs: 10 * 60_000, perAccountDay: 500_000 },
   enquiry: { perKey: 5, windowMs: 60 * 60_000, perAccountDay: 200 },
   inbound: { perKey: 60, windowMs: 60_000, perAccountDay: 5000 },
   login: { perKey: 10, windowMs: 10 * 60_000, perAccountDay: 100_000 },

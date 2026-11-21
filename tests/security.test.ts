@@ -1,0 +1,82 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { boot, type Booted } from "./helper";
+
+let t: Booted;
+beforeAll(async () => { t = await boot(); });
+afterAll(async () => { await t.stop(); });
+const KEY = "demo-harbor-bikes";
+
+// Each test here keeps a fix from docs/security/review.md in place.
+describe("findings from the security review stay fixed (task 151)", () => {
+  it("F1: no other site can put the desk or an API answer in a frame; the desk runs only its own scripts", async () => {
+    for (const path of ["/", "/index.html", "/api/me", "/api/public/help?key=" + KEY, "/demo-site.html", "/app.js"]) {
+      const res = await fetch(`${t.base}${path}`);
+      expect(res.headers.get("x-frame-options"), path).toBe("DENY");
+      expect(res.headers.get("content-security-policy"), path).toMatch(/frame-ancestors 'none'/);
+      expect(res.headers.get("x-content-type-options"), path).toBe("nosniff");
+    }
+    const desk = (await fetch(`${t.base}/`)).headers.get("content-security-policy")!;
+    expect(desk).toMatch(/script-src 'self';/);
+    expect(desk).not.toMatch(/script-src[^;]*unsafe/);
+    expect(desk).toMatch(/img-src 'self' data: blob:;/);
+    // The desk page has no script written into it, so that rule costs nothing.
+    const html = await (await fetch(`${t.base}/`)).text();
+    expect(html.match(/<script(?![^>]*\bsrc=)/g)).toBeNull();
+    expect(html).not.toMatch(/\son[a-z]+=/i);
+    // The help page is the one page a business may frame inside its own site.
+    expect((await fetch(`${t.base}/help.html`)).headers.get("x-frame-options")).toBeNull();
+  });
+
+  it("F2: a stranger cannot post a large body; staff uploads and inbound mail still can", async () => {
+    const big = "x".repeat(300_000);
+    for (const path of ["/api/public/chat", "/api/public/enquiry", "/api/login", "/api/sso/start"]) {
+      const res = await fetch(`${t.base}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify({ key: KEY, message: big, email: big }) });
+      expect(res.status, path).toBe(413);
+      expect(await res.json(), path).toEqual({ error: "That is too large." });
+    }
+    expect((await t.mailIn({ from: "big.mail@example.com", subject: "Long", text: "A long letter. " + "word ".repeat(80_000) })).status).toBe(200);
+    expect((await t.call(t.cookieA, "/api/desk/articles", { title: "Long article", body: "Useful. " + "word ".repeat(60_000), live: false })).status).not.toBe(413);
+  });
+
+  it("F3: a broken body gets a plain answer with no file path or stack in it", async () => {
+    for (const path of ["/api/public/chat", "/api/login", "/api/desk/retention", "/api/inbound/email"]) {
+      const res = await fetch(`${t.base}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1", cookie: t.cookieA }, body: '{"key": "demo' });
+      const text = await res.text();
+      expect(res.status, path).toBe(400);
+      expect(JSON.parse(text), path).toEqual({ error: "That could not be read." });
+      expect(text).not.toMatch(/node_modules|at \w+ \(|\.ts:|SyntaxError/);
+    }
+  });
+
+  it("F4: reading a chat is limited, so visitor keys cannot be guessed at speed", async () => {
+    const { LIMITS } = await import("../src/server/rateLimit");
+    t.limiters.chatRead.reset();
+    let refused = 0, served = 0;
+    for (let i = 0; i < LIMITS.chatRead.perKey + 5; i++) { const res = await fetch(`${t.base}/api/public/chat?key=${KEY}&visitorKey=guess-${String(i).padStart(6, "0")}`); if (res.status === 429) refused++; else served++; }
+    expect(served).toBe(LIMITS.chatRead.perKey);
+    expect(refused).toBe(5);
+    t.limiters.chatRead.reset();
+    // A guess that is wrong and a visitor with no messages look the same.
+    expect((await t.pub(`/api/public/chat?key=${KEY}&visitorKey=nobody-has-this-key`)).body).toEqual({ messages: [] });
+  });
+
+  it("F5: sign-in does the same work for an unknown email as for a wrong password, and says the same thing", async () => {
+    const { signIn } = await import("../src/server/auth");
+    const time = async (email: string) => { const runs: number[] = []; for (let i = 0; i < 5; i++) { const a = performance.now(); expect(await signIn(email, "not-the-password")).toBeNull(); runs.push(performance.now() - a); } return runs.sort((x, y) => x - y)[2]; };
+    const known = await time(t.DEMO.a.user.email), unknown = await time("nobody.at.all@example.com");
+    expect(unknown).toBeGreaterThan(known * 0.4);
+    const say = async (email: string) => { (await import("../src/server/api")).loginLimiter.reset(); const res = await fetch(`${t.base}/api/login`, { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify({ email, password: "not-the-password" }) }); return [res.status, await res.text()]; };
+    expect(await say("nobody.at.all@example.com")).toEqual(await say(t.DEMO.a.user.email));
+  });
+
+  it("every public address is one the review covers: a new one fails here until it is reviewed", async () => {
+    const { buildApp } = await import("../src/server/app");
+    const seen = new Set<string>();
+    for (const layer of (buildApp() as any)._router.stack) if (layer.route && !String(layer.route.path).startsWith("/api/desk/")) for (const m of Object.keys(layer.route.methods)) seen.add(`${m === "_all" ? "ALL" : m.toUpperCase()} ${layer.route.path}`);
+    const { readFileSync } = await import("node:fs");
+    const review = readFileSync(new URL("../docs/security/review.md", import.meta.url), "utf8");
+    const missing = [...seen].filter((r) => !review.includes("`" + r + "`"));
+    expect(missing).toEqual([]);
+    expect(seen.size).toBeGreaterThan(12);
+  });
+});

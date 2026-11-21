@@ -67,10 +67,13 @@ export async function startSession(userId: number, accountId: number, ip: string
 export type SignInResult = { token: string; staff: Staff } | { needCode: true } | { refused: string } | null;
 
 /** Sign in with a password, and a two-step code if the person has that on. Null means the email and password do not match. */
+const NOBODY_HASH = hashPassword(crypto.randomBytes(16).toString("hex"));
 export async function signIn(email: string, password: string, code?: string, ip: string | null = null): Promise<SignInResult> {
   const u = (await sys((q) => q.query(`SELECT u.*, a.name AS account_name, a.text_line, (SELECT required FROM sso_configs s WHERE s.account_id = u.account_id) AS sso_required
     FROM users u JOIN accounts a ON a.id = u.account_id WHERE lower(u.email) = lower($1)`, [email.trim()]))).rows[0];
-  if (!u || !u.active || !passwordOk(password, u.password_hash)) return null;
+  // The password check runs even when nobody has that email, so the time taken does not say whether an address is known.
+  const right = passwordOk(password, u?.password_hash ?? NOBODY_HASH);
+  if (!u || !u.active || !right) return null;
   if (u.sso_required) return { refused: "This account signs in through its own sign-in system. Use that instead of a password." };
   if (!ipAllowed(ip, (await rulesOfAccount(u.account_id)).allowed_networks)) return { refused: "Sign-in is not allowed from this network." };
   if (u.totp_enabled) {
