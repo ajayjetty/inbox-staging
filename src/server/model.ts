@@ -58,5 +58,5 @@ export async function askModel(ask: ModelAsk): Promise<ModelAnswer> {
   const data = (await resp.json()) as { content?: Array<{ type: string; text?: string }> };
   const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
   if (!text || /^UNKNOWN\b/i.test(text)) return { ...standIn({ ...ask, passages: [] }), by: "model" };
-  return { text: text.replace(/—/g, ", "), knew: true, by: "model" };
+  return { text: text.replace(new RegExp(String.fromCharCode(0x2014), "g"), ", "), knew: true, by: "model" };
 }
