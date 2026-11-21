@@ -209,7 +209,7 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 ## October 2027: Self-hosting and scale (173 to 186)
 
 - [ ] 173. [code] Docker file and compose file with a real Postgres server. Proof: run on a machine with Docker, recorded.
-- [ ] 174. [code] Background job queue in Postgres for sends, imports and timers. Proof: test that a crash mid-job does not double send.
+- [x] 174. [code] Background job queue in Postgres for sends, imports and timers. Proof: test that a crash mid-job does not double send.
 - [x] 175. [code] Database migrations that build a new database and upgrade an old one. Proof: test both.
 - [ ] 176. [code] Backup and restore scripts. Proof: a restore test.
 - [ ] 177. [test] Load test with made-up traffic; the measured numbers are written down as measured. Proof: `docs/perf/`.

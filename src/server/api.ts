@@ -149,8 +149,16 @@ export function registerApi(app: Express): void {
     if (!parsed.tickets.length) return res.json({ ok: false, why: parsed.problems[0] ?? "Nothing in the file could be read as a ticket.", problems: parsed.problems.slice(0, 50) });
     // A look before filing: what would come in, with nothing written.
     if (req.body?.dryRun === true) return res.json({ ok: true, dryRun: true, tickets: parsed.tickets.length, messages: parsed.tickets.reduce((n, t) => n + t.messages.filter((m) => m.from !== "note").length, 0), notes: parsed.tickets.reduce((n, t) => n + t.messages.filter((m) => m.from === "note").length, 0), problems: parsed.problems.slice(0, 50) });
+    // A large file is filed in the background: the answer is a job to ask about, not a wait.
+    if (req.body?.background === true) {
+      const { enqueue } = await import("./jobs");
+      const s = req.staff;
+      const jobId = await enqueue("import", { source, content: req.body.content, ownAddresses: Array.isArray(req.body?.ownAddresses) ? req.body.ownAddresses.map(String).slice(0, 50) : [], staff: { userId: s.userId, accountId: s.accountId, name: s.name, email: s.email, role: s.role, accountName: s.accountName, textLine: s.textLine } }, { accountId: s.accountId, maxAttempts: 2 });
+      return res.json({ ok: true, background: true, jobId, tickets: parsed.tickets.length });
+    }
     res.json(await importHistory(req.staff, source as ImportSource, parsed));
   }));
+  app.get("/api/desk/jobs/:id", wrap(async (req, res) => { const job = await (await import("./jobs")).jobFor(req.staff.accountId, idOf(req)); job ? res.json(job) : res.status(404).json({ error: "There is no such job." }); }));
   app.get("/api/desk/api-keys", wrap(async (req, res) => res.json({ keys: await listApiKeys(req.staff), scopes: SCOPES })));
   app.post("/api/desk/api-keys", wrap(async (req, res) => res.json(await createApiKey(req.staff, req.body ?? {}))));
   app.post("/api/desk/api-keys/:id/revoke", wrap(async (req, res) => res.json(await revokeApiKey(req.staff, idOf(req)))));

@@ -163,7 +163,7 @@ async function openConversation(id, keepNotice) {
       notice.undo && el("button", { style: "margin-left:8px", text: "Undo", onclick: async () => { const out = await api(`/api/desk/merges/${notice.undo}/undo`, {}); notice = { ok: out.ok, text: out.ok ? "The merge was undone." : out.why }; await openConversation(id, true); await loadList(true); } })),
     optedOut && el("div", { class: "notice", text: "This person has asked not to be contacted on this channel. A reply will be refused." }),
     el("div", { class: "draft-label" },
-      el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : draft.made_by === "system" ? "Satisfaction question. It goes only if you press Send." : "Your draft.") : "Your reply" }),
+      el("span", { text: draft ? (draft.made_by === "model" ? "Draft written by the AI. Read it, change it if you like, then send." : draft.made_by === "system" ? "Satisfaction question. It goes only if you press Send." : draft.made_by === "api" ? "Draft left by another program through the API. Read it, change it if you like, then send." : "Your draft.") : "Your reply" }),
       draft && draft.source_title && el("span", { class: "tag ok", text: `From the article: ${draft.source_title}` }),
       draft && draft.files && draft.files.length > 0 && el("span", { class: "tag", text: `Attached: ${draft.files.map((f) => f.filename).join(", ")}` }),
       draft && draft.made_by === "model" && !draft.source_title && el("span", { class: "tag warn", text: "No article covered this. Check the wording." })),
@@ -740,7 +740,18 @@ async function loadSetup() {
     if (f.size > 7_000_000) { impSaid.replaceChildren(el("p", { class: "error", text: "That file is over 7 MB. Use the command in docs/importing.md for large files." })); return; }
     impSaid.replaceChildren(el("p", { class: "muted", text: "Reading..." }));
     try {
-      const out = await api("/api/desk/import", { source: impSource.value, content: await f.text(), ownAddresses: impOwn.value.split(",").map((x) => x.trim()).filter(Boolean), dryRun });
+      const content = await f.text(), big = !dryRun && content.length > 300_000;
+      let out = await api("/api/desk/import", { source: impSource.value, content, ownAddresses: impOwn.value.split(",").map((x) => x.trim()).filter(Boolean), dryRun, background: big });
+      if (out.background) {
+        // A large file is filed in the background. Ask how it is going until it is done.
+        impSaid.replaceChildren(el("p", { class: "muted", text: `Filing ${out.tickets} tickets in the background. You can leave this page; it carries on.` }));
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const job = await api(`/api/desk/jobs/${out.jobId}`);
+          if (job.state === "done") { out = job.result; break; }
+          if (job.state === "failed") { out = { ok: false, why: `The import did not finish: ${job.error || "no reason was recorded"}` }; break; }
+        }
+      }
       const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
       const counts = out.ok ? `${n(out.tickets, "ticket", "tickets")}, ${n(out.messages, "message", "messages")} and ${n(out.notes, "internal note", "internal notes")}` : "";
       impSaid.replaceChildren(...[

@@ -102,8 +102,40 @@ async function baseline(db: Raw, notes: string[]): Promise<void> {
   }
 }
 
+/** Step 2: the job queue, and a name of its own for drafts left through the API. */
+async function jobsAndApiDrafts(db: Raw, notes: string[]): Promise<void> {
+  await db.exec(`
+    CREATE TABLE jobs (
+      id serial PRIMARY KEY,
+      account_id int REFERENCES accounts(id),
+      kind text NOT NULL,
+      payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+      unique_key text UNIQUE,
+      run_at timestamptz NOT NULL DEFAULT now(),
+      state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','running','done','failed')),
+      attempts int NOT NULL DEFAULT 0,
+      max_attempts int NOT NULL DEFAULT 5,
+      locked_by text,
+      locked_until timestamptz,
+      last_error text,
+      result jsonb,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      finished_at timestamptz
+    );
+    CREATE INDEX jobs_due ON jobs (run_at) WHERE state IN ('queued','running');
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_made_by_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_made_by_check CHECK (made_by IN ('model','person','system','api'));
+  `);
+  // Drafts left through the API before this step were stored as 'system', the mark of the satisfaction question,
+  // and were treated as one when sent. The audit trail says which they were.
+  const fixed = (await db.query(`UPDATE drafts d SET made_by = 'api' WHERE d.made_by = 'system'
+    AND EXISTS (SELECT 1 FROM audit a WHERE a.action = 'draft_made' AND a.detail->>'by' = 'api' AND a.detail->>'draftId' = d.id::text) RETURNING d.id`)).rows.length;
+  if (fixed) notes.push(`${fixed} draft(s) left through the API were re-marked so they are no longer treated as satisfaction questions`);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
+  { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 

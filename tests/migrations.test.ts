@@ -146,15 +146,15 @@ describe("building a new database and upgrading an old one (task 175)", () => {
   });
 
   it("a step that fails changes nothing, and the next start tries it again", async () => {
-    const { migrate, MIGRATIONS } = await import("../src/server/migrations");
-    const d = new PGlite();
+    const { migrate, MIGRATIONS, LATEST } = await import("../src/server/migrations");
+    const d = new PGlite(), next = LATEST + 1;
     await migrate(run(d));
-    const broken = [...MIGRATIONS, { version: 2, name: "a step that goes wrong half way", up: async (db: any) => { await db.exec(`CREATE TABLE half_done (id int)`); await db.exec(`INSERT INTO half_done VALUES (1)`); await db.exec(`SELECT * FROM a_table_that_is_not_there`); } }];
+    const broken = [...MIGRATIONS, { version: next, name: "a step that goes wrong half way", up: async (db: any) => { await db.exec(`CREATE TABLE half_done (id int)`); await db.exec(`INSERT INTO half_done VALUES (1)`); await db.exec(`SELECT * FROM a_table_that_is_not_there`); } }];
     await expect(migrate(run(d), broken)).rejects.toThrow(/a_table_that_is_not_there/);
     expect((await d.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'half_done'`)).rows.length).toBe(0);
-    expect((await d.query<any>(`SELECT max(version) AS v FROM schema_migrations`)).rows[0].v).toBe(1);
-    const fixed = [...MIGRATIONS, { version: 2, name: "the same step, fixed", up: async (db: any, notes: string[]) => { await db.exec(`CREATE TABLE half_done (id int)`); notes.push("made half_done"); } }];
-    expect(await migrate(run(d), fixed)).toMatchObject({ from: 1, to: 2, ran: ["2: the same step, fixed"], notes: ["made half_done"] });
+    expect((await d.query<any>(`SELECT max(version) AS v FROM schema_migrations`)).rows[0].v).toBe(LATEST);
+    const fixed = [...MIGRATIONS, { version: next, name: "the same step, fixed", up: async (db: any, notes: string[]) => { await db.exec(`CREATE TABLE half_done (id int)`); notes.push("made half_done"); } }];
+    expect(await migrate(run(d), fixed)).toMatchObject({ from: LATEST, to: next, ran: [`${next}: the same step, fixed`], notes: ["made half_done"] });
     await d.close();
   });
 

@@ -186,8 +186,8 @@ export const API_ROUTES: ApiRoute[] = [
     run: async ({ key, req }) => withAccount(key.accountId, async (q) => {
       const id = int(req.params.id, "id"), body = text(req.body?.body, "body", 10_000);
       await mustHaveConversation(q, id);
-      await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' AND made_by IN ('model','system')`, [id]);
-      const row = (await q.query(`INSERT INTO drafts (account_id, conversation_id, in_reply_to, body, made_by) VALUES ($1,$2,$3,$4,'system') RETURNING id, conversation_id, body, status, created_at`, [key.accountId, id, await lastCustomerMessageId(q, id), body])).rows[0];
+      await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' AND made_by IN ('model','api')`, [id]);
+      const row = (await q.query(`INSERT INTO drafts (account_id, conversation_id, in_reply_to, body, made_by) VALUES ($1,$2,$3,$4,'api') RETURNING id, conversation_id, body, status, created_at`, [key.accountId, id, await lastCustomerMessageId(q, id), body])).rows[0];
       await auditIn(q, key.accountId, { kind: "system" }, "draft_made", id, { draftId: row.id, by: "api", keyId: key.id });
       return { id: row.id, conversation_id: row.conversation_id, body: row.body, status: row.status, created_at: iso(row.created_at), sent_to_customer: false };
     }) },

@@ -251,7 +251,7 @@ describe("what the calls do", () => {
     expect((await t.rowsA(`SELECT 1 FROM outbox`)).length).toBe(outboxBefore);
     expect((await api(keys.read, "get", `/conversations/${id}/messages`)).body.data.length).toBe(1); // still only the customer's message
     const waiting = await t.waitingDraft(id);
-    expect(waiting).toMatchObject({ id: left.body.id, made_by: "system", approved_by: null });
+    expect(waiting).toMatchObject({ id: left.body.id, made_by: "api", approved_by: null });
     // The model's own draft made way for it; there is one waiting draft, not two.
     expect((await t.rowsA(`SELECT 1 FROM drafts WHERE conversation_id = $1 AND status = 'waiting'`, [id])).length).toBe(1);
     // A person in the desk sees it and approves it. Only now does it reach the catcher.
