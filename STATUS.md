@@ -66,7 +66,7 @@ See `KNOWN_ISSUES.md` items 1 to 7. In short: no real model, no real carrier, no
 
 ## Next task
 
-- August: screens for people and roles, two-step sign-in, single sign-on, session rules, retention, audit check, and export or delete a person. Then 151 (threat model and security review), 153 to 156 (guide for many client accounts, privacy statement, regulated-team use case, blog draft). Then September from task 157.
+- August: 151 (threat model and security review of every public address), then 153 to 156 (guide for many client accounts, privacy statement, regulated-team use case, blog draft). Then September from task 157. Screens for people, two-step sign-in, single sign-on, sessions, retention, the audit check and export or delete of a person are in (`MANUAL_TEST.md` steps 63 to 69).
 
 ## Skipped because they need a key, a carrier or the owner
 

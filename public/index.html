@@ -13,8 +13,10 @@
     <p class="muted">Customer conversations from website chat, email and text. Nothing is sent without your yes.</p>
     <label>Email <input id="email" type="email" autocomplete="username" required></label>
     <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <label id="code-row" hidden>Code from your authenticator app, or a recovery code <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="40"></label>
     <button class="primary" type="submit">Sign in</button>
     <p id="signin-error" class="error" role="alert"></p>
+    <p class="small"><button type="button" id="sso-go" class="link">Sign in with your company account instead</button></p>
     <p class="muted small">Running the demo? The sign-in details are printed in the terminal where you started it.</p>
   </form>
 </div>
@@ -30,6 +32,7 @@
       <button data-tab="reports" class="tab">Reports</button>
       <button data-tab="sent" class="tab">Sent</button>
       <button data-tab="audit" class="tab">Audit trail</button>
+      <button data-tab="security" class="tab">People and security</button>
       <button data-tab="setup" class="tab">Setup</button>
     </nav>
     <span class="spacer"></span>
@@ -118,7 +121,13 @@
   <main id="tab-audit" hidden class="pad">
     <h2>Audit trail</h2>
     <p class="muted">Every message in, every draft, every yes, every send and every refusal, with who and when.</p>
+    <div class="row"><button id="audit-check">Check the trail has not been changed</button><a id="audit-export" href="/api/desk/audit/export" download>Download the trail with its hashes</a><span id="audit-said" role="status"></span></div>
     <table id="audit"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Conversation</th><th>Detail</th></tr></thead><tbody></tbody></table>
+  </main>
+
+  <main id="tab-security" hidden class="pad">
+    <h2>People and security</h2>
+    <div id="security"></div>
   </main>
 
   <main id="tab-setup" hidden class="pad">

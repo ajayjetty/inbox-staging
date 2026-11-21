@@ -40,15 +40,24 @@ async function start() {
 
 $("#signin-form").addEventListener("submit", async (e) => {
   e.preventDefault(); $("#signin-error").textContent = "";
-  try { await api("/api/login", { email: $("#email").value, password: $("#password").value }); $("#password").value = ""; await start(); }
-  catch (err) { $("#signin-error").textContent = err.message; }
+  // Not through api(): a 401 here can mean "now type your code", which is not an error to show as one.
+  const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json", "x-inbox": "1" }, body: JSON.stringify({ email: $("#email").value, password: $("#password").value, code: $("#code").value.trim() || undefined }) });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) { $("#password").value = ""; $("#code").value = ""; $("#code-row").hidden = true; return start(); }
+  if (data.needCode) { $("#code-row").hidden = false; $("#code").focus(); }
+  $("#signin-error").textContent = data.error || "Something went wrong.";
+});
+$("#sso-go").addEventListener("click", async () => {
+  $("#signin-error").textContent = "";
+  if (!$("#email").value.trim()) { $("#signin-error").textContent = "Type your work email first."; return $("#email").focus(); }
+  try { location.href = (await api("/api/sso/start", { email: $("#email").value.trim() })).url; } catch (err) { $("#signin-error").textContent = err.message; }
 });
 $("#signout").addEventListener("click", async () => { await api("/api/logout", {}).catch(() => {}); openId = null; showSignIn(); });
 
 for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => {
   for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t === b);
   for (const m of document.querySelectorAll("main")) m.hidden = m.id !== `tab-${b.dataset.tab}`;
-  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => alert(e.message));
+  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, security: loadSecurity, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => alert(e.message));
 });
 
 const TARGET = { met: "met", ok: "on time", warning: "close", missed: "missed" };
@@ -375,6 +384,18 @@ async function showCustomer(id) {
         if (!out.ok) return alert(out.why);
         lastMerge = out.mergeId; await showCustomer(id);
       } }),
+      el("a", { href: `/api/desk/customers/${id}/export`, download: `customer-${id}.json`, text: "Download everything held about this person" }),
+      el("button", { class: "danger", text: "Delete this person", onclick: async () => {
+        const word = prompt("This deletes every conversation, message, note, file and record about this person. It cannot be undone.\n\nIf they had asked not to be contacted, a one-way mark of that is kept so the request still holds.\n\nType delete to go ahead:");
+        if (word !== "delete") return;
+        try {
+          const out = await api(`/api/desk/customers/${id}/erase`, { confirm: "delete" });
+          if (!out.ok) return alert(out.why);
+          await loadCustomers();
+          const d = out.receipt.deleted;
+          $("#customer-page").replaceChildren(el("div", { class: "notice ok" }, el("strong", { text: "Deleted. " }), `Receipt: ${d.conversations || 0} conversations, ${d.messages || 0} messages, ${d.notes || 0} notes, ${d.attachments || 0} files, ${d.consents || 0} agreement records, at ${when(out.receipt.deletedAt)} by ${out.receipt.deletedBy}. Kept: ${out.receipt.kept}`));
+        } catch (e) { alert(e.message); }
+      } }),
       lastMerge && el("button", { text: "Undo the last merge", onclick: async () => { const out = await api(`/api/desk/merges/${lastMerge}/undo`, {}); if (!out.ok) alert(out.why); lastMerge = null; await showCustomer(id); } }))));
 }
 async function goConversation(id) {
@@ -464,6 +485,92 @@ async function loadAudit() {
   const { audit } = await api("/api/desk/audit");
   $("#audit tbody").replaceChildren(...audit.map((a) => el("tr", {}, el("td", { text: when(a.at) }), el("td", { text: a.actor }), el("td", { text: a.action.replaceAll("_", " ") }),
     el("td", { text: a.conversation_id ?? "" }), el("td", {}, el("code", { text: Object.keys(a.detail || {}).length ? JSON.stringify(a.detail) : "" })))));
+}
+
+$("#audit-check").addEventListener("click", async () => {
+  const said = $("#audit-said"); said.textContent = "Checking...";
+  try {
+    const v = await api("/api/desk/audit/verify");
+    said.className = v.ok ? "notice ok" : "notice";
+    said.textContent = v.ok ? `All ${v.rows} rows follow one another and none was changed.${v.erased ? ` ${v.erased} were blanked by a deletion that is on record.` : ""} The trail ends in ${String(v.head).slice(0, 12)}. Keep that value somewhere else to notice a trail that was cut short.`
+      : `Row ${v.firstBadId} does not check out: ${v.why}.`;
+  } catch (e) { said.className = "notice"; said.textContent = e.message; }
+});
+
+// People, roles, two-step sign-in, single sign-on, session rules, how long conversations are kept.
+async function loadSecurity() {
+  const box = $("#security"), parts = [];
+  const tryGet = async (path) => { try { return await api(path); } catch { return null; } };
+  const saidLine = () => el("span", { class: "muted", role: "status" });
+  const tell = (said, out, ok = "Saved.") => { said.textContent = out.ok ? ok : out.why || "Not saved."; };
+
+  // Two-step sign-in: everyone sets up their own.
+  const twoSaid = saidLine(), twoBox = el("div", {});
+  const mine = el("div", { class: "card wide" }, el("h3", { text: "Your sign-in" }), el("p", { class: "muted", text: `You are signed in as ${me.email} (${me.roleLabel}).` }),
+    el("div", { class: "row" },
+      el("button", { text: "Set up two-step sign-in", onclick: async () => {
+        const out = await api("/api/desk/two-step/start", {});
+        const code = el("input", { "aria-label": "Six-digit code", inputmode: "numeric", maxlength: "6", size: "8", placeholder: "123456" });
+        twoBox.replaceChildren(el("p", { text: "Add this key to an authenticator app, then type the code it shows. The key is shown once." }), el("code", { text: out.secret }),
+          el("div", { class: "row", style: "margin-top:8px" }, code, el("button", { class: "primary", text: "Turn it on", onclick: async () => {
+            const done = await api("/api/desk/two-step/confirm", { code: code.value.trim() });
+            if (!done.ok) return tell(twoSaid, done);
+            twoBox.replaceChildren(el("div", { class: "notice ok", text: "Two-step sign-in is on. Keep these recovery codes somewhere safe. Each works once, and they are not shown again." }), el("div", { class: "codes" }, done.recoveryCodes.map((c) => el("div", { text: c }))));
+            twoSaid.textContent = "";
+          } })));
+      } }),
+      el("button", { text: "Turn two-step sign-in off", onclick: async () => { const code = prompt("Type a code from your authenticator app to turn it off:"); if (!code) return; tell(twoSaid, await api("/api/desk/two-step/disable", { code: code.trim() }), "Two-step sign-in is off."); } }),
+      el("button", { text: "Sign me out everywhere", onclick: async () => { if (!confirm("This ends every session of yours, this one included.")) return; await api("/api/desk/sign-out-everywhere", {}); showSignIn(); } }), twoSaid), twoBox);
+  parts.push(mine);
+
+  const people = await tryGet("/api/desk/people");
+  if (people) {
+    const said = saidLine();
+    const roleSelect = (value) => el("select", { "aria-label": "Role" }, people.roles.map((r) => el("option", { value: r.role, text: r.label, selected: r.role === value })));
+    const rows = people.people.map((p) => {
+      const role = roleSelect(p.role);
+      role.addEventListener("change", async () => { tell(said, await api(`/api/desk/people/${p.id}`, { role: role.value }), `${p.name} is now: ${role.selectedOptions[0].textContent}.`); if (said.textContent.includes("needs")) role.value = p.role; });
+      return el("tr", {}, el("td", { text: p.name }), el("td", { text: p.email }), el("td", {}, role), el("td", { text: p.two_step ? "On" : "Off" }), el("td", { text: p.active ? (p.last_seen ? when(p.last_seen) : "Never signed in") : "Switched off" }),
+        el("td", {}, el("div", { class: "row" },
+          el("button", { text: p.active ? "Switch off" : "Switch on", onclick: async () => { const out = await api(`/api/desk/people/${p.id}`, { active: !p.active }); if (!out.ok) return tell(said, out); await loadSecurity(); } }),
+          el("button", { text: "Sign out", onclick: async () => { const out = await api(`/api/desk/people/${p.id}/sign-out`, {}); said.textContent = out.ok ? `${p.name} was signed out of ${out.ended} session${out.ended === 1 ? "" : "s"}.` : "Not done."; } }))));
+    });
+    const name = el("input", { "aria-label": "Name", placeholder: "Name" }), email = el("input", { "aria-label": "Email", type: "email", placeholder: "Email" }), pass = el("input", { "aria-label": "First password", type: "password", placeholder: "First password", autocomplete: "new-password" }), role = roleSelect("agent");
+    parts.push(el("div", { class: "card wide" }, el("h3", { text: "People" }),
+      el("table", {}, el("thead", {}, el("tr", {}, ["Name", "Email", "Role", "Two-step", "Last seen", ""].map((h) => el("th", { text: h })))), el("tbody", {}, rows)),
+      el("div", { class: "row", style: "margin-top:12px" }, name, email, pass, role, el("button", { class: "primary", text: "Add person", onclick: async () => { const out = await api("/api/desk/people", { name: name.value, email: email.value, password: pass.value, role: role.value }); if (!out.ok) return tell(said, out); await loadSecurity(); } })), said,
+      el("details", { style: "margin-top:10px" }, el("summary", { text: "What each role may do" }),
+        el("table", {}, el("tbody", {}, people.rules.map((r) => el("tr", {}, el("td", { text: r.what }), el("td", { text: `${(people.roles.find((x) => x.role === r.needs) || {}).label || r.needs} and above` })))))),
+      el("p", { class: "muted small", text: "Anything not in this list is refused for everyone." })));
+  }
+
+  const sso = await tryGet("/api/desk/sso");
+  if (sso) {
+    const said = saidLine(), issuer = el("input", { "aria-label": "Issuer address", type: "url", placeholder: "https://login.your-company.example" }), cid = el("input", { "aria-label": "Client id" }), secret = el("input", { "aria-label": "Client secret", type: "password", autocomplete: "off", placeholder: sso.issuer ? "Saved. Leave empty to keep it." : "" }), req = el("input", { type: "checkbox" });
+    issuer.value = sso.issuer || ""; cid.value = sso.clientId || ""; req.checked = !!sso.required;
+    parts.push(el("div", { class: "card wide" }, el("h3", { text: "Single sign-on" }), el("p", { class: "muted", text: "People sign in through your own sign-in system (OpenID Connect). Give that system this return address:" }), el("code", { text: sso.callback }),
+      el("label", {}, "Issuer address", issuer), el("label", {}, "Client id", cid), el("label", {}, "Client secret (stored encrypted, never shown again)", secret),
+      el("label", { class: "row" }, req, "Everyone but owners must sign in this way"),
+      el("div", { class: "row" }, el("button", { class: "primary", text: "Save single sign-on", onclick: async () => { tell(said, await api("/api/desk/sso", { issuer: issuer.value, clientId: cid.value, clientSecret: secret.value, required: req.checked })); secret.value = ""; } }), said)));
+  }
+
+  const rules = await tryGet("/api/desk/session-rules");
+  if (rules) {
+    const said = saidLine(), idle = el("input", { "aria-label": "Minutes", type: "number", min: "5", placeholder: "No limit" }), nets = el("textarea", { rows: "3", "aria-label": "Allowed networks", placeholder: "One per line, for example 203.0.113.0/24. Empty means anywhere." });
+    idle.value = rules.idleMinutes ?? ""; nets.value = (rules.allowedNetworks || []).join("\n");
+    parts.push(el("div", { class: "card wide" }, el("h3", { text: "Sessions" }), el("label", {}, "Sign people out after this many minutes without use", el("div", {}, idle)), el("label", {}, "Only allow sign-in from these networks", nets),
+      el("div", { class: "row" }, el("button", { class: "primary", text: "Save session rules", onclick: async () => tell(said, await api("/api/desk/session-rules", { idleMinutes: idle.value, allowedNetworks: nets.value.split("\n").map((x) => x.trim()).filter(Boolean) })) }), said)));
+  }
+
+  const keep = await tryGet("/api/desk/retention");
+  if (keep) {
+    const said = saidLine(), days = el("input", { "aria-label": "Days", type: "number", min: "1", max: "3650", placeholder: "Forever" }); days.value = keep.days ?? "";
+    parts.push(el("div", { class: "card wide" }, el("h3", { text: "How long conversations are kept" }),
+      el("p", { class: "muted", text: "A solved or closed conversation is deleted this many days after its last message. An open conversation is never deleted. Leave it empty to keep everything until you delete it yourself. It runs once a day." }),
+      el("div", { class: "row" }, days, el("span", { text: "days" }), el("button", { class: "primary", text: "Save", onclick: async () => tell(said, await api("/api/desk/retention", { days: days.value })) }),
+        el("button", { class: "danger", text: "Save and delete what is past the time now", onclick: async () => { if (!confirm("Conversations past the time will be deleted now. This cannot be undone.")) return; const out = await api("/api/desk/retention", { days: days.value, runNow: true }); tell(said, out, out.ran ? `Saved. ${out.ran.deleted} conversation${out.ran.deleted === 1 ? " was" : "s were"} deleted.` : "Saved."); } }), said)));
+  }
+  box.replaceChildren(...parts);
 }
 
 async function loadSetup() {

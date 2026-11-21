@@ -102,6 +102,20 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 61 | Press "Pick 10 answers to review", mark one Right and one Wrong | "Week of ...: 1 of 2 right". The wrong one is on the Knowledge tab under "Answers marked as wrong" |
 | 62 | Optional, needs Python: follow `analytics/README.md` | "10 of 10 planted effects recovered" |
 
+## People, sign-in and privacy (August)
+
+| # | Do this | You should see |
+|---|---|---|
+| 63 | Open **People and security**. Add a person with the role Agent, sign out, sign in as them | They see conversations. People, single sign-on, sessions and retention are not on their screen |
+| 64 | As the owner: "Set up two-step sign-in", add the key to an authenticator app, type the code | Ten recovery codes, shown once. Sign out and in: the form asks for a code after the password |
+| 65 | On **Audit trail**, press "Check the trail has not been changed" | "All N rows follow one another and none was changed", and the value the trail ends in |
+| 66 | On **Customers**, open one, press "Download everything held about this person" | One file with their details, conversations, messages, notes and agreement records, and nobody else's |
+| 67 | Press "Delete this person", type delete | A receipt with counts. The customer is gone from the list. The audit check still passes and says some rows were blanked by a deletion on record |
+| 68 | On **People and security**, set "How long conversations are kept" to 365 days and save | "Saved." Nothing is deleted until a solved or closed conversation is older than that |
+| 69 | In the demo site chat, type a made-up card number such as 4242 4242 4242 4242 | In the desk the message reads "[card number removed]" and a note says a card number was removed before storing |
+
 ## What was walked by the build session (2026-11-21)
 
 In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script), and steps 58 and 59 (seen in a screenshot). Step 62 was run in a terminal. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48, 50, 52 to 57, 60 and 61 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+
+August screens, on the demo in a browser (by script in the page, not typed): signed in, opened People and security (five cards, both people listed), saved a retention time, ran the audit check (passed), started two-step set-up and saw a wrong code refused, deleted the last customer on the list and read the receipt, then ran the audit check again (passed, two rows blanked). Not walked: steps 63, 64 past the wrong code, 66 and 69, and single sign-on against a real sign-in system.
