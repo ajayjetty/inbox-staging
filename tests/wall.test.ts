@@ -96,9 +96,10 @@ describe("the wall between accounts", () => {
     // targets.ts: only the list of account ids, for the once-a-minute pass.
     // background.ts: only the list of accounts, for the timers.
     // people.ts and sso.ts: the sign-in tables, always with the account named in the query.
+    // backup.ts: reads or fills every table, for a backup or a restore run by whoever runs the server. No web address reaches it.
     // jobs.ts: the queue of background work, which every account's jobs share. The app role cannot read that table.
     // health.ts: "is the database there" and a few whole-install counts for monitoring. Numbers only, never a row.
-    const allowed = ["api.ts", "auth.ts", "background.ts", "health.ts", "inbound.ts", "jobs.ts", "people.ts", "rules.ts", "seed.ts", "sso.ts", "targets.ts", "tickets.ts"];
+    const allowed = ["api.ts", "auth.ts", "background.ts", "backup.ts", "health.ts", "inbound.ts", "jobs.ts", "people.ts", "rules.ts", "seed.ts", "sso.ts", "targets.ts", "tickets.ts"];
     const users = readdirSync("src/server").filter((f) => /\bsys\(/.test(readFileSync(`src/server/${f}`, "utf8"))).sort();
     expect(users).toEqual(allowed);
   });
