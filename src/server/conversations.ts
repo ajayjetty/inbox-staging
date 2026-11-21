@@ -14,7 +14,8 @@ export type Channel = string;
 /** A key a public page may name a visitor by: URL-safe, 8 to 64 characters. */
 export function isVisitorKey(k: unknown): k is string {
   // Keys that start with idv_ belong to visitors whose identity was checked. A browser may not pick one.
-  return typeof k === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(k) && !k.startsWith("idv_");
+  // Long enough and varied enough not to be guessed: 16 to 64 characters, at least six different ones.
+  return typeof k === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(k) && new Set(k).size >= 6 && !k.startsWith("idv_");
 }
 
 export function whoOf(c: { visitor_name?: string | null; visitor_email?: string | null; visitor_phone?: string | null }): string {

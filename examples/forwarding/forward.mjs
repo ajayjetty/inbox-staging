@@ -33,8 +33,10 @@ const body = JSON.stringify({
   headers,
   attachments: (mail.attachments ?? []).filter((a) => !a.related).map((a) => ({ filename: a.filename, mime: a.contentType, content: a.content.toString("base64") })),
 });
-// The signature is an HMAC-SHA256 of the exact bytes posted, with the install's secret.
-const signature = crypto.createHmac("sha256", secret).update(body).digest("hex");
-const res = await fetch(`${url}/api/inbound/email`, { method: "POST", headers: { "content-type": "application/json", "x-inbox-signature": signature }, body });
+// Two headers: the time now in milliseconds, and an HMAC-SHA256 of that time, a full stop and the exact bytes posted,
+// with the install's secret. A post more than five minutes old is refused, so a captured one cannot be sent again.
+const time = String(Date.now());
+const signature = crypto.createHmac("sha256", secret).update(`${time}.${body}`).digest("hex");
+const res = await fetch(`${url}/api/inbound/email`, { method: "POST", headers: { "content-type": "application/json", "x-inbox-time": time, "x-inbox-signature": signature }, body });
 console.log(res.status, await res.text());
 process.exit(res.ok ? 0 : 1);

@@ -104,7 +104,7 @@ describe("card, bank and ID numbers are taken out (task 148)", () => {
   });
 
   it("stores the message without the number on every channel, and says in the trail that something was removed", async () => {
-    const chat = await t.pub("/api/chat", { accountKey: (await t.rowsA<{ k: string }>(`SELECT public_key AS k FROM account_settings LIMIT 1`).catch(() => []))[0]?.k, visitorKey: "v-privacy-1", message: `Can you charge my card ${CARD}? The cvv is 123.` }).catch(() => null);
+    const chat = await t.pub("/api/chat", { accountKey: (await t.rowsA<{ k: string }>(`SELECT public_key AS k FROM account_settings LIMIT 1`).catch(() => []))[0]?.k, visitorKey: "visitor-privacy-00001", message: `Can you charge my card ${CARD}? The cvv is 123.` }).catch(() => null);
     void chat;
     await t.mailIn({ from: "Nora Finch <nora.finch@example.com>", subject: "Refund", text: `Please refund to ${BANK}.\nMy card was ${CARD_PLAIN} and my SSN is ${ID}.`, html: `<p>Please refund to ${BANK}. Card ${CARD_PLAIN}</p>` });
     await t.textIn({ From: "+12025550171", Body: `card ${CARD} cvc 999` });

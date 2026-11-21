@@ -8,12 +8,12 @@ const KEY = "demo-harbor-bikes";
 
 describe("website chat", () => {
   it("answers a visitor from the knowledge base, names the article, and files the conversation in the list", async () => {
-    const r = await t.pub("/api/public/chat", { key: KEY, visitorKey: "visitor-hours-1", message: "When are you open?" });
+    const r = await t.pub("/api/public/chat", { key: KEY, visitorKey: "visitor-hours-000001", message: "When are you open?" });
     expect(r.status).toBe(200);
     expect(r.body.reply).toContain("Tuesday to Saturday");
     expect(r.body.source).toBe("Opening hours");
     expect(r.body.needsPerson).toBe(false);
-    const conv = (await t.rowsA(`SELECT * FROM conversations WHERE visitor_key = 'visitor-hours-1'`))[0];
+    const conv = (await t.rowsA(`SELECT * FROM conversations WHERE visitor_key = 'visitor-hours-000001'`))[0];
     expect(conv.channel).toBe("web");
     const msgs = await t.rowsA(`SELECT sender, body, source_article_id FROM messages WHERE conversation_id = $1 ORDER BY id`, [conv.id]);
     expect(msgs.map((m) => m.sender)).toEqual(["customer", "ai"]);
@@ -70,10 +70,10 @@ describe("website chat", () => {
   });
 
   it("refuses an unknown chat key, a bad visitor key, an empty or too long message", async () => {
-    expect((await t.pub("/api/public/chat", { key: "no-such-key-here", visitorKey: "visitor-x-12345", message: "hi" })).status).toBe(404);
+    expect((await t.pub("/api/public/chat", { key: "no-such-key-here", visitorKey: "visitor-x-12345678", message: "hi" })).status).toBe(404);
     expect((await t.pub("/api/public/chat", { key: KEY, visitorKey: "short", message: "hi" })).status).toBe(400);
-    expect((await t.pub("/api/public/chat", { key: KEY, visitorKey: "visitor-x-12345", message: "   " })).status).toBe(400);
-    expect((await t.pub("/api/public/chat", { key: KEY, visitorKey: "visitor-x-12345", message: "x".repeat(801) })).status).toBe(400);
+    expect((await t.pub("/api/public/chat", { key: KEY, visitorKey: "visitor-x-12345678", message: "   " })).status).toBe(400);
+    expect((await t.pub("/api/public/chat", { key: KEY, visitorKey: "visitor-x-12345678", message: "x".repeat(801) })).status).toBe(400);
   });
 
   it("in 'draft' mode gives no AI answer: the visitor is told a person will reply and a draft waits for a yes", async () => {

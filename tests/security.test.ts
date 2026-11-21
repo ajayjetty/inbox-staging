@@ -52,7 +52,7 @@ describe("findings from the security review stay fixed (task 151)", () => {
     const { LIMITS } = await import("../src/server/rateLimit");
     t.limiters.chatRead.reset();
     let refused = 0, served = 0;
-    for (let i = 0; i < LIMITS.chatRead.perKey + 5; i++) { const res = await fetch(`${t.base}/api/public/chat?key=${KEY}&visitorKey=guess-${String(i).padStart(6, "0")}`); if (res.status === 429) refused++; else served++; }
+    for (let i = 0; i < LIMITS.chatRead.perKey + 5; i++) { const res = await fetch(`${t.base}/api/public/chat?key=${KEY}&visitorKey=guessed-visitor-key-${String(i).padStart(6, "0")}`); if (res.status === 429) refused++; else served++; }
     expect(served).toBe(LIMITS.chatRead.perKey);
     expect(refused).toBe(5);
     t.limiters.chatRead.reset();
@@ -87,6 +87,36 @@ describe("findings from the security review stay fixed (task 151)", () => {
     expect(await seenBy("1", "198.51.100.1, 203.0.113.9")).toBe("203.0.113.9");
     // Two proxies: one hop further back.
     expect(await seenBy("2", "198.51.100.1, 203.0.113.9")).toBe("198.51.100.1");
+  });
+
+  it("F9: a visitor key must be long and varied; a short or samey one is refused (task 205)", async () => {
+    const { isVisitorKey } = await import("../src/server/conversations");
+    for (const good of ["AbCdEfGhIjKlMnOpQrStUvWx", "visitor-hours-0000001", "a1b2c3d4e5f6g7h8", "x".repeat(10) + "abcdef"]) expect(isVisitorKey(good), good).toBe(true);
+    for (const bad of ["short", "visitor-x-12345", "aaaaaaaaaaaaaaaaaaaa", "abababababababababab", "12345678", "a".repeat(65), "has a space in it 123", "idv_AbCdEfGhIjKlMnOpQrSt", 12345678901234567890, null, undefined]) expect(isVisitorKey(bad as any), String(bad)).toBe(false);
+    const post = (visitorKey: string) => t.pub("/api/public/chat", { key: KEY, visitorKey, message: "hello" });
+    expect((await post("visitor-x-12345")).status).toBe(400);
+    expect((await post("aaaaaaaaaaaaaaaaaaaa")).status).toBe(400);
+    expect((await t.pub(`/api/public/chat?key=${KEY}&visitorKey=shortkey1`)).status).toBe(404);
+  });
+
+  it("F10: a signed mail post carries its time; an old one, one with no time, and one whose time was changed are refused (task 206)", async () => {
+    const { signBody, SIGNED_POST_MAX_AGE_MS } = await import("../src/server/emailAddress");
+    const raw = JSON.stringify({ to: t.addressA, from: "replay.case@example.com", subject: "Once", text: "Do you ship parts?", messageId: "replay-1" });
+    const post = (headers: Record<string, string>) => fetch(`${t.base}/api/inbound/email`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: raw }).then((r) => r.status);
+    const now = Date.now(), old = now - SIGNED_POST_MAX_AGE_MS - 60_000, ahead = now + SIGNED_POST_MAX_AGE_MS + 60_000;
+    // The old way, a signature over the body alone, is no longer accepted.
+    const crypto = await import("node:crypto");
+    expect(await post({ "x-inbox-signature": crypto.createHmac("sha256", "test-secret").update(raw).digest("hex") })).toBe(403);
+    expect(await post({ "x-inbox-signature": signBody(raw, now) })).toBe(403); // no time sent
+    expect(await post({ "x-inbox-time": String(old), "x-inbox-signature": signBody(raw, old) })).toBe(403); // rightly signed, but captured long ago
+    expect(await post({ "x-inbox-time": String(ahead), "x-inbox-signature": signBody(raw, ahead) })).toBe(403);
+    expect(await post({ "x-inbox-time": String(now), "x-inbox-signature": signBody(raw, old) })).toBe(403); // the time was changed after signing
+    expect(await post({ "x-inbox-time": "soon", "x-inbox-signature": signBody(raw, now) })).toBe(403);
+    expect((await t.rowsA(`SELECT 1 FROM conversations WHERE visitor_email = 'replay.case@example.com'`)).length).toBe(0);
+    // A fresh one is taken, once: the same post again inside the five minutes is dropped by its message id.
+    expect(await post({ "x-inbox-time": String(now), "x-inbox-signature": signBody(raw, now) })).toBe(200);
+    await post({ "x-inbox-time": String(now), "x-inbox-signature": signBody(raw, now) });
+    expect((await t.rowsA(`SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.visitor_email = 'replay.case@example.com' AND m.sender = 'customer'`)).length).toBe(1);
   });
 
   it("every public address is one the review covers: a new one fails here until it is reviewed", async () => {

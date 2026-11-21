@@ -73,6 +73,14 @@ Everything below, taken together. See `docs/release/1.0-rc.md` for the one-page 
 
 - One command starts a demo with made-up data and no key. Website chat, email and text in one list. A drafted reply waits for a yes. The wall between accounts, send-once and opt-out, each held by a test.
 
+## After release candidate 1 (not published)
+
+- In-page dialogs and spoken notices in place of every browser pop-up box.
+- Fixed: the idle time-out counted the desk's own background refreshes as use, so a desk left open was never signed out. A warning now comes before the session ends.
+- New messages are announced once to screen readers. Single-key shortcuts can be switched off.
+- **Changed for anyone forwarding mail in:** a post to the inbound mail addresses must now carry `x-inbox-time`, and the signature covers the time and the body. A post more than five minutes old is refused.
+- A visitor key must be 16 to 64 characters with at least six different ones.
+
 ## Not done
 
 - Task 173: Docker has not been run.

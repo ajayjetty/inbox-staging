@@ -79,11 +79,22 @@ export function replySubject(subject: string | null | undefined, businessName: s
   return /^re:/i.test(s) ? s : `Re: ${s}`;
 }
 /** The signature a mail forwarder must put on its post: HMAC-SHA256 of the raw body with the install's secret. */
-export function signBody(raw: string | Buffer, secret = ENV.secret): string {
-  return crypto.createHmac("sha256", secret).update(raw).digest("hex");
+/** How old a signed post may be. Older than this, it is refused: a post that was captured cannot be sent again later. */
+export const SIGNED_POST_MAX_AGE_MS = 5 * 60_000;
+/**
+ * The signature on a post to the inbound mail addresses: HMAC-SHA256 of the time (milliseconds), a full stop, and the
+ * exact bytes of the body. The same scheme the connector uses for its own calls out (see connector.ts).
+ */
+export function signBody(raw: string | Buffer, time: string | number = Date.now(), secret = ENV.secret): string {
+  return crypto.createHmac("sha256", secret).update(`${time}.`).update(raw).digest("hex");
 }
-export function bodySignatureOk(raw: string | Buffer, given: unknown, secret = ENV.secret): boolean {
-  if (typeof given !== "string" || !given) return false;
-  const want = signBody(raw, secret);
+/** The two headers a forwarder sends. */
+export function signedPostHeaders(raw: string | Buffer, now = Date.now(), secret = ENV.secret): Record<string, string> {
+  return { "x-inbox-time": String(now), "x-inbox-signature": signBody(raw, now, secret) };
+}
+export function bodySignatureOk(raw: string | Buffer, given: unknown, time: unknown, now = Date.now(), secret = ENV.secret): boolean {
+  if (typeof given !== "string" || !given || typeof time !== "string" || !/^\d{10,16}$/.test(time)) return false;
+  if (Math.abs(now - Number(time)) > SIGNED_POST_MAX_AGE_MS) return false;
+  const want = signBody(raw, time, secret);
   return given.length === want.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want));
 }

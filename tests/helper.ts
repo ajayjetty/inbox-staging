@@ -57,7 +57,9 @@ export async function boot() {
   const mailIn = async (mail: Record<string, unknown>, sign: boolean | string = true) => {
     const raw = JSON.stringify({ to: addressA, messageId: crypto.randomUUID(), ...mail });
     const headers: Record<string, string> = { "content-type": "application/json" };
-    if (sign === true) headers["x-inbox-signature"] = signBody(raw); else if (typeof sign === "string") headers["x-inbox-signature"] = sign;
+    // Signed with the time, as a forwarder does. A string given as `sign` is used as the signature as it stands.
+    headers["x-inbox-time"] = String(Date.now());
+    if (sign === true) headers["x-inbox-signature"] = signBody(raw, headers["x-inbox-time"]); else if (typeof sign === "string") headers["x-inbox-signature"] = sign;
     const res = await fetch(`${base}/api/inbound/email`, { method: "POST", headers, body: raw });
     return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
   };

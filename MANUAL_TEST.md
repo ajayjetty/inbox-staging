@@ -19,7 +19,7 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 11 | In the inbox press **Take over from the AI** on that chat, then ask the chat "What are your opening hours?" | No AI answer arrives. Press "Hand back to the AI", ask again, and the AI answers |
 | 12 | In a terminal: `node scripts/simulate.mjs email` | `200`, and a new email conversation with a draft appears in the inbox |
 | 13 | `node scripts/simulate.mjs text "please stop texting me"` | `200`. The conversation shows "This person asked not to be texted" and has no draft |
-| 14 | `INBOX_SECRET=wrong node scripts/simulate.mjs email` | `403 bad signature`. Nothing new in the inbox |
+| 14 | `INBOX_SECRET=wrong node scripts/simulate.mjs email` | `403` with "bad signature, or the post is more than five minutes old". Nothing new in the inbox |
 | 15 | Open the **Knowledge** tab, add an article "Kayaks" with the body "We do not rent kayaks.", then ask the chat about kayaks again | The chat now answers from the new article |
 | 16 | Open the **Audit trail** tab | Every step above, newest first: message in, draft made, yes given, sent, send refused, opted out, taken over |
 | 17 | Sign out. Sign in as the second demo person | One conversation only (Noor Haddad). None of the first shop's conversations, articles, sent mail or audit rows |

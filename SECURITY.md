@@ -9,7 +9,7 @@ Do not open a public issue for a security problem. Until this project is publish
 - **Wall between accounts.** Every table holding account data has Postgres row rules, forced, keyed on the account named for the transaction. Application queries run as a role that cannot bypass them and has no access to sign-in tables. On by default; there is no switch to turn it off. `tests/wall.test.ts` fails if a new table is left outside.
 - **Outgoing messages.** One function (`sendToCustomer`) is the only code that calls a mail or text carrier. It needs a yes recorded for the exact words being sent. A test holds that no other file calls a carrier.
 - **Real sending is off** unless `INBOX_LIVE_SEND=yes` and the carrier keys are set.
-- **Inbound email** needs an HMAC-SHA256 signature over the raw body, and the forwarding address itself carries a signature tied to the account.
+- **Inbound email** needs an HMAC-SHA256 signature over the time and the raw body, no more than five minutes old, and the forwarding address itself carries a signature tied to the account.
 - **Inbound text** needs the carrier's signature. With no token set, every inbound text is refused.
 - **Sign-in.** Passwords are hashed with scrypt. Sessions are random tokens stored as hashes in an HttpOnly, SameSite=Lax cookie. Changing requests need a header a page on another site cannot set.
 - **Public addresses** are rate limited per caller and per account per day.

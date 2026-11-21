@@ -540,7 +540,7 @@ ${said ? `<p role="alert" style="color:#b42318">${esc(said)}</p>` : ""}
   app.post("/api/inbound/email", async (req: Request, res: Response) => {
     try {
       const raw = (req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from("");
-      if (!bodySignatureOk(raw, req.headers["x-inbox-signature"])) return res.status(403).json({ error: "bad signature" });
+      if (!bodySignatureOk(raw, req.headers["x-inbox-signature"], req.headers["x-inbox-time"])) return res.status(403).json({ error: "bad signature, or the post is more than five minutes old" });
       if (!limiters.inbound.allow("email", 0)) return res.status(429).json({ error: "too many" });
       const out = await takeEmail(req.body as InboundEmail);
       res.status(out.status).json(out);
@@ -554,7 +554,7 @@ ${said ? `<p role="alert" style="color:#b42318">${esc(said)}</p>` : ""}
   app.post("/api/inbound/email-event", async (req: Request, res: Response) => {
     try {
       const raw = (req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from("");
-      if (!bodySignatureOk(raw, req.headers["x-inbox-signature"])) return res.status(403).json({ error: "bad signature" });
+      if (!bodySignatureOk(raw, req.headers["x-inbox-signature"], req.headers["x-inbox-time"])) return res.status(403).json({ error: "bad signature, or the post is more than five minutes old" });
       const accountId = accountOf([req.body?.to]);
       if (!accountId || !(await accountById(accountId))) return res.status(404).json({ error: "no account has that address" });
       res.json(await takeEmailEvent(accountId, req.body ?? {}));

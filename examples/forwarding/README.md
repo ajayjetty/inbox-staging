@@ -32,7 +32,7 @@ A POST to `/api/inbound/email` with a JSON body:
 | `headers` | The mail's other headers, lower-case names. Used to spot automatic mail |
 | `attachments` | A list of `{ filename, mime, content }` with `content` in base64 |
 
-And one header: `x-inbox-signature`, the HMAC-SHA256 (hex) of the exact body bytes, keyed with the install's `INBOX_SECRET`. A post with a missing or wrong signature is refused with 403. A `to` address whose signature part is wrong is refused with 404.
+And two headers: `x-inbox-time`, the time now in milliseconds, and `x-inbox-signature`, the HMAC-SHA256 (hex) of that time, a full stop, and the exact body bytes, keyed with the install's `INBOX_SECRET`. A post with a missing or wrong signature, or one more than five minutes old, is refused with 403, so a captured post cannot be sent again later. A `to` address whose signature part is wrong is refused with 404.
 
 ## Using it for real
 

@@ -12,7 +12,8 @@ const id = crypto.randomBytes(6).toString("hex");
 if (kind === "email") {
   const sig = crypto.createHmac("sha256", SECRET).update("inbox:1").digest("hex").slice(0, 10);
   const body = JSON.stringify({ to: `harbor-bikes.1.${sig}@in.example.com`, from: from || "Ines Duarte <ines.duarte@example.com>", subject: "A question", text: message || "Hello, what is covered by the warranty on a frame?", messageId: `sim-${id}` });
-  const res = await fetch(`${base}/api/inbound/email`, { method: "POST", headers: { "content-type": "application/json", "x-inbox-signature": crypto.createHmac("sha256", SECRET).update(body).digest("hex") }, body });
+  const at = String(Date.now()); // the time is signed with the body, so an old post cannot be replayed
+  const res = await fetch(`${base}/api/inbound/email`, { method: "POST", headers: { "content-type": "application/json", "x-inbox-time": at, "x-inbox-signature": crypto.createHmac("sha256", SECRET).update(`${at}.${body}`).digest("hex") }, body });
   console.log(res.status, await res.text());
 } else if (kind === "text") {
   const params = { From: from || "+12025550155", To: "+12025550100", Body: message || "Hi, are you open on Sunday?", MessageSid: `SM${id}` };

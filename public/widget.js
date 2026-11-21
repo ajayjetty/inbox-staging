@@ -69,7 +69,7 @@
   function newKey() { var abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", k = ""; var r = new Uint8Array(24); (window.crypto || window.msCrypto).getRandomValues(r); for (var i = 0; i < 24; i++) k += abc.charAt(r[i] % abc.length); return k; }
   var store = "ibx-visitor-" + chatKey, visitorKey = "";
   try { visitorKey = window.localStorage.getItem(store) || ""; } catch (e) { visitorKey = ""; }
-  if (!/^[A-Za-z0-9_-]{8,64}$/.test(visitorKey)) { visitorKey = newKey(); try { window.localStorage.setItem(store, visitorKey); } catch (e) { /* private mode */ } }
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(visitorKey)) { visitorKey = newKey(); try { window.localStorage.setItem(store, visitorKey); } catch (e) { /* private mode */ } }
 
   var identity = opt("identity");
   var lastId = 0, open = false, busy = false, poll = null;

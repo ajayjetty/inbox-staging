@@ -10,8 +10,8 @@ Same rules as before. Each task has a proof. A task is ticked when the proof exi
 - [x] 202. [code] A warning before a session ends from idleness, with a way to stay signed in. From accessibility finding 9. Proof: test with a fake clock.
 - [x] 203. [code] Announce a new message or alert to screen readers once, without speaking on every refresh. From accessibility finding 15. Proof: test that the live region changes only when something new arrived.
 - [x] 204. [code] Let a person switch single-key shortcuts off. From accessibility finding 14. Proof: test.
-- [ ] 205. [code] A longer minimum for visitor keys, and a refusal of weak ones. From security finding F9. Proof: test.
-- [ ] 206. [code] A time on inbound mail signatures, so a captured post cannot be replayed later. From security finding F10. Proof: test that an old signed post is refused.
+- [x] 205. [code] A longer minimum for visitor keys, and a refusal of weak ones. From security finding F9. Proof: test.
+- [x] 206. [code] A time on inbound mail signatures, so a captured post cannot be replayed later. From security finding F10. Proof: test that an old signed post is refused.
 - [ ] 207. [code] Rate limits kept in the database when a Postgres server is used, so more than one process shares them. From security finding F12 and known issue 18. Proof: test with two limiters on one database.
 - [ ] 208. [code] An API key that may write articles only as drafts. From security finding F20. Proof: test that such a key cannot make an article live.
 - [ ] 209. [code] An end date on API keys, and a list of what each key did. From known issue 44. Proof: test.
