@@ -88,6 +88,7 @@ npm test
 - `docs/importing.md`: moving history in from another desk or a mailbox file. `docs/chat-identity.md`: telling the chat who a signed-in visitor is.
 - `clients/js/`: a JavaScript client for the API. `docs/tool-server.md`: a tool server so another AI app can read and leave drafts (it cannot send).
 - `docs/build-on-inbox.md`: every way to build on it without touching the core, and `examples/custom-channel/`: a whole messaging channel in one file.
+- `docs/upgrading.md`: upgrades, going back, and moving to a Postgres server.
 - `KNOWN_ISSUES.md`: what does not work yet. Read it before relying on anything.
 - `STATUS.md`: where the build is today.
 
