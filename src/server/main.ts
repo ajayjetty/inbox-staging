@@ -41,4 +41,8 @@ const server = buildApp().listen(ENV.port, "127.0.0.1", () => {
 const { runAllTimers } = await import("./targets");
 const ticker = setInterval(() => { runAllTimers().catch((e) => console.error("[timers]", (e as Error)?.message)); }, 60_000);
 ticker.unref();
+// Every five seconds: replies whose undo window or "send later" time has passed. Every two minutes: connected mailboxes.
+const { sendDueAll, pollAllAccounts } = await import("./background");
+setInterval(() => { sendDueAll().catch((e) => console.error("[send-due]", (e as Error)?.message)); }, 5_000).unref();
+setInterval(() => { pollAllAccounts().catch((e) => console.error("[mailbox]", (e as Error)?.message)); }, 120_000).unref();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => server.close(() => process.exit(0)));

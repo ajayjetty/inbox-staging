@@ -8,7 +8,7 @@
 import crypto from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { ENV } from "./env";
-import { sys, withAccount, type Row } from "./db";
+import { sys, withAccount, type Q, type Row } from "./db";
 import { auditIn } from "./audit";
 import { raiseAlert } from "./alerts";
 import { answerFrom, asksForPerson, makeDraft } from "./answerer";
@@ -19,10 +19,13 @@ import { isOptOutRequest, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
 import { phrasesIn, rulesOf } from "./rules";
 import { route } from "./routing";
+import { attachmentRefusal, MAX_ATTACHMENTS, messageIds, normalSubject, safeFilename, sanitizeHtml, trimQuoted } from "./emailParse";
 import { closedLine, isUpset, recordHandoff, type HandoffReason } from "./handoff";
 import { settingsOf } from "./settings";
 import { suggestFor } from "./suggest";
 import { ratingIn, recordRating } from "./satisfaction";
+import { bounceIn, recordBounce, sendAcknowledgement, takeEmailEvent, unsubscribe } from "./emailEvents";
+import { readToken } from "./secrets";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
@@ -34,7 +37,7 @@ export const SORRY_PERSON = "I am sorry about this. I have asked a person on the
 
 export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound) };
 
-type Account = { id: number; name: string; chat_key: string; text_line: string | null; web_chat_mode: string };
+export type Account = { id: number; name: string; chat_key: string; text_line: string | null; web_chat_mode: string };
 
 /** Lookups made before an account is known. Each returns one account or nothing. */
 export async function accountByChatKey(key: unknown): Promise<Account | null> {
@@ -113,51 +116,127 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
   return { reply: found.answer.text, by: "ai", needsPerson: false, conversationId: c.id, source: { articleId: found.source.articleId, title: found.source.title } };
 }
 
-export type InboundEmail = { to: string | string[]; from: string; subject?: string; text?: string; html?: string; messageId?: string; headers?: Record<string, unknown> };
+export type InboundAttachment = { filename?: string | null; mime?: string | null; content: Buffer | string };
+export type InboundEmail = {
+  to: string | string[]; from: string; cc?: string | string[]; subject?: string; text?: string; html?: string;
+  messageId?: string; inReplyTo?: string | string[]; references?: string | string[]; headers?: Record<string, unknown>;
+  /** Files sent with the mail. `content` is bytes, or base64 text when the mail arrives as JSON. */
+  attachments?: InboundAttachment[];
+};
 
-/** One mail forwarded to an account's signed address. */
-export async function takeEmail(mail: InboundEmail): Promise<{ status: number; why?: string; conversationId?: number; drafted?: boolean; optedOut?: boolean }> {
-  const tos = Array.isArray(mail.to) ? mail.to : [mail.to];
-  const accountId = accountOf(tos);
-  if (!accountId) return { status: 404, why: "no account has that address" };
-  const account = await accountById(accountId);
-  if (!account) return { status: 404, why: "no account has that address" };
+/** More than this many mails from one sender in ten minutes looks like two machines answering each other. */
+export const LOOP_MAILS = 5;
+const THREAD_DAYS = 30;
+
+/**
+ * Which conversation a mail belongs to. First by the mail's own thread headers (it answers a mail we know). Then by
+ * the same sender and the same subject, while that ticket is not closed and not stale. A mail with no subject, and
+ * a request to unsubscribe, join the sender's latest ticket. Anything else starts a new ticket.
+ */
+async function threadFor(q: Q, accountId: number, from: string, mail: InboundEmail, joinLatest: boolean): Promise<{ conversation: Row; started: boolean }> {
+  const refs = [...messageIds(mail.inReplyTo), ...messageIds(mail.references)];
+  if (refs.length) {
+    const known = (await q.query(`SELECT c.* FROM email_ids e JOIN conversations c ON c.id = e.conversation_id WHERE e.message_id = ANY($1::text[]) ORDER BY e.id DESC LIMIT 1`, [refs])).rows[0];
+    if (known) return { conversation: known, started: false };
+  }
+  const theirs = (await q.query(`SELECT * FROM conversations WHERE channel = 'email' AND visitor_email = $1 ORDER BY last_message_at DESC, id DESC`, [from])).rows;
+  const subject = normalSubject(mail.subject);
+  if (!subject || joinLatest) {
+    const latest = theirs.find((c) => c.status !== "closed") ?? theirs[0];
+    if (latest) return { conversation: latest, started: false };
+  } else {
+    const fresh = Date.now() - THREAD_DAYS * 86400_000;
+    const same = theirs.find((c) => c.status !== "closed" && new Date(c.last_message_at).getTime() > fresh && normalSubject(c.subject) === subject);
+    if (same) return { conversation: same, started: false };
+  }
+  // The sender's first ticket keeps the plain sender key (the enquiry form uses it too); later ones add a short mark.
+  const base = senderKey(from);
+  const key = theirs.some((c) => c.visitor_key === base) || (await q.query(`SELECT 1 FROM conversations WHERE channel = 'email' AND visitor_key = $1`, [base])).rows.length
+    ? `${base.slice(0, 43)}-${crypto.randomBytes(6).toString("hex")}` : base;
+  return conversationFor(q, accountId, "email", key);
+}
+
+/** One mail to an account: from the signed forwarding address, or fetched from a connected mailbox. */
+export async function takeEmailFor(account: Account, mail: InboundEmail): Promise<{ status: number; why?: string; conversationId?: number; drafted?: boolean; optedOut?: boolean; refusedFiles?: string[] }> {
   const from = bareAddress(mail.from);
   if (!from.includes("@")) return { status: 400, why: "no sender" };
-  const body = (mail.text?.trim() || htmlToText(mail.html ?? "")).slice(0, 20_000);
-  if (!body) return { status: 400, why: "empty mail" };
-  const quiet = whyNotAnswered({ from: mail.from, headers: mail.headers });
-  const wantsOut = !quiet && (isOptOutRequest(body) || /^\s*unsubscribe\s*$/i.test(mail.subject ?? ""));
+  const full = (mail.text?.trim() || htmlToText(mail.html ?? "")).slice(0, 100_000);
+  if (!full) return { status: 400, why: "empty mail" };
+  // A delivery failure report is not a customer writing: it marks the address and is filed nowhere else.
+  const bounce = bounceIn({ from: mail.from, subject: mail.subject, text: full });
+  if (bounce) {
+    await withAccount(account.id, (q) => recordBounce(q, account.id, bounce.email, bounce.reason, null));
+    return { status: 200, why: `a bounce for ${bounce.email}`, drafted: false };
+  }
+  const body = trimQuoted(full).visible.slice(0, 20_000);
+  const htmlSafe = mail.html ? sanitizeHtml(mail.html).slice(0, 300_000) : null;
+  const quietHeader = whyNotAnswered({ from: mail.from, headers: mail.headers });
+  const wantsOut = !quietHeader && (isOptOutRequest(body) || /^\s*unsubscribe\s*$/i.test(mail.subject ?? ""));
+  const ownId = messageIds(mail.messageId)[0] ?? null;
+  const cc = (Array.isArray(mail.cc) ? mail.cc : String(mail.cc ?? "").split(",")).map((a) => bareAddress(a)).filter((a) => a.includes("@") && a !== from).slice(0, 20);
+  // Files: each is checked. A refused file is named on the message; it is never stored.
+  const files: Array<{ filename: string; mime: string; bytes: Buffer }> = [], refusedFiles: string[] = [];
+  for (const a of (mail.attachments ?? [])) {
+    const bytes = Buffer.isBuffer(a.content) ? a.content : Buffer.from(String(a.content ?? ""), "base64");
+    const why = files.length >= MAX_ATTACHMENTS ? "there are too many files on this mail" : attachmentRefusal({ filename: a.filename, size: bytes.length });
+    if (why) refusedFiles.push(`${safeFilename(a.filename ?? "file")} (${why})`);
+    else files.push({ filename: safeFilename(a.filename!), mime: String(a.mime || "application/octet-stream").slice(0, 100), bytes });
+  }
 
   const filed = await withAccount(account.id, async (q) => {
-    if (mail.messageId) {
-      const first = await q.query(`INSERT INTO inbound_seen (account_id, provider_key) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [account.id, `email:${mail.messageId}`]);
+    const seenKey = ownId ?? (mail.messageId ? `raw:${mail.messageId}` : null);
+    if (seenKey) {
+      const first = await q.query(`INSERT INTO inbound_seen (account_id, provider_key) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id`, [account.id, `email:${seenKey}`]);
       if (!first.rows.length) return { repeat: true as const };
     }
-    const { conversation, started } = await conversationFor(q, account.id, "email", senderKey(from));
+    // Our own mail coming back to us is a loop whatever its headers say.
+    const ours = ownId ? (await q.query(`SELECT 1 FROM email_ids WHERE message_id = $1 AND direction = 'out'`, [ownId])).rows.length > 0 : false;
+    const { conversation, started } = await threadFor(q, account.id, from, mail, wantsOut);
+    const recent = (await q.query<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND sender = 'customer' AND created_at > now() - interval '10 minutes'`, [conversation.id])).rows[0].n;
+    const quiet = quietHeader ?? (ours ? "our own mail came back (a mail loop)" : recent >= LOOP_MAILS ? "many mails in a few minutes from this sender (a possible mail loop)" : null);
     if (mail.subject && !conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, mail.subject.slice(0, 300)]);
     await noteContact(q, account.id, conversation.id, { name: displayName(mail.from), email: from });
     const rating = !quiet && conversation.csat_asked_at && conversation.csat == null ? ratingIn(body) : null;
-    const mid = await addMessage(q, conversation, "customer", body, { note: quiet ? `No draft: ${quiet}.` : rating ? "A satisfaction rating. The ticket stays solved." : null });
-    if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true }; }
+    const notes = [quiet ? `No draft: ${quiet}.` : null, rating ? "A satisfaction rating. The ticket stays solved." : null, refusedFiles.length ? `Not kept: ${refusedFiles.join("; ")}.` : null].filter(Boolean).join(" ");
+    const mid = await addMessage(q, conversation, "customer", body, { note: notes || null });
+    if (mid != null) {
+      await q.query(`UPDATE messages SET full_body = $2, html_safe = $3, cc = $4, email_message_id = $5 WHERE id = $1`, [mid, full === body ? null : full, htmlSafe, cc.length ? cc : null, ownId]);
+      if (ownId) await q.query(`INSERT INTO email_ids (account_id, conversation_id, message_id, direction) VALUES ($1,$2,$3,'in') ON CONFLICT DO NOTHING`, [account.id, conversation.id, ownId]);
+      for (const f of files) await q.query(`INSERT INTO attachments (account_id, conversation_id, message_id, filename, mime, size, content) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [account.id, conversation.id, mid, f.filename, f.mime, f.bytes.length, f.bytes]);
+    }
+    await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", quiet: quiet ?? undefined, files: files.length || undefined });
+    if (refusedFiles.length) await auditIn(q, account.id, { kind: "system" }, "attachment_refused", conversation.id, { files: refusedFiles });
+    if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true, quiet }; }
     if (!quiet && !wantsOut) await route(q, account.id, conversation.id, mid, `${mail.subject ?? ""} ${body}`);
-    await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", quiet: quiet ?? undefined });
     if (wantsOut) {
       await recordOptOut(q, account.id, "email", from, conversation.id, body);
       await addMessage(q, conversation, "system", "This person asked not to be emailed. Nothing more will be sent to this address.");
     } else if (!quiet) {
       if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Email from ${from}: ${(mail.subject || body).slice(0, 120)}`, conversation.id);
     }
-    return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk };
+    return { repeat: false as const, conversationId: conversation.id as number, junk: !!conversation.junk, rated: false, quiet, started };
   });
   if (filed.repeat) return { status: 200, why: "already received" };
-  if (wantsOut) return { status: 200, conversationId: filed.conversationId, optedOut: true };
-  if (quiet) return { status: 200, conversationId: filed.conversationId, drafted: false, why: quiet };
-  if (filed.junk) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "marked as junk" };
-  if ("rated" in filed && filed.rated) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "a satisfaction rating" };
+  const extra = refusedFiles.length ? { refusedFiles } : {};
+  if (wantsOut) return { status: 200, conversationId: filed.conversationId, optedOut: true, ...extra };
+  if (filed.quiet) return { status: 200, conversationId: filed.conversationId, drafted: false, why: filed.quiet, ...extra };
+  if (filed.junk) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "marked as junk", ...extra };
+  if (filed.rated) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "a satisfaction rating", ...extra };
+  // The acknowledgement goes only for a new ticket, and only if a person has approved its exact words (a standing yes).
+  if (filed.started) await sendAcknowledgement(account, filed.conversationId).catch((e) => console.error("[ack]", (e as Error)?.message));
   await suggestFor(account, filed.conversationId, `${mail.subject ?? ""} ${body}`).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId);
-  return { status: 200, conversationId: filed.conversationId, drafted: draftId != null };
+  return { status: 200, conversationId: filed.conversationId, drafted: draftId != null, ...extra };
+}
+
+/** One mail forwarded to an account's signed address. */
+export async function takeEmail(mail: InboundEmail): Promise<Awaited<ReturnType<typeof takeEmailFor>>> {
+  const tos = Array.isArray(mail.to) ? mail.to : [mail.to];
+  const accountId = accountOf(tos);
+  if (!accountId) return { status: 404, why: "no account has that address" };
+  const account = await accountById(accountId);
+  if (!account) return { status: 404, why: "no account has that address" };
+  return takeEmailFor(account, mail);
 }
 
 /** The text carrier's signature (Twilio's scheme): HMAC-SHA1 of the full address plus each field name and value, sorted. */
@@ -312,6 +391,37 @@ export function registerInbound(app: Express): void {
       console.error("[email-in]", (e as Error)?.message);
       res.status(500).json({ error: "not filed" });
     }
+  });
+
+  // A mail service reporting a bounce or a spam complaint. Signed the same way as inbound mail.
+  app.post("/api/inbound/email-event", async (req: Request, res: Response) => {
+    try {
+      const raw = (req as Request & { rawBody?: Buffer }).rawBody ?? Buffer.from("");
+      if (!bodySignatureOk(raw, req.headers["x-inbox-signature"])) return res.status(403).json({ error: "bad signature" });
+      const accountId = accountOf([req.body?.to]);
+      if (!accountId || !(await accountById(accountId))) return res.status(404).json({ error: "no account has that address" });
+      res.json(await takeEmailEvent(accountId, req.body ?? {}));
+    } catch (e) { console.error("[email-event]", (e as Error)?.message); res.status(500).json({ error: "not recorded" }); }
+  });
+
+  // One-click unsubscribe (RFC 8058). A mail program POSTs here with no page in between; a person who opens the
+  // link sees a page with one button. Either way only the address the signed link was made for is opted out.
+  app.post("/api/public/unsubscribe", async (req: Request, res: Response) => {
+    try {
+      const t = readToken("unsubscribe", req.query.t ?? req.body?.t);
+      if (!t || !(await accountById(t.accountId))) return res.status(400).json({ error: "This link is not valid." });
+      if (!limiters.enquiry.allow(`unsub:${ipOf(req)}`, t.accountId)) return res.status(429).json({ error: "Too many requests just now." });
+      await unsubscribe(t.accountId, t.value);
+      res.json({ ok: true, message: "You will not be emailed again." });
+    } catch (e) { console.error("[unsubscribe]", (e as Error)?.message); res.status(500).json({ error: "Something went wrong." }); }
+  });
+  app.get("/api/public/unsubscribe", (req: Request, res: Response) => {
+    const ok = !!readToken("unsubscribe", req.query.t);
+    const t = encodeURIComponent(String(req.query.t ?? ""));
+    res.set("Content-Type", "text/html; charset=utf-8").set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
+    res.status(ok ? 200 : 400).send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unsubscribe</title><body style="font:16px system-ui;max-width:420px;margin:15vh auto;padding:0 16px">${ok
+      ? `<h1 style="font-size:22px">Stop these emails?</h1><form method="post" action="/api/public/unsubscribe?t=${t}"><button style="font:inherit;padding:10px 16px">Yes, unsubscribe me</button></form>`
+      : `<h1 style="font-size:22px">This link is not valid.</h1><p>Reply to any of our emails with the word unsubscribe and we will stop.</p>`}</body></html>`);
   });
 
   app.post("/api/inbound/text", async (req: Request, res: Response) => {

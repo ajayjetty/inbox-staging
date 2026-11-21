@@ -94,22 +94,22 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 
 ## April 2027: Email, done properly (77 to 92)
 
-- [ ] 77. [code] Connect a mailbox by IMAP and SMTP with the builder's own settings. Proof: test against a local mail server only.
-- [ ] 78. [code] Threading by `Message-ID`, `In-Reply-To` and `References`, with a subject fallback. Proof: threading test set.
-- [ ] 79. [code] Attachments in and out with size and type limits. Proof: test.
-- [ ] 80. [code] Safe display of HTML mail (scripts and remote images stripped). Proof: test set of hostile mail.
-- [ ] 81. [code] Quoted-text and signature trimming. Proof: test set.
-- [ ] 82. [code] Signatures per person and per team. Proof: test.
-- [ ] 83. [code] Bounce and complaint handling; a hard bounce blocks later sends. Proof: test.
-- [ ] 84. [code] `List-Unsubscribe` and one-click unsubscribe headers on any bulk mail. Proof: header test against the published sender rules.
-- [ ] 85. [code] Cc and bcc, and reply-all rules. Proof: test.
-- [ ] 86. [code] Auto-replies and mail loops detected and never answered. Proof: test set.
-- [ ] 87. [code] An acknowledgement mail ("we got your message") as a template that still needs a standing yes recorded per account. Proof: test that with no standing yes nothing is sent.
-- [ ] 88. [code] Send later and undo send within a short window. Proof: fake-clock test.
-- [ ] 89. [docs] Guide: "Connecting your email and staying out of spam" (SPF, DKIM, DMARC explained with links). Proof: file.
-- [ ] 90. [example] Example: forwarding a support address into Inbox. Proof: `examples/forwarding/`.
-- [ ] 91. [use case] Consumer angle: a freelancer with one support address. Proof: `docs/use-cases/freelancer.md`.
-- [ ] 92. [blog] Draft: "The same email cannot go twice: how the send-once ledger works". Proof: draft.
+- [x] 77. [code] Connect a mailbox by IMAP and SMTP with the builder's own settings. Proof: test against a local mail server only.
+- [x] 78. [code] Threading by `Message-ID`, `In-Reply-To` and `References`, with a subject fallback. Proof: threading test set.
+- [x] 79. [code] Attachments in and out with size and type limits. Proof: test.
+- [x] 80. [code] Safe display of HTML mail (scripts and remote images stripped). Proof: test set of hostile mail.
+- [x] 81. [code] Quoted-text and signature trimming. Proof: test set.
+- [x] 82. [code] Signatures per person and per team. Proof: test.
+- [x] 83. [code] Bounce and complaint handling; a hard bounce blocks later sends. Proof: test.
+- [x] 84. [code] `List-Unsubscribe` and one-click unsubscribe headers on any bulk mail. Proof: header test against the published sender rules.
+- [x] 85. [code] Cc and bcc, and reply-all rules. Proof: test.
+- [x] 86. [code] Auto-replies and mail loops detected and never answered. Proof: test set.
+- [x] 87. [code] An acknowledgement mail ("we got your message") as a template that still needs a standing yes recorded per account. Proof: test that with no standing yes nothing is sent.
+- [x] 88. [code] Send later and undo send within a short window. Proof: fake-clock test.
+- [x] 89. [docs] Guide: "Connecting your email and staying out of spam" (SPF, DKIM, DMARC explained with links). Proof: file.
+- [x] 90. [example] Example: forwarding a support address into Inbox. Proof: `examples/forwarding/`.
+- [x] 91. [use case] Consumer angle: a freelancer with one support address. Proof: `docs/use-cases/freelancer.md`.
+- [x] 92. [blog] Draft: "The same email cannot go twice: how the send-once ledger works". Proof: draft.
 
 ## May 2027: Text and messaging channels (93 to 108)
 

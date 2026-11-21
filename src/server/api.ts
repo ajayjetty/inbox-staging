@@ -3,7 +3,9 @@ import type { Express, Request, Response } from "express";
 import { audit, auditFor } from "./audit";
 import { COOKIE, cookieOf, needStaff, signIn, signOut, staffOf, type Authed } from "./auth";
 import { sys, withAccount } from "./db";
-import { approveAndSend, discardDraft, readConversation, replyAsPerson, takeOver } from "./desk";
+import { approveAndSend, discardDraft, readConversation, replyAsPerson, saveSignature, signatureIn, takeOver, undoSend, type SendOptions } from "./desk";
+import { listMailboxes, pollMailbox, saveMailbox } from "./mailbox";
+import { clearBounce, setAcknowledgement } from "./emailEvents";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
 import { rulesOf, saveRules } from "./rules";
 import { listRules, listTeams, ruleLog, saveRule, saveTeam, setTicketTeam } from "./routing";
@@ -67,7 +69,16 @@ export function registerApi(app: Express): void {
     if (!got) return res.status(404).json({ error: "There is no such conversation." });
     res.json({ ...got, ...(await ticketExtras(req.staff, idOf(req))), ruleLog: await ruleLog(req.staff, idOf(req)) });
   }));
-  app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? ""), req.body?.sendAnyway === true))));
+  const sendOptions = (b: any): SendOptions => ({ sendAnyway: b?.sendAnyway === true, ...(Array.isArray(b?.cc) ? { cc: b.cc.map(String) } : {}), ...(Array.isArray(b?.files) ? { files: b.files } : {}), ...(typeof b?.sendAt === "string" ? { sendAt: b.sendAt } : {}) });
+  app.post("/api/desk/conversations/:id/reply", wrap(async (req, res) => res.json(await replyAsPerson(req.staff, idOf(req), String(req.body?.body ?? ""), sendOptions(req.body)))));
+  app.post("/api/desk/drafts/:id/undo", wrap(async (req, res) => res.json(await undoSend(req.staff, idOf(req)))));
+  app.get("/api/desk/signature", wrap(async (req, res) => res.json({ signature: await withAccount(req.staff.accountId, (q) => signatureIn(q, req.staff.userId, null)) })));
+  app.post("/api/desk/signature", wrap(async (req, res) => res.json(await saveSignature(req.staff, req.body?.teamId ? "team" : "person", req.body?.teamId ? Number(req.body.teamId) : req.staff.userId, String(req.body?.body ?? "")))));
+  app.get("/api/desk/mailboxes", wrap(async (req, res) => res.json({ mailboxes: await listMailboxes(req.staff) })));
+  app.post("/api/desk/mailboxes", wrap(async (req, res) => res.json(await saveMailbox(req.staff, req.body ?? {}))));
+  app.post("/api/desk/mailboxes/:id/check", wrap(async (req, res) => res.json(await pollMailbox(req.staff.accountId, idOf(req)))));
+  app.post("/api/desk/acknowledgement", wrap(async (req, res) => res.json(await setAcknowledgement(req.staff, req.body?.text ?? null, req.body?.approve === true))));
+  app.post("/api/desk/customers/:id/clear-bounce", wrap(async (req, res) => res.json(await clearBounce(req.staff, idOf(req)))));
   app.post("/api/desk/conversations/:id/viewing", wrap(async (req, res) => res.json({ others: nowViewing(req.staff, idOf(req)) })));
   app.post("/api/desk/conversations/:id/snooze", wrap(async (req, res) => res.json(await snooze(req.staff, idOf(req), req.body?.until ?? null))));
   app.post("/api/desk/conversations/:id/junk", wrap(async (req, res) => res.json(await markJunk(req.staff, idOf(req), req.body?.junk !== false))));
@@ -90,7 +101,7 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/saved-replies", wrap(async (req, res) => res.json({ replies: await listSavedReplies(req.staff) })));
   app.post("/api/desk/saved-replies", wrap(async (req, res) => res.json(await saveSavedReply(req.staff, String(req.body?.title ?? ""), String(req.body?.body ?? "")))));
   app.post("/api/desk/saved-replies/:id/fill", wrap(async (req, res) => res.json(await fillSavedReply(req.staff, idOf(req), Number(req.body?.conversationId)))));
-  app.post("/api/desk/drafts/:id/send", wrap(async (req, res) => res.json(await approveAndSend(req.staff, idOf(req), typeof req.body?.body === "string" ? req.body.body : undefined, req.body?.sendAnyway === true))));
+  app.post("/api/desk/drafts/:id/send", wrap(async (req, res) => res.json(await approveAndSend(req.staff, idOf(req), typeof req.body?.body === "string" ? req.body.body : undefined, sendOptions(req.body)))));
   app.post("/api/desk/drafts/:id/discard", wrap(async (req, res) => res.json({ ok: await discardDraft(req.staff, idOf(req)) })));
 
   app.get("/api/desk/articles", wrap(async (req, res) => res.json({ articles: await listArticles(req.staff.accountId) })));
@@ -149,6 +160,15 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/reviews/:id/done", wrap(async (req, res) => res.json(await closeReview(req.staff, idOf(req)))));
   app.get("/api/desk/gaps", wrap(async (req, res) => res.json({ gaps: await gaps(req.staff) })));
   app.post("/api/desk/conversations/:id/article", wrap(async (req, res) => res.json(await articleFromTicket(req.staff, idOf(req)))));
+  // A file a customer sent. Always handed over as a download, never shown in the page, so it cannot run there.
+  app.get("/api/desk/attachments/:id", wrap(async (req, res) => {
+    const f = (await withAccount(req.staff.accountId, (q) => q.query(`SELECT filename, content FROM attachments WHERE id = $1`, [idOf(req)]))).rows[0];
+    if (!f) return res.status(404).json({ error: "There is no such file." });
+    res.set("Content-Type", "application/octet-stream");
+    res.set("Content-Disposition", `attachment; filename="${String(f.filename).replace(/[^A-Za-z0-9._ -]/g, "_")}"`);
+    res.set("Content-Security-Policy", "default-src 'none'; sandbox");
+    res.send(Buffer.from(f.content));
+  }));
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));
   app.get("/api/desk/outbox", wrap(async (req, res) => res.json({ outbox: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, channel, recipient, subject, body, carrier, created_at FROM outbox ORDER BY id DESC LIMIT 100`))).rows })));
   app.get("/api/desk/alerts", wrap(async (req, res) => res.json({ alerts: (await withAccount(req.staff.accountId, (q) => q.query(`SELECT id, kind, body, conversation_id, seen, created_at FROM alerts ORDER BY id DESC LIMIT 50`))).rows })));

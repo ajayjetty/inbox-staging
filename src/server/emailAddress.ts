@@ -55,6 +55,7 @@ export function whyNotAnswered(input: { from: string; headers?: Record<string, u
   if (["bulk", "junk", "list", "auto_reply"].includes(h("precedence"))) return "bulk mail (Precedence)";
   if (h("list-id") || h("list-unsubscribe")) return "a mailing list";
   if (h("x-autoreply") || h("x-autorespond")) return "an autoreply";
+  if (h("x-inbox-loop") || h("x-loop")) return "our own mail came back (a mail loop)";
   const local = from.slice(0, from.indexOf("@"));
   if (NO_REPLY_LOCALS.some((n) => local === n || local.startsWith(`${n}+`) || local.startsWith(`${n}.`))) return "a no-reply sender";
   const domain = input.domain ?? ENV.inboundEmailDomain;

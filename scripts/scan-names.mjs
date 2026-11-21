@@ -7,7 +7,8 @@ import path from "node:path";
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "data"]);
 const TEXT = /\.(ts|mts|js|mjs|json|md|html|css|sql|yml|yaml|txt|example)$|^(LICENSE|\.gitignore|\.env\.example)$/;
-const ALLOWED_MAIL = /@(example\.com|in\.example\.com|[a-z0-9-]+\.example|mail\.com)$/i;
+// Names kept for examples and tests by the internet's own rules: example.com, example.org, example.net and anything ending in .example.
+const ALLOWED_MAIL = /@([a-z0-9-]+\.)*(example\.(com|org|net)|[a-z0-9-]+\.example|mail\.com)$/i;
 const FICTION_PHONE = /^\+?1?[\s(.-]*\d{3}[\s).-]*555[\s.-]*01\d\d$/;
 const banned = ["sma" + "ll business"];
 const extra = existsSync(".scan-words") ? readFileSync(".scan-words", "utf8").split("\n").map((s) => s.trim()).filter(Boolean) : [];

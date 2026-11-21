@@ -104,6 +104,16 @@ async function openConversation(id, keepNotice) {
   box.value = notice && notice.keep ? notice.keep : draft ? draft.body : "";
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send.click(); } });
   let sendAnyway = false, noteMode = false;
+  const lastCc = ([...messages].reverse().find((m) => m.sender === "customer") || {}).cc || [];
+  const ccBoxes = lastCc.map((a) => { const b = el("input", { type: "checkbox", value: a }); b.checked = true; return { b, row: el("label", { class: "row", style: "margin:0 8px 0 0;font-weight:400" }, b, ` ${a}`) }; });
+  const fileInput = el("input", { type: "file", multiple: true, "aria-label": "Attach files", style: "width:auto" });
+  const laterInput = el("input", { type: "datetime-local", "aria-label": "Send at", style: "width:auto" });
+  const emailExtras = async () => {
+    if (c.channel !== "email") return {};
+    const files = [];
+    for (const f of fileInput.files) { const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); files.push({ name: f.name, mime: f.type, contentBase64: btoa(bin) }); }
+    return { cc: ccBoxes.filter((x) => x.b.checked).map((x) => x.b.value), ...(files.length ? { files } : {}), ...(laterInput.value ? { sendAt: new Date(laterInput.value).toISOString() } : {}) };
+  };
   const noteBox = el("textarea", { id: "note", "aria-label": "Internal note", placeholder: "Internal note. The customer never sees it." });
   const saveNote = async () => { const body = noteBox.value.trim(); if (!body) return; await post("notes", { body }); };
   noteBox.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } });
@@ -115,10 +125,12 @@ async function openConversation(id, keepNotice) {
     send.disabled = true;
     try {
       const body = box.value.trim();
-      const out = draft ? await api(`/api/desk/drafts/${draft.id}/send`, { body, sendAnyway }) : await api(`/api/desk/conversations/${id}/reply`, { body, sendAnyway });
+      const extras = await emailExtras();
+      const out = draft ? await api(`/api/desk/drafts/${draft.id}/send`, { body, sendAnyway, ...extras }) : await api(`/api/desk/conversations/${id}/reply`, { body, sendAnyway, ...extras });
       sendAnyway = false;
+      if (out.scheduledFor) { notice = { ok: true, text: `It will be sent ${when(out.scheduledFor)}. Nothing has left yet.`, undoSend: out.draftId }; await openConversation(id, true); await loadList(true); return; }
       if (out.collision) { notice = { ok: false, text: out.refused, keep: body, anyway: true }; await openConversation(id, true); return; }
-      notice = out.sent ? { ok: true, text: c.channel === "web" ? "Sent to the visitor's chat." : `Sent by ${out.carrier === "catcher" ? "the local catcher (see the Sent tab; nothing left this machine)" : out.carrier}.` }
+      notice = out.sent ? { ok: true, text: (out.droppedCopies && out.droppedCopies.length ? `Not copied (opted out or bounced): ${out.droppedCopies.join(", ")}. ` : "") + (c.channel === "web" ? "Sent to the visitor's chat." : `Sent by ${out.carrier === "catcher" ? "the local catcher (see the Sent tab; nothing left this machine)" : out.carrier}.`) }
         : { ok: !!out.already, text: out.refused || "Nothing was sent." };
     } catch (err) { notice = { ok: false, text: err.message }; }
     await openConversation(id, true); await loadList(true);
@@ -126,6 +138,7 @@ async function openConversation(id, keepNotice) {
   const composer = el("div", { class: "composer" },
     notice && el("div", { class: `notice ${notice.ok ? "ok" : ""}`, role: "status" }, notice.text,
       notice.anyway && el("button", { style: "margin-left:8px", text: "Send anyway", onclick: () => { sendAnyway = true; send.click(); } }),
+      notice.undoSend && el("button", { style: "margin-left:8px", text: "Undo send", onclick: async () => { const out = await api(`/api/desk/drafts/${notice.undoSend}/undo`, {}); notice = { ok: out.ok, text: out.ok ? "Taken back. It is a draft again and nothing was sent." : out.why }; await openConversation(id, true); await loadList(true); } }),
       notice.undo && el("button", { style: "margin-left:8px", text: "Undo", onclick: async () => { const out = await api(`/api/desk/merges/${notice.undo}/undo`, {}); notice = { ok: out.ok, text: out.ok ? "The merge was undone." : out.why }; await openConversation(id, true); await loadList(true); } })),
     optedOut && el("div", { class: "notice", text: "This person has asked not to be contacted on this channel. A reply will be refused." }),
     el("div", { class: "draft-label" },
@@ -143,6 +156,10 @@ async function openConversation(id, keepNotice) {
     } }, el("option", { value: "", text: "Insert a saved reply" }), savedReplies.map((r) => el("option", { value: r.id, text: r.title })))),
     noteRow,
     box,
+    c.channel === "email" && el("div", { class: "row small", style: "margin-top:8px" },
+      lastCc.length > 0 && el("span", {}, "Copy: ", ccBoxes.map((x) => x.row)),
+      el("label", { class: "row", style: "margin:0;font-weight:400" }, "Attach ", fileInput),
+      el("label", { class: "row", style: "margin:0;font-weight:400" }, "Send at ", laterInput)),
     el("div", { class: "row", style: "margin-top:8px" }, send,
       draft && el("button", { class: "danger", text: "Discard draft", onclick: async () => { await api(`/api/desk/drafts/${draft.id}/discard`, {}); await openConversation(id); await loadList(true); } }),
       !draft && c.channel !== "web" && el("button", { text: "Ask the AI for a draft", onclick: async () => { await api(`/api/desk/conversations/${id}/draft`, {}); await openConversation(id); await loadList(true); } }),
@@ -161,7 +178,17 @@ async function openConversation(id, keepNotice) {
       const out = await api(`/api/desk/messages/${m.id}/wrong`, { reason });
       notice = { ok: out.ok, text: out.ok ? "Added to the review list on the Knowledge tab." : out.why }; await openConversation(id, true);
     } }),
-    m.note && el("span", { class: "src", text: m.note }))));
+    m.note && el("span", { class: "src", text: m.note }),
+    m.cc && m.cc.length > 0 && el("span", { class: "src", text: `Copied: ${m.cc.join(", ")}` }),
+    m.files && m.files.length > 0 && el("span", { class: "src" }, "Files: ", m.files.map((f) => el("a", { href: `/api/desk/attachments/${f.id}`, style: "margin-right:10px", text: `${f.filename} (${Math.max(1, Math.round(f.size / 1024))} KB)` }))),
+    (m.html_safe || m.full_body) && el("span", { class: "src" },
+      m.html_safe && el("button", { class: "linkish small", text: "Show with formatting", onclick: (e) => {
+        // The cleaned mail is shown in a frame with every power switched off: no scripts, no forms, no network.
+        const frame = el("iframe", { sandbox: "", title: "The email with its formatting", style: "width:100%;height:260px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:6px" });
+        frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><body style="font:14px system-ui;color:#15181d">${m.html_safe}`;
+        e.target.replaceWith(frame);
+      } }),
+      m.full_body && el("button", { class: "linkish small", style: "margin-left:10px", text: "Show quoted text", onclick: (e) => e.target.replaceWith(el("pre", { style: "white-space:pre-wrap;font:inherit;color:var(--muted);margin:6px 0 0", text: m.full_body })) })))));
   const sel = (label, options, value, onchange) => el("select", { "aria-label": label, onchange: (e) => onchange(e.target.value) }, options.map(([v, text]) => el("option", { value: v, text, selected: String(v) === String(value) })));
   const tagBox = el("input", { id: "add-tag", placeholder: "Add a tag", "aria-label": "Add a tag", size: "10", onkeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) post("tags", { tag: e.target.value }); } });
   const bar = el("div", { class: "ticket-bar" },
@@ -380,16 +407,18 @@ async function loadSetup() {
   const num = (label, v) => { const i = el("input", { type: "number", min: "1", "aria-label": label }); i.value = v ?? ""; return i; };
   const fr = num("First reply minutes", ds.firstReplyMinutes), rs = num("Resolve minutes", ds.resolveMinutes), es = num("Escalate after minutes", ds.escalateAfterMinutes);
   const sat = el("input", { type: "checkbox" }); sat.checked = ds.askSatisfaction;
+  const undo = num("Undo seconds", ds.undoSeconds || ""); undo.min = "0"; undo.max = "120";
   const dsaid = el("span", { class: "muted", role: "status" });
   const deskForm = el("div", { class: "card wide" }, el("label", {}, "Time zone", tz),
     el("table", {}, el("tbody", {}, dayRows.map((d) => el("tr", {}, el("td", { text: d.name }), el("td", {}, d.from), el("td", {}, d.to))))),
     el("p", { class: "muted small", text: "A day with no times is closed. With no times at all, every hour counts as open." }),
     el("label", {}, "Holidays (dates, comma separated)", hol), el("label", {}, "First reply target, in business minutes", fr), el("label", {}, "Resolve target, in business minutes", rs),
     el("label", {}, "Raise the priority of an unanswered ticket after this many business minutes", es),
+    el("label", {}, "Seconds to undo a sent email or text (0 sends at once, 120 at most)", undo),
     el("label", { class: "row" }, sat, " When a ticket is solved, prepare a satisfaction question (it is a draft; a person sends it)"),
     el("div", { class: "row" }, el("button", { class: "primary", text: "Save hours and targets", onclick: async () => {
       const hours = {}; for (const d of dayRows) if (d.from.value && d.to.value) hours[d.k] = [[d.from.value, d.to.value]];
-      const out = await api("/api/desk/settings", { timezone: tz.value, hours, holidays: hol.value.split(",").map((x) => x.trim()).filter(Boolean), firstReplyMinutes: fr.value, resolveMinutes: rs.value, escalateAfterMinutes: es.value, askSatisfaction: sat.checked });
+      const out = await api("/api/desk/settings", { timezone: tz.value, hours, holidays: hol.value.split(",").map((x) => x.trim()).filter(Boolean), firstReplyMinutes: fr.value, resolveMinutes: rs.value, escalateAfterMinutes: es.value, askSatisfaction: sat.checked, undoSeconds: undo.value });
       dsaid.textContent = out.ok ? `Saved. Time zone: ${out.timezone}.` : "Not saved."; tz.value = out.timezone;
     } }), dsaid));
   const allTeams = (await api("/api/desk/teams")).teams, people = (await api("/api/desk/team")).team;
@@ -418,6 +447,21 @@ async function loadSetup() {
       const out = await api("/api/desk/routing-rules", { name: rname.value, ord: allRules.length + 1, conditions: { channel: rchannel.value || undefined, words: rwords.value.split(",").map((x) => x.trim()).filter(Boolean), emailDomain: rdomain.value || undefined }, actions: { teamId: rteam.value ? Number(rteam.value) : undefined, priority: rprio.value || undefined, addTag: rtag.value || undefined } });
       if (!out.ok) return alert(out.why); await loadSetup();
     } }));
+  const sigArea = el("textarea", { rows: "3", "aria-label": "Your signature" }); sigArea.value = (await api("/api/desk/signature")).signature || "";
+  const sigSaid = el("span", { class: "muted", role: "status" });
+  const sigBox = el("div", { class: "card wide" }, sigArea, el("div", { class: "row", style: "margin-top:8px" }, el("button", { text: "Save signature", onclick: async () => { const out = await api("/api/desk/signature", { body: sigArea.value }); sigSaid.textContent = out.ok ? "Saved. It is added to your email replies before you approve them." : out.why; } }), sigSaid));
+  const ackArea = el("textarea", { rows: "3", "aria-label": "Acknowledgement text", placeholder: "Thanks for writing. A person will read your message and reply." });
+  const ackYes = el("input", { type: "checkbox" }), ackSaid = el("span", { class: "muted", role: "status" });
+  const ackBox = el("div", { class: "card wide" }, ackArea, el("label", { class: "row" }, ackYes, " I approve these exact words to be sent once to each new email ticket"),
+    el("div", { class: "row" }, el("button", { text: "Save acknowledgement", onclick: async () => { const out = await api("/api/desk/acknowledgement", { text: ackArea.value, approve: ackYes.checked }); ackSaid.textContent = out.approved ? "Approved. It will be sent for new email tickets." : "Saved without approval. Nothing will be sent."; } }), ackSaid));
+  const boxes = (await api("/api/desk/mailboxes")).mailboxes;
+  const bf = (label, type = "text") => el("input", { type, "aria-label": label, placeholder: label });
+  const bAddr = bf("Email address", "email"), bImap = bf("IMAP server"), bImapPort = bf("IMAP port (993)", "number"), bSmtp = bf("SMTP server"), bSmtpPort = bf("SMTP port (465)", "number"), bUser = bf("User name"), bPass = bf("Password", "password");
+  const boxBox = el("div", { class: "card wide" },
+    boxes.map((b) => el("div", { class: "row" }, el("span", { text: `${b.address} · ${b.active ? "on" : "off"} · ${b.last_error ? `last check failed: ${b.last_error}` : b.last_checked ? `checked ${when(b.last_checked)}` : "not checked yet"}` }),
+      el("button", { text: "Check now", onclick: async () => { const out = await api(`/api/desk/mailboxes/${b.id}/check`, {}); alert(out.ok ? `Fetched ${out.fetched}, filed ${out.filed}.` : `It did not work: ${out.why}`); await loadSetup(); } }))),
+    el("div", { class: "row", style: "margin-top:10px" }, bAddr, bUser, bPass), el("div", { class: "row", style: "margin-top:8px" }, bImap, bImapPort, bSmtp, bSmtpPort),
+    el("button", { style: "margin-top:8px", text: "Save mailbox", onclick: async () => { const out = await api("/api/desk/mailboxes", { address: bAddr.value, username: bUser.value || bAddr.value, password: bPass.value, imapHost: bImap.value, imapPort: bImapPort.value, smtpHost: bSmtp.value, smtpPort: bSmtpPort.value }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
   $("#setup").replaceChildren(
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
@@ -428,6 +472,9 @@ async function loadSetup() {
     el("h3", { text: "Routing rules" }), el("p", { class: "muted", text: "Read in order on every customer message. A rule never takes a ticket from the person or team that has it." }), rulesBox,
     el("h3", { text: "Help page" }), el("p", { class: "muted", text: "A public page of your live articles, with search. Link to it from your site." }),
     el("p", {}, el("a", { href: `/help.html?key=${encodeURIComponent(me.chatKey)}`, target: "_blank", text: `${origin}/help.html?key=${me.chatKey}` })),
+    el("h3", { text: "Your signature" }), sigBox,
+    el("h3", { text: "Acknowledgement" }), el("p", { class: "muted", text: "The one mail that can go without a press of Send: a fixed \"we got your message\" for a new email ticket. It goes only if you approve its exact words here. Change the words and the approval is cleared." }), ackBox,
+    el("h3", { text: "Connect a mailbox" }), el("p", { class: "muted", text: "Your own email account, read over IMAP and sent through over SMTP. The password is stored encrypted and never shown again. Real sending also needs INBOX_LIVE_SEND=yes." }), boxBox,
     el("h3", { text: "Email" }), el("p", { class: "muted", text: "Forward your support address to this signed address. Mail to it lands here as a conversation with a draft." }),
     el("pre", { class: "code", text: me.forwardingAddress }),
     el("h3", { text: "Text" }), el("p", { class: "muted", text: "Texts to this line land here. A stop request is honoured at once." }),

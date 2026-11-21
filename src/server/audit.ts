@@ -11,7 +11,8 @@ export type AuditAction =
   | "article_saved" | "signed_in" | "assigned" | "priority_set" | "tag_added" | "tag_removed" | "note_added"
   | "customers_merged" | "tickets_merged" | "merge_undone" | "snoozed" | "unsnoozed" | "marked_junk" | "unmarked_junk" | "summary_made" | "reply_collision"
   | "article_restored" | "article_imported" | "ai_answer_refused" | "answer_marked_wrong" | "review_closed" | "rules_saved"
-  | "routed" | "team_saved" | "routing_rule_saved" | "settings_saved" | "target_warning" | "target_missed" | "escalated" | "handed_off" | "suggestion_accepted" | "satisfaction_asked" | "satisfaction_given";
+  | "routed" | "team_saved" | "routing_rule_saved" | "settings_saved" | "target_warning" | "target_missed" | "escalated" | "handed_off" | "suggestion_accepted" | "satisfaction_asked" | "satisfaction_given"
+  | "mailbox_saved" | "mailbox_checked" | "bounced" | "unsubscribed" | "signature_saved" | "ack_approved" | "ack_sent" | "send_scheduled" | "send_undone" | "attachment_refused";
 
 export async function auditIn(q: Q, accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {
   await q.query(`INSERT INTO audit (account_id, actor, action, conversation_id, detail) VALUES ($1,$2,$3,$4,$5)`,

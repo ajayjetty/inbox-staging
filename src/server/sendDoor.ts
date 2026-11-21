@@ -4,24 +4,36 @@
  * Every reply to a customer by email, by text, or typed by a person into a web chat is this function. It is the only
  * file that calls a carrier. Before anything goes it:
  *  - takes the yes, typed (SendApproval): no yes, or a yes that names nobody, sends nothing;
+ *  - checks the words are exactly the words that were approved;
  *  - reads who has opted out, strictly: a failed read sends nothing;
- *  - takes ONE person, never a list: there is no bulk path;
+ *  - takes ONE person, never a list: there is no bulk path. An email may carry copies, but only to addresses the
+ *    customer themselves put on the conversation;
+ *  - refuses an address that has bounced;
  *  - writes a send-once claim, so the same message cannot go twice.
  * Every outcome is written to the audit trail.
  *
  * Carried over from the parent engine's send door, cut down to what a service desk needs.
  */
+import crypto from "node:crypto";
 import { audit } from "./audit";
-import { carrierFor } from "./carriers";
+import { carrierForAccount, type OutFile } from "./carriers";
+import { ENV } from "./env";
 import { optedOut, OPT_OUTS_NOT_READ } from "./optOuts";
+import { signToken } from "./secrets";
 import { claimSend, settleSend, skippedOutcome, type Channel } from "./sendLedger";
 import { withAccount } from "./db";
 
-/** The yes. A signed-in person pressed Send on a draft they could see. There is no other kind in this release. */
-export type SendApproval = { by: "pressed"; userId: number; draftId: number };
+/**
+ * The yes. Two kinds, and no others:
+ *  - pressed: a signed-in person pressed Send on a draft they could see;
+ *  - standing: a person approved one fixed text once (the acknowledgement), and the account's record of that yes
+ *    still holds exactly those words. The door reads the record itself; it does not take the caller's word for it.
+ */
+export type SendApproval = { by: "pressed"; userId: number; draftId: number } | { by: "standing"; what: "acknowledgement" };
 
 export function approvalRefused(a: SendApproval | null | undefined): string | null {
   if (!a || typeof a !== "object") return "Nothing was sent: it goes only on a person's yes.";
+  if (a.by === "standing") return a.what === "acknowledgement" ? null : "Nothing was sent: it goes only on a person's yes.";
   if (a.by !== "pressed") return "Nothing was sent: it goes only on a person's yes.";
   if (!Number.isInteger(a.userId) || a.userId <= 0) return "Nothing was sent: it goes only when a signed-in person presses Send.";
   if (!Number.isInteger(a.draftId) || a.draftId <= 0) return "Nothing was sent: there is no draft this yes belongs to.";
@@ -29,8 +41,9 @@ export function approvalRefused(a: SendApproval | null | undefined): string | nu
 }
 
 export const ONE_AT_A_TIME = "Nothing was sent: a reply goes to one person at a time.";
+export const MAX_COPIES = 10;
 
-export type DoorResult = { sent: boolean; refused?: string; already?: boolean; notRead?: true; carrier?: string; id?: string };
+export type DoorResult = { sent: boolean; refused?: string; already?: boolean; notRead?: true; carrier?: string; id?: string; droppedCopies?: string[] };
 
 export type DoorOrder = {
   account: { id: number; name: string; text_line?: string | null };
@@ -42,23 +55,56 @@ export type DoorOrder = {
   conversationId: number;
   /** The customer message this answers. Part of the send-once key. */
   inReplyTo: number | null;
+  /** Email only: addresses to copy. Each must already be on the conversation. */
+  cc?: string[];
 };
+
+const lower = (s: unknown): string => String(s ?? "").trim().toLowerCase();
+
+/** The headers every outgoing email carries: its own id, the thread it answers, a loop mark, and one-click unsubscribe. */
+export async function emailHeaders(accountId: number, conversationId: number, to: string): Promise<Record<string, string>> {
+  const known = (await withAccount(accountId, (q) => q.query<{ message_id: string; direction: string }>(`SELECT message_id, direction FROM email_ids WHERE conversation_id = $1 ORDER BY id`, [conversationId]))).rows;
+  const lastIn = [...known].reverse().find((k) => k.direction === "in")?.message_id;
+  const link = `${ENV.publicUrl.replace(/\/$/, "")}/api/public/unsubscribe?t=${signToken("unsubscribe", accountId, lower(to))}`;
+  return {
+    "Message-ID": `<${crypto.randomBytes(12).toString("hex")}.${conversationId}@${ENV.inboundEmailDomain}>`,
+    ...(lastIn ? { "In-Reply-To": lastIn } : {}),
+    ...(known.length ? { References: known.slice(-20).map((k) => k.message_id).join(" ") } : {}),
+    "X-Inbox-Loop": "1",
+    // RFC 8058: a mail program can unsubscribe the reader with one POST to this address, with no page in between.
+    "List-Unsubscribe": `<${link}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+}
 
 export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
   const accountId = o.account.id;
+  const userId = o.approval?.by === "pressed" ? o.approval.userId : null;
+  const actor = userId ? { kind: "person" as const, userId } : { kind: "system" as const };
   const refuse = async (why: string, extra: Partial<DoorResult> = {}): Promise<DoorResult> => {
-    await audit(accountId, o.approval?.userId ? { kind: "person", userId: o.approval.userId } : { kind: "system" }, "send_refused", o.conversationId, { why, channel: o.channel });
+    await audit(accountId, actor, "send_refused", o.conversationId, { why, channel: o.channel });
     return { sent: false, refused: why, ...extra };
   };
 
   const why = approvalRefused(o.approval);
   if (why) return refuse(why);
-  // The yes must be for a draft that exists in this account and conversation, still waiting, approved by this person.
-  const draft = (await withAccount(accountId, (q) => q.query<{ status: string; approved_by: number | null; conversation_id: number; body: string }>(
-    `SELECT status, approved_by, conversation_id, body FROM drafts WHERE id = $1`, [o.approval.draftId]))).rows[0];
-  if (!draft || draft.conversation_id !== o.conversationId) return refuse("Nothing was sent: there is no draft this yes belongs to.");
-  if (draft.approved_by !== o.approval.userId) return refuse("Nothing was sent: this draft has no yes from you on record.");
-  if (draft.body !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
+  let draftId: number | null = null;
+  if (o.approval.by === "pressed") {
+    // The yes must be for a draft that exists in this account and conversation, approved by this person, with these words.
+    draftId = o.approval.draftId;
+    const draft = (await withAccount(accountId, (q) => q.query<{ status: string; approved_by: number | null; conversation_id: number; body: string }>(
+      `SELECT status, approved_by, conversation_id, body FROM drafts WHERE id = $1`, [draftId]))).rows[0];
+    if (!draft || draft.conversation_id !== o.conversationId) return refuse("Nothing was sent: there is no draft this yes belongs to.");
+    if (draft.approved_by !== o.approval.userId) return refuse("Nothing was sent: this draft has no yes from you on record.");
+    if (draft.body !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
+  } else {
+    // A standing yes: the account's own record must show who approved it, and the words must be exactly those approved.
+    const s = (await withAccount(accountId, (q) => q.query<{ ack_text: string | null; ack_approved_by: number | null }>(`SELECT ack_text, ack_approved_by FROM account_settings LIMIT 1`))).rows[0];
+    if (!s?.ack_approved_by || !s.ack_text) return refuse("Nothing was sent: nobody has approved an acknowledgement for this account.");
+    if (s.ack_text !== o.body) return refuse("Nothing was sent: the words are not the words that were approved.");
+    if (o.channel !== "email") return refuse("Nothing was sent: an acknowledgement goes by email only.");
+    if (o.cc?.length) return refuse("Nothing was sent: an acknowledgement goes to the sender only.");
+  }
 
   if (Array.isArray(o.to)) { if (o.to.length !== 1) return refuse(ONE_AT_A_TIME); }
   const to = String(Array.isArray(o.to) ? o.to[0] : o.to ?? "").trim();
@@ -67,6 +113,19 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
   const body = String(o.body ?? "").trim();
   if (!body) return refuse("Nothing was sent: the message is empty.");
 
+  let cc: string[] = [];
+  const droppedCopies: string[] = [];
+  if (o.cc?.length) {
+    if (o.channel !== "email") return refuse("Nothing was sent: only an email can carry copies.");
+    cc = [...new Set(o.cc.map(lower))].filter((a) => a && a !== lower(to));
+    if (cc.length > MAX_COPIES) return refuse(`Nothing was sent: a reply can be copied to at most ${MAX_COPIES} people.`);
+    // A copy may only go to someone the customer put on the conversation. The desk cannot add strangers.
+    const onIt = new Set<string>();
+    for (const r of (await withAccount(accountId, (q) => q.query<{ cc: string[] | null }>(`SELECT cc FROM messages WHERE conversation_id = $1 AND sender = 'customer' AND cc IS NOT NULL`, [o.conversationId]))).rows) for (const a of r.cc ?? []) onIt.add(lower(a));
+    const strangers = cc.filter((a) => !onIt.has(a));
+    if (strangers.length) return refuse(`Nothing was sent: ${strangers[0]} is not on this conversation, so it cannot be copied.`);
+  }
+
   if (o.channel !== "web") {
     let stopped: Awaited<ReturnType<typeof optedOut>>;
     try { stopped = await optedOut(accountId); } catch (e) {
@@ -74,38 +133,55 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
       return refuse(`Nothing was sent: ${OPT_OUTS_NOT_READ}.`, { notRead: true });
     }
     if (o.channel === "email" ? stopped.hasEmail(to) : stopped.hasLine(to)) return refuse("Nothing was sent: this person has asked not to be contacted.");
+    if (o.channel === "email") {
+      const bounced = new Set((await withAccount(accountId, (q) => q.query<{ email: string }>(`SELECT lower(email) AS email FROM customers WHERE email_bounced AND email IS NOT NULL`))).rows.map((r) => r.email));
+      if (bounced.has(lower(to))) return refuse("Nothing was sent: mail to this address has bounced. Check the address with the customer another way.");
+      // A copy to someone who opted out or bounced is left off, and the person is told.
+      for (const a of cc) if (stopped.hasEmail(a) || bounced.has(a)) droppedCopies.push(a);
+      cc = cc.filter((a) => !droppedCopies.includes(a));
+    }
   }
 
-  const claim = await claimSend(accountId, o.channel, to, body, o.inReplyTo, o.approval.userId);
+  const claim = await claimSend(accountId, o.channel, to, body, o.inReplyTo, userId);
   if (!claim.ok) {
     if (claim.reason === "no-ledger") return refuse("Nothing was sent: it could not be checked whether this already went.");
     const told = skippedOutcome(claim, o.channel);
-    await audit(accountId, { kind: "person", userId: o.approval.userId }, "send_skipped_duplicate", o.conversationId, { channel: o.channel, why: told.why });
+    await audit(accountId, actor, "send_skipped_duplicate", o.conversationId, { channel: o.channel, why: told.why });
     return { sent: false, already: told.ok, refused: told.why };
   }
 
   // A reply typed into a web chat does not leave the machine: the visitor's page reads it from the conversation.
   if (o.channel === "web") {
     await settleSend(accountId, claim.id, { sent: true, providerId: "web" });
-    await audit(accountId, { kind: "person", userId: o.approval.userId }, "sent", o.conversationId, { channel: "web", draftId: o.approval.draftId });
+    await audit(accountId, actor, "sent", o.conversationId, { channel: "web", draftId });
     return { sent: true, carrier: "web" };
   }
 
-  const carrier = carrierFor(o.channel);
+  let headers: Record<string, string> | undefined, attachments: OutFile[] | undefined;
+  if (o.channel === "email") {
+    headers = await emailHeaders(accountId, o.conversationId, to);
+    if (draftId) {
+      const files = (await withAccount(accountId, (q) => q.query<{ filename: string; mime: string; content: Uint8Array }>(`SELECT filename, mime, content FROM attachments WHERE draft_id = $1 ORDER BY id`, [draftId]))).rows;
+      if (files.length) attachments = files.map((f) => ({ filename: f.filename, mime: f.mime, content: Buffer.from(f.content) }));
+    }
+  }
+  const carrier = await carrierForAccount(accountId, o.channel);
   let res: Awaited<ReturnType<typeof carrier.send>>;
   try {
-    res = await carrier.send({ accountId, channel: o.channel, to, subject: o.subject, body, fromName: o.account.name, fromLine: o.account.text_line });
+    res = await carrier.send({ accountId, channel: o.channel, to, subject: o.subject, body, fromName: o.account.name, fromLine: o.account.text_line, ...(cc.length ? { cc } : {}), ...(headers ? { headers } : {}), ...(attachments ? { attachments } : {}) });
   } catch (e) {
     // No answer from the carrier: it may or may not have gone. The claim stays, so it is never sent again by itself.
-    await audit(accountId, { kind: "person", userId: o.approval.userId }, "send_failed", o.conversationId, { channel: o.channel, carrier: carrier.name, error: (e as Error)?.message ?? String(e) });
+    await audit(accountId, actor, "send_failed", o.conversationId, { channel: o.channel, carrier: carrier.name, error: (e as Error)?.message ?? String(e) });
     return { sent: false, refused: "The carrier did not answer, so it may or may not have gone. It will not be sent again by itself.", carrier: carrier.name };
   }
   if (!res.ok) {
     if (res.refusal) await settleSend(accountId, claim.id, { sent: false });
-    await audit(accountId, { kind: "person", userId: o.approval.userId }, "send_failed", o.conversationId, { channel: o.channel, carrier: carrier.name, error: res.error });
+    await audit(accountId, actor, "send_failed", o.conversationId, { channel: o.channel, carrier: carrier.name, error: res.error });
     return { sent: false, refused: `The carrier refused it: ${res.error ?? "no reason given"}.`, carrier: carrier.name };
   }
   await settleSend(accountId, claim.id, { sent: true, providerId: res.id });
-  await audit(accountId, { kind: "person", userId: o.approval.userId }, "sent", o.conversationId, { channel: o.channel, carrier: carrier.name, draftId: o.approval.draftId, id: res.id });
-  return { sent: true, carrier: carrier.name, id: res.id };
+  // Remember our own mail's id, so the customer's reply finds this ticket and our mail coming back is seen as a loop.
+  if (headers) await withAccount(accountId, (q) => q.query(`INSERT INTO email_ids (account_id, conversation_id, message_id, direction) VALUES ($1,$2,$3,'out') ON CONFLICT DO NOTHING`, [accountId, o.conversationId, headers!["Message-ID"]]));
+  await audit(accountId, actor, "sent", o.conversationId, { channel: o.channel, carrier: carrier.name, draftId, id: res.id, ...(cc.length ? { cc } : {}), ...(droppedCopies.length ? { droppedCopies } : {}), ...(attachments ? { files: attachments.length } : {}), ...(o.approval.by === "standing" ? { standing: "acknowledgement" } : {}) });
+  return { sent: true, carrier: carrier.name, id: res.id, ...(droppedCopies.length ? { droppedCopies } : {}) };
 }

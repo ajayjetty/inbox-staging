@@ -38,7 +38,7 @@ One file. Copy `.env.example` to `.env`.
 | `EMBEDDINGS_BASE_URL` and friends | Optional meaning search on top of word search |
 | `INBOX_DATA_DIR` | Keep the database on disk (the demo keeps it in memory) |
 | `INBOX_SECRET` | Signs forwarding addresses and inbound mail. Set a long random value |
-| `INBOX_LIVE_SEND=yes` plus `RESEND_API_KEY`, `INBOX_FROM_EMAIL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Real sending. Off unless switched on by name. **Not yet run against a live carrier, see `KNOWN_ISSUES.md`** |
+| `INBOX_LIVE_SEND=yes` plus a connected mailbox (Setup tab), or `RESEND_API_KEY` and `INBOX_FROM_EMAIL`; `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` for text | Real sending. Off unless switched on by name. **Not yet run against a live carrier or mail provider, see `KNOWN_ISSUES.md`** |
 
 ## How it works
 
@@ -56,6 +56,8 @@ One file. Copy `.env.example` to `.env`.
 | Business hours, targets, escalation | `src/server/hours.ts`, `src/server/targets.ts` |
 | Hand-off to a person, suggestions, satisfaction question | `src/server/handoff.ts`, `src/server/suggest.ts`, `src/server/satisfaction.ts` |
 | Knowledge imports, reviews and gaps, account rules | `src/server/imports.ts`, `src/server/reviews.ts`, `src/server/rules.ts` |
+| Email: threading, cleaned HTML, quote trimming, files | `src/server/emailParse.ts`, `src/server/inbound.ts` |
+| Connected mailbox (IMAP in, SMTP out), bounces, unsubscribe, acknowledgement | `src/server/mailbox.ts`, `src/server/emailEvents.ts` |
 | Audit trail | `src/server/audit.ts` |
 | Inbox screen and website chat script | `public/` |
 
@@ -67,7 +69,7 @@ A note on website chat: by default the chat answers a visitor directly, but only
 npm test
 ```
 
-204 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+259 tests, no key needed, no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
 
 ## Where this is going
 

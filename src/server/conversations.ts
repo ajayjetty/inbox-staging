@@ -84,7 +84,9 @@ export async function conversationById(q: Q, id: number): Promise<Row | null> {
 }
 
 export async function messagesOf(q: Q, conversationId: number, afterId = 0): Promise<Row[]> {
-  return (await q.query(`SELECT id, sender, body, source_article_id, source_passage, note, created_at FROM messages WHERE conversation_id = $1 AND id > $2 ORDER BY id`, [conversationId, afterId])).rows;
+  return (await q.query(`SELECT m.id, m.sender, m.body, m.source_article_id, m.source_passage, m.note, m.created_at, m.full_body, m.html_safe, m.cc,
+    (SELECT coalesce(json_agg(json_build_object('id', a.id, 'filename', a.filename, 'mime', a.mime, 'size', a.size) ORDER BY a.id), '[]'::json) FROM attachments a WHERE a.message_id = m.id) AS files
+    FROM messages m WHERE m.conversation_id = $1 AND m.id > $2 ORDER BY m.id`, [conversationId, afterId])).rows;
 }
 
 /** The last customer message in a conversation: what a reply answers. */

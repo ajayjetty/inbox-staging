@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures",
 ] as const;
 
 export const SCHEMA_SQL = `
@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS customers (
   name text, email text, phone text,
   opt_out_email boolean NOT NULL DEFAULT false,
   opt_out_text boolean NOT NULL DEFAULT false,
+  email_bounced boolean NOT NULL DEFAULT false,
+  bounce_reason text,
   merged_into int REFERENCES customers(id),
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -85,6 +87,10 @@ CREATE TABLE IF NOT EXISTS messages (
   source_article_id int,
   source_passage text,
   note text,
+  full_body text,
+  html_safe text,
+  cc text[],
+  email_message_id text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS drafts (
@@ -97,7 +103,9 @@ CREATE TABLE IF NOT EXISTS drafts (
   source_article_id int,
   source_passage text,
   unsupported text[],
-  status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','sent','discarded','superseded','refused')),
+  cc text[],
+  send_at timestamptz,
+  status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','scheduled','sent','discarded','superseded','refused')),
   approved_by int REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   settled_at timestamptz
@@ -121,6 +129,9 @@ CREATE TABLE IF NOT EXISTS outbox (
   subject text,
   body text NOT NULL,
   carrier text NOT NULL DEFAULT 'catcher',
+  cc text[],
+  headers jsonb,
+  attachments jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS articles (
@@ -242,7 +253,11 @@ CREATE TABLE IF NOT EXISTS account_settings (
   resolve_minutes int,
   warn_fraction real NOT NULL DEFAULT 0.8,
   escalate_after_minutes int,
-  ask_satisfaction boolean NOT NULL DEFAULT false
+  ask_satisfaction boolean NOT NULL DEFAULT false,
+  ack_text text,
+  ack_approved_by int,
+  ack_approved_at timestamptz,
+  undo_seconds int NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS teams (
   id serial PRIMARY KEY,
@@ -278,6 +293,48 @@ CREATE TABLE IF NOT EXISTS routing_log (
   because text NOT NULL,
   did text NOT NULL,
   at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS email_ids (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  message_id text NOT NULL,
+  direction text NOT NULL CHECK (direction IN ('in','out')),
+  UNIQUE (account_id, message_id)
+);
+CREATE TABLE IF NOT EXISTS attachments (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  conversation_id int NOT NULL REFERENCES conversations(id),
+  message_id int REFERENCES messages(id),
+  draft_id int REFERENCES drafts(id),
+  filename text NOT NULL,
+  mime text NOT NULL,
+  size int NOT NULL,
+  content bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS mailboxes (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  address text NOT NULL,
+  imap_host text NOT NULL, imap_port int NOT NULL, imap_secure boolean NOT NULL DEFAULT true,
+  smtp_host text NOT NULL, smtp_port int NOT NULL, smtp_secure boolean NOT NULL DEFAULT true,
+  username text NOT NULL,
+  password_enc text NOT NULL,
+  last_uid int NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true,
+  last_checked timestamptz,
+  last_error text,
+  UNIQUE (account_id, address)
+);
+CREATE TABLE IF NOT EXISTS signatures (
+  id serial PRIMARY KEY,
+  account_id int NOT NULL REFERENCES accounts(id),
+  owner_kind text NOT NULL CHECK (owner_kind IN ('person','team')),
+  owner_id int NOT NULL,
+  body text NOT NULL,
+  UNIQUE (account_id, owner_kind, owner_id)
 );
 CREATE TABLE IF NOT EXISTS inbound_seen (
   id serial PRIMARY KEY,

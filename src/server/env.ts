@@ -60,6 +60,8 @@ export const ENV = {
    * Off means every approved message lands in the local catcher and nothing leaves the machine.
    */
   get liveSend(): boolean { return e("INBOX_LIVE_SEND") === "yes"; },
+  /** Tests only: talk to a local mail server that has no encryption. Never set this for a real mailbox. */
+  get smtpAllowPlainForTests(): boolean { return e("INBOX_TEST_PLAIN_MAIL") === "yes"; },
   /** The public address of this install, used to check the text provider's signature. */
   get publicUrl(): string { return e("INBOX_PUBLIC_URL") || `http://localhost:${Number(e("PORT")) || 4100}`; },
 };

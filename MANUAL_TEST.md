@@ -57,6 +57,17 @@ Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The termi
 | 38 | On the demo site chat write "This is ridiculous" | An apology and a promise of a person, with the next opening time if you are closed. No article |
 | 39 | Open that chat in the inbox | A box "Handed to a person" with the reason, a summary and what was asked |
 
+## Email (added with the April tasks)
+
+| # | Do this | You should see |
+|---|---|---|
+| 40 | With the demo running: `INBOX_SECRET=demo-only-secret-not-for-real-use INBOX_ADDRESS=harbor-bikes.1.229610de66@in.example.com node examples/forwarding/forward.mjs examples/forwarding/sample.eml` | `200`, and a ticket from Ana Reis with Rui Reis copied, her signature set aside, and a draft from the Warranty article |
+| 41 | On an email ticket with formatting, press "Show with formatting" | The mail with bold and links in a framed box. No pictures load |
+| 42 | On a ticket whose customer copied someone, look under the reply box | A ticked box per copied address, an Attach control and a "Send at" time |
+| 43 | Setup, Hours and targets: set "Seconds to undo" to 20, Save. Send a reply | "It will be sent ... Nothing has left yet" with an **Undo send** button. Press it: the reply is a draft again and Sent is unchanged |
+| 44 | Setup, Your signature: write one, Save. Send an email reply | The signature is at the end of the mail in Sent |
+| 45 | Setup, Acknowledgement: write a text, leave the approval unticked, Save. Simulate a new email | Nothing in Sent. Tick the approval, Save, simulate another new email: the acknowledgement is in Sent, once |
+
 ## What was walked by the build session (2026-11-21)
 
-In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), and steps 33 to 37 (the forms were filled by script in the page, not typed). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 and 39 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
+In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), and steps 41 and 42 (on a mail posted by script). In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40 and 43 to 45 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.
