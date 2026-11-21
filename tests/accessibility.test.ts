@@ -51,6 +51,22 @@ describe("what the accessibility walk fixed stays fixed (task 180)", () => {
     expect(page).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1/);
   });
 
+  it("finding 8: no question or notice uses the browser's own pop-up boxes; each is a labelled dialog or a spoken notice in the page (task 201)", () => {
+    for (const box of ["confirm", "prompt", "alert"]) expect(app.match(new RegExp(`(?<![A-Za-z.])${box}\\(`, "g")) ?? [], box).toEqual([]);
+    expect((app.match(/await askYes\(/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    expect((app.match(/await askText\(/g) ?? []).length).toBeGreaterThanOrEqual(12);
+    expect(page).toContain('<dialog id="ask" aria-labelledby="ask-q"></dialog>');
+    expect(page).toContain('<div id="notices" aria-live="assertive"></div>');
+    // The dialog is opened as a modal (focus stays inside, Esc cancels), names its question, and gives focus back.
+    expect(app).toContain("d.showModal()");
+    expect(app).toMatch(/d\.onclose = \(\) => \{[^}]*back\.focus\(\)/);
+    expect(app).toContain('id: "ask-q"');
+    // The safe choice has the focus first on a yes or no question, so Enter does not delete anything by accident.
+    expect(app).toMatch(/text: T\("Cancel"\), "data-first": true, onclick: \(\) => done\(false\)/);
+    // No function waits on a dialog without being able to wait.
+    expect(app).not.toMatch(/(?<!async )\([^()]*\) => \{ if \(await ask/);
+  });
+
   it("the page has one top heading and a title, and no picture without words", () => {
     expect((page.match(/<h1/g) ?? []).length).toBe(1);
     expect(page).toMatch(/<title>[^<]+<\/title>/);

@@ -6,7 +6,7 @@ Same rules as before. Each task has a proof. A task is ticked when the proof exi
 
 ## Close what the reviews left open (201 to 212)
 
-- [ ] 201. [code] Proper dialogs in place of the browser's confirm, prompt and alert boxes (delete a person, merge, opt out, tags). From accessibility finding 8. Proof: test that no `confirm(`, `prompt(` or `alert(` is left in the screen code; keyboard walk.
+- [x] 201. [code] Proper dialogs in place of the browser's confirm, prompt and alert boxes (delete a person, merge, opt out, tags). From accessibility finding 8. Proof: test that no `confirm(`, `prompt(` or `alert(` is left in the screen code; keyboard walk.
 - [ ] 202. [code] A warning before a session ends from idleness, with a way to stay signed in. From accessibility finding 9. Proof: test with a fake clock.
 - [ ] 203. [code] Announce a new message or alert to screen readers once, without speaking on every refresh. From accessibility finding 15. Proof: test that the live region changes only when something new arrived.
 - [ ] 204. [code] Let a person switch single-key shortcuts off. From accessibility finding 14. Proof: test.

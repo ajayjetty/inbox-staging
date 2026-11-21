@@ -27,6 +27,47 @@ const SENDER = labels({ customer: "Customer", ai: "AI answer", person: "Team", s
 let me = null, openId = null, timer = null, openStatus = null, quietPrefill = null;
 
 function showSignIn() { $("#desk").hidden = true; $("#signin").hidden = false; clearInterval(timer); }
+// Questions and notices in the page itself, in place of the browser's own pop-up boxes: they can be read by a
+// screen reader as a labelled dialog, they keep keyboard focus inside while open, Esc cancels, and focus goes back to
+// where it was. One dialog at a time.
+function openAsk(build) {
+  return new Promise((resolve) => {
+    const d = $("#ask"), back = document.activeElement;
+    let answer = null;
+    const done = (v) => { answer = v; d.close(); };
+    d.replaceChildren(...build(done));
+    d.onclose = () => { d.replaceChildren(); if (back && back.focus) back.focus(); resolve(answer); };
+    d.showModal();
+    const first = d.querySelector("[data-first]") || d.querySelector("input, textarea, button");
+    if (first) first.focus();
+  });
+}
+/** A yes or no question. Resolves true only on the yes button. */
+function askYes(question) {
+  return openAsk((done) => [el("p", { id: "ask-q", text: question, style: "white-space:pre-wrap" }),
+    el("div", { class: "row", style: "justify-content:flex-end" }, el("button", { text: T("Cancel"), "data-first": true, onclick: () => done(false) }), el("button", { class: "primary", text: T("Yes"), onclick: () => done(true) }))]).then((v) => v === true);
+}
+/** A question answered in words. Resolves to the text, or null when cancelled. */
+function askText(question, value = "") {
+  return openAsk((done) => {
+    const box = el("input", { "aria-labelledby": "ask-q", "data-first": true, style: "width:100%" }); box.value = value;
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(box.value); } });
+    return [el("p", { id: "ask-q", text: question, style: "white-space:pre-wrap" }), box,
+      el("div", { class: "row", style: "justify-content:flex-end;margin-top:10px" }, el("button", { text: T("Cancel"), onclick: () => done(null) }), el("button", { class: "primary", text: T("OK"), onclick: () => done(box.value) }))];
+  });
+}
+/** A choice between a few named things. Resolves to the chosen key, or null. */
+function askChoice(question, choices) {
+  return openAsk((done) => [el("p", { id: "ask-q", text: question }),
+    el("div", { class: "row", style: "justify-content:flex-end" }, el("button", { text: T("Cancel"), onclick: () => done(null) }), choices.map(([key, label], i) => el("button", { class: "primary", text: label, "data-first": i === 0, onclick: () => done(key) })))]);
+}
+/** Tell the person something without stopping them: a line at the top that a screen reader speaks, gone after a while or on a click. */
+function say(message) {
+  const box = $("#notices"), line = el("div", { class: "notice", role: "alert", tabindex: "0", title: T("Click to dismiss"), text: String(message ?? ""), onclick: () => line.remove() });
+  box.append(line);
+  setTimeout(() => line.remove(), 12000);
+}
+
 // The desk's own labels in the chosen language. Done once, before any customer data is on the page.
 translatePage();
 // A way past the header for someone using the keyboard: the first Tab stop on the page.
@@ -64,7 +105,7 @@ for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", (
   document.body.classList.remove("show-thread");
   for (const t of document.querySelectorAll(".tab")) { t.classList.toggle("on", t === b); if (t === b) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); }
   for (const m of document.querySelectorAll("main")) m.hidden = m.id !== `tab-${b.dataset.tab}`;
-  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, security: loadSecurity, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => alert(e.message));
+  ({ knowledge: loadArticles, sent: loadSent, audit: loadAudit, setup: loadSetup, security: loadSecurity, conversations: loadList, customers: loadCustomers, reports: loadReports })[b.dataset.tab]().catch((e) => say(e.message));
 });
 
 const TARGET = labels({ met: "met", ok: "on time", warning: "close", missed: "missed" });
@@ -123,7 +164,7 @@ async function openConversation(id, keepNotice) {
   document.body.classList.add("show-thread");
   const { conversation: c, messages, drafts, optedOut, tags, notes, targets, ruleLog, actions } = await api(`/api/desk/conversations/${id}`);
   const again = async () => { await openConversation(id); };
-  const post = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why || "That did not work."); await again(); };
+  const post = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) say(out.why || "That did not work."); await again(); };
   const who = c.visitor_name || c.visitor_email || c.visitor_phone || "A visitor";
   const draft = drafts[0];
   const box = el("textarea", { id: "reply", "aria-label": T("Reply"), placeholder: T("Write a reply. It is sent only when you press Send.") });
@@ -188,9 +229,9 @@ async function openConversation(id, keepNotice) {
       const rid = Number(e.target.value); e.target.value = "";
       if (!rid) return;
       const out = await api(`/api/desk/saved-replies/${rid}/fill`, { conversationId: id });
-      if (out.ok === false) return alert(out.why);
+      if (out.ok === false) return say(out.why);
       box.value = out.text; box.focus();
-      if (out.missing.length) alert(`Fill in before sending: ${out.missing.join(", ")}`);
+      if (out.missing.length) say(`Fill in before sending: ${out.missing.join(", ")}`);
     } }, el("option", { value: "", text: T("Insert a saved reply") }), savedReplies.map((r) => el("option", { value: r.id, text: r.title })))),
     noteRow,
     box,
@@ -212,7 +253,7 @@ async function openConversation(id, keepNotice) {
     m.body,
     m.source_passage && el("span", { class: "src", text: T("Answered from the knowledge base.") }),
     m.sender === "ai" && el("button", { class: "linkish small", style: "display:block;margin-top:4px", text: T("This answer was wrong"), onclick: async () => {
-      const reason = prompt("What was wrong with it? (optional)");
+      const reason = await askText("What was wrong with it? (optional)");
       if (reason === null) return;
       const out = await api(`/api/desk/messages/${m.id}/wrong`, { reason });
       notice = { ok: out.ok, text: out.ok ? "Added to the review list on the Knowledge tab." : out.why }; await openConversation(id, true);
@@ -246,24 +287,24 @@ async function openConversation(id, keepNotice) {
     }),
     el("button", { text: T("Summarise"), onclick: () => post("summary", {}) }),
     el("button", { text: T("Merge into"), onclick: async () => {
-      const into = Number(prompt(`Merge ticket ${id} into which ticket number? Its messages, notes and tags move there. You can undo it.`));
+      const into = Number(await askText(`Merge ticket ${id} into which ticket number? Its messages, notes and tags move there. You can undo it.`));
       if (!into) return;
       const out = await api(`/api/desk/conversations/${id}/merge`, { into });
-      if (!out.ok) return alert(out.why);
+      if (!out.ok) return say(out.why);
       notice = { ok: true, text: `Ticket ${id} was merged into this one.`, undo: out.mergeId };
       await loadList(true); await openConversation(into, true);
     } }),
     el("button", { text: T("Action"), title: T("Propose something to do in another system"), onclick: async () => {
       const { actions: defs } = await api("/api/desk/actions");
-      const pick = prompt(`Which action?\n${defs.map((d, i) => `${i + 1}. ${d.label}`).join("\n")}`); const def = defs[Number(pick) - 1]; if (!def) return;
-      const input = {}; for (const f of def.inputs) { const v = prompt(`${f.label}${f.required ? "" : " (leave empty to skip)"}`); if (v === null) return; if (v.trim()) input[f.key] = v; }
+      const pick = await askText(`Which action?\n${defs.map((d, i) => `${i + 1}. ${d.label}`).join("\n")}`); const def = defs[Number(pick) - 1]; if (!def) return;
+      const input = {}; for (const f of def.inputs) { const v = await askText(`${f.label}${f.required ? "" : " (leave empty to skip)"}`); if (v === null) return; if (v.trim()) input[f.key] = v; }
       const out = await api(`/api/desk/conversations/${id}/actions`, { action: def.name, input });
       notice = { ok: out.ok, text: out.ok ? "Proposed. Read what it will do, then approve it." : out.why }; await openConversation(id, true);
     } }),
     c.channel === "email" && el("button", { text: T("Fill a form"), onclick: async () => {
-      const { forms } = await api("/api/desk/forms"); if (!forms.length) return alert("Upload a form on the Setup tab first.");
-      const pick = forms.length === 1 ? "1" : prompt(`Which form?\n${forms.map((f, i) => `${i + 1}. ${f.name}`).join("\n")}`); const form = forms[Number(pick) - 1]; if (!form) return;
-      const typed = {}; for (const b of form.blanks) if (form.links[b.name] === "ask") { const v = prompt(`${b.name}${b.kind === "tick" ? " (yes or no)" : b.options ? ` (${b.options.join(" / ")})` : ""}`); if (v === null) return; typed[b.name] = v; }
+      const { forms } = await api("/api/desk/forms"); if (!forms.length) return say("Upload a form on the Setup tab first.");
+      const pick = forms.length === 1 ? "1" : await askText(`Which form?\n${forms.map((f, i) => `${i + 1}. ${f.name}`).join("\n")}`); const form = forms[Number(pick) - 1]; if (!form) return;
+      const typed = {}; for (const b of form.blanks) if (form.links[b.name] === "ask") { const v = await askText(`${b.name}${b.kind === "tick" ? " (yes or no)" : b.options ? ` (${b.options.join(" / ")})` : ""}`); if (v === null) return; typed[b.name] = v; }
       const out = await api(`/api/desk/forms/${form.id}/attach`, { conversationId: id, typed });
       notice = out.ok ? { ok: true, text: `The form is attached to a new draft. Filled: ${out.filled.map((f) => `${f.blank} (from ${f.from})`).join("; ") || "nothing"}.${out.missing.length ? ` Left blank: ${out.missing.map((m) => `${m.blank} (${m.why})`).join("; ")}.` : ""} Nothing is sent until you press Send.` } : { ok: false, text: out.why };
       await openConversation(id, true); await loadList(true);
@@ -360,7 +401,7 @@ $("#article-clear").addEventListener("click", clearArticle);
 $("#article-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try { await api("/api/desk/articles", { id: Number($("#article-id").value) || undefined, title: $("#article-title").value, body: $("#article-body").value, state: $("#article-live").checked ? "live" : "draft" }); clearArticle(); await loadArticles(); }
-  catch (err) { alert(err.message); }
+  catch (err) { say(err.message); }
 });
 
 async function loadCustomers() {
@@ -388,31 +429,32 @@ async function showCustomer(id) {
     consents.length > 0 && el("div", { class: "muted small", style: "margin-top:8px" }, "Agreed to be contacted: ", consents.map((k) => el("div", { text: `${CHANNEL[k.channel]} ${k.address}: ${k.how}${k.words ? ` ("${k.words.slice(0, 60)}")` : ""}, ${when(k.given_at)}${k.revoked_at ? `. Ended ${when(k.revoked_at)}: ${k.revoked_how}` : ""}` }))),
     el("div", { class: "row", style: "margin-top:10px" },
       (c.phone || c.email) && el("button", { class: "danger", text: T("Mark as opted out"), onclick: async () => {
-        const channel = c.phone && (!c.email || confirm("OK for texts, Cancel for email")) ? "text" : "email";
-        const note = prompt(`How do you know they want no more ${channel === "text" ? "texts" : "emails"}? (for example: asked on the phone on Tuesday)`);
+        const channel = c.phone && c.email ? await askChoice("Which do they want no more of?", [["text", "Texts"], ["email", "Emails"]]) : c.phone ? "text" : "email";
+        if (!channel) return;
+        const note = await askText(`How do you know they want no more ${channel === "text" ? "texts" : "emails"}? (for example: asked on the phone on Tuesday)`);
         if (!note) return;
-        const out = await api(`/api/desk/customers/${id}/opt-out`, { channel, note }); if (!out.ok) alert(out.why); await showCustomer(id);
+        const out = await api(`/api/desk/customers/${id}/opt-out`, { channel, note }); if (!out.ok) say(out.why); await showCustomer(id);
       } }),
       el("button", { text: T("Merge another customer into this one"), onclick: async () => {
-        const from = Number(prompt("Customer number to merge into this one (their conversations move here; you can undo it):"));
+        const from = Number(await askText("Customer number to merge into this one (their conversations move here; you can undo it):"));
         if (!from) return;
         const out = await api(`/api/desk/customers/${from}/merge`, { into: id });
-        if (!out.ok) return alert(out.why);
+        if (!out.ok) return say(out.why);
         lastMerge = out.mergeId; await showCustomer(id);
       } }),
       el("a", { href: `/api/desk/customers/${id}/export`, download: `customer-${id}.json`, text: T("Download everything held about this person") }),
       el("button", { class: "danger", text: T("Delete this person"), onclick: async () => {
-        const word = prompt("This deletes every conversation, message, note, file and record about this person. It cannot be undone.\n\nIf they had asked not to be contacted, a one-way mark of that is kept so the request still holds.\n\nType delete to go ahead:");
+        const word = await askText("This deletes every conversation, message, note, file and record about this person. It cannot be undone.\n\nIf they had asked not to be contacted, a one-way mark of that is kept so the request still holds.\n\nType delete to go ahead:");
         if (word !== "delete") return;
         try {
           const out = await api(`/api/desk/customers/${id}/erase`, { confirm: "delete" });
-          if (!out.ok) return alert(out.why);
+          if (!out.ok) return say(out.why);
           await loadCustomers();
           const d = out.receipt.deleted;
           $("#customer-page").replaceChildren(el("div", { class: "notice ok" }, el("strong", { text: T("Deleted. ") }), `Receipt: ${d.conversations || 0} conversations, ${d.messages || 0} messages, ${d.notes || 0} notes, ${d.attachments || 0} files, ${d.consents || 0} agreement records, at ${when(out.receipt.deletedAt)} by ${out.receipt.deletedBy}. Kept: ${out.receipt.kept}`));
-        } catch (e) { alert(e.message); }
+        } catch (e) { say(e.message); }
       } }),
-      lastMerge && el("button", { text: T("Undo the last merge"), onclick: async () => { const out = await api(`/api/desk/merges/${lastMerge}/undo`, {}); if (!out.ok) alert(out.why); lastMerge = null; await showCustomer(id); } }))));
+      lastMerge && el("button", { text: T("Undo the last merge"), onclick: async () => { const out = await api(`/api/desk/merges/${lastMerge}/undo`, {}); if (!out.ok) say(out.why); lastMerge = null; await showCustomer(id); } }))));
 }
 async function goConversation(id) {
   for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t.dataset.tab === "conversations");
@@ -447,7 +489,7 @@ document.addEventListener("keydown", async (e) => {
   }
   if (openId == null) return;
   const id = openId;
-  const call = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) alert(out.why); await openConversation(id); await loadList(true); };
+  const call = async (path, body) => { const out = await api(`/api/desk/conversations/${id}/${path}`, body); if (out.ok === false) say(out.why); await openConversation(id); await loadList(true); };
   const onTicket = {
     r: () => $("#reply")?.focus(),
     e: () => call("status", { status: openStatus === "solved" ? "open" : "solved" }),
@@ -480,14 +522,14 @@ async function loadReports() {
     table("Model use by month", ["Month", "Calls", "Tokens in", "Tokens out", "Cost"], r.cost.byMonth.map((m) => [m.month, m.calls, m.inputTokens, m.outputTokens, m.cost == null ? "prices not set" : m.cost])));
   const rv = await api("/api/desk/review-samples");
   $("#report-review").replaceChildren(
-    el("div", { class: "row" }, el("button", { text: T("Pick 10 answers to review"), onclick: async () => { const out = await api("/api/desk/review-samples", { count: 10 }); if (!out.added) alert("There are no AI answers left that nobody has reviewed."); await loadReports(); } }),
+    el("div", { class: "row" }, el("button", { text: T("Pick 10 answers to review"), onclick: async () => { const out = await api("/api/desk/review-samples", { count: 10 }); if (!out.added) say("There are no AI answers left that nobody has reviewed."); await loadReports(); } }),
       el("span", { class: "muted", text: rv.scores.length ? rv.scores.map((s) => `Week of ${s.week}: ${s.right} of ${s.reviewed} right`).join(" · ") : "Nothing reviewed yet." })),
     rv.samples.map((s) => el("div", { class: "article" }, el("div", {}, el("strong", { text: T("Asked: ") }), s.question), el("div", {}, el("strong", { text: T("The AI answered: ") }), s.answer),
       s.article_title && el("div", { class: "muted small", text: `From the article: ${s.article_title}` }),
       el("div", { class: "row", style: "margin-top:6px" }, el("button", { text: T("Right"), onclick: async () => { await api(`/api/desk/review-samples/${s.id}`, { verdict: "right" }); await loadReports(); } }),
-        el("button", { class: "danger", text: T("Wrong"), onclick: async () => { const note = prompt("What was wrong with it?"); if (note === null) return; await api(`/api/desk/review-samples/${s.id}`, { verdict: "wrong", note }); await loadReports(); } })))));
+        el("button", { class: "danger", text: T("Wrong"), onclick: async () => { const note = await askText("What was wrong with it?"); if (note === null) return; await api(`/api/desk/review-samples/${s.id}`, { verdict: "wrong", note }); await loadReports(); } })))));
 }
-$("#report-period").addEventListener("submit", (e) => { e.preventDefault(); loadReports().catch((err) => alert(err.message)); });
+$("#report-period").addEventListener("submit", (e) => { e.preventDefault(); loadReports().catch((err) => say(err.message)); });
 
 async function loadSent() {
   const { outbox } = await api("/api/desk/outbox");
@@ -535,16 +577,16 @@ async function loadSecurity() {
             twoSaid.textContent = "";
           } })));
       } }),
-      el("button", { text: T("Turn two-step sign-in off"), onclick: async () => { const code = prompt("Type a code from your authenticator app to turn it off:"); if (!code) return; tell(twoSaid, await api("/api/desk/two-step/disable", { code: code.trim() }), "Two-step sign-in is off."); } }),
+      el("button", { text: T("Turn two-step sign-in off"), onclick: async () => { const code = await askText("Type a code from your authenticator app to turn it off:"); if (!code) return; tell(twoSaid, await api("/api/desk/two-step/disable", { code: code.trim() }), "Two-step sign-in is off."); } }),
       el("button", { text: T("Change my password"), onclick: () => {
         const cur = el("input", { type: "password", "aria-label": T("Current password"), placeholder: T("Current password"), autocomplete: "current-password" }), next = el("input", { type: "password", "aria-label": T("New password"), placeholder: T("New password"), autocomplete: "new-password" });
         twoBox.replaceChildren(el("div", { class: "row", style: "margin-top:8px" }, cur, next, el("button", { class: "primary", text: T("Change it"), onclick: async () => {
           const out = await api("/api/desk/my-password", { current: cur.value, next: next.value });
           if (!out.ok) return tell(twoSaid, out);
-          alert("Your password is changed. Sign in again with the new one."); showSignIn();
+          say("Your password is changed. Sign in again with the new one."); showSignIn();
         } })));
       } }),
-      el("button", { text: T("Sign me out everywhere"), onclick: async () => { if (!confirm("This ends every session of yours, this one included.")) return; await api("/api/desk/sign-out-everywhere", {}); showSignIn(); } }), twoSaid), twoBox);
+      el("button", { text: T("Sign me out everywhere"), onclick: async () => { if (!await askYes("This ends every session of yours, this one included.")) return; await api("/api/desk/sign-out-everywhere", {}); showSignIn(); } }), twoSaid), twoBox);
   parts.push(mine);
 
   const people = await tryGet("/api/desk/people");
@@ -593,7 +635,7 @@ async function loadSecurity() {
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("API keys") }),
       el("p", { class: "muted" }, "For another program to read this desk or leave drafts in it. A key can never send to a customer: a reply left with a key waits here for a person's yes. ", "The reference is docs/api/README.md in the repository."),
       el("table", {}, el("thead", {}, el("tr", {}, ["Name", "Ends in", "May", "Last used", ""].map((h) => el("th", { text: h })))), el("tbody", {}, apiKeys.keys.length ? apiKeys.keys.map((k) => el("tr", {}, el("td", { text: k.name }), el("td", {}, el("code", { text: k.hint })), el("td", { text: k.scopes.join(", ") }), el("td", { text: k.revoked_at ? `Switched off ${when(k.revoked_at)}` : k.last_used_at ? when(k.last_used_at) : "Never" }),
-        el("td", {}, !k.revoked_at && el("button", { class: "danger", text: T("Switch off"), onclick: async () => { if (!confirm(`Switch off the key "${k.name}"? Whatever uses it stops working at once.`)) return; const out = await api(`/api/desk/api-keys/${k.id}/revoke`, {}); if (!out.ok) return tell(said, out); await loadSecurity(); } })))) : [el("tr", {}, el("td", { colspan: "5", class: "muted", text: T("No keys yet.") }))])),
+        el("td", {}, !k.revoked_at && el("button", { class: "danger", text: T("Switch off"), onclick: async () => { if (!await askYes(`Switch off the key "${k.name}"? Whatever uses it stops working at once.`)) return; const out = await api(`/api/desk/api-keys/${k.id}/revoke`, {}); if (!out.ok) return tell(said, out); await loadSecurity(); } })))) : [el("tr", {}, el("td", { colspan: "5", class: "muted", text: T("No keys yet.") }))])),
       el("div", { class: "row", style: "margin-top:12px" }, name, ...boxes, el("button", { class: "primary", text: T("Make a key"), onclick: async () => {
         const out = await api("/api/desk/api-keys", { name: name.value, scopes: boxes.map((b) => b.querySelector("input")).filter((i) => i.checked).map((i) => i.value) });
         if (!out.ok) return tell(said, out);
@@ -609,7 +651,7 @@ async function loadSecurity() {
       el("p", { class: "muted", text: T("When a visitor is signed in on your own site, your server can vouch for them with a signed token, and the desk shows who they are as checked. Without it, a name or email typed into a chat is only what the visitor says. How to make the token: docs/chat-identity.md in the repository.") }),
       el("p", { text: ident.set ? `A secret was made on ${when(ident.madeAt)}.` : "No secret has been made yet, so every token is refused." }),
       el("div", { class: "row" }, el("button", { class: ident.set ? "danger" : "primary", text: ident.set ? "Replace the secret" : "Make the secret", onclick: async () => {
-        if (ident.set && !confirm("Replacing the secret ends every token made with the old one. Your site must be given the new secret before signed-in visitors are recognised again.")) return;
+        if (ident.set && !await askYes("Replacing the secret ends every token made with the old one. Your site must be given the new secret before signed-in visitors are recognised again.")) return;
         const out = await api("/api/desk/chat-identity/secret", {});
         shown.replaceChildren(el("div", { class: "notice ok" }, "Give this secret to your server only. Never put it in a web page. It is shown once: ", el("code", { text: out.secret, style: "user-select:all;word-break:break-all" })));
       } }), said), shown));
@@ -621,7 +663,7 @@ async function loadSecurity() {
     parts.push(el("div", { class: "card wide" }, el("h3", { text: T("How long conversations are kept") }),
       el("p", { class: "muted", text: T("A solved or closed conversation is deleted this many days after its last message. An open conversation is never deleted. Leave it empty to keep everything until you delete it yourself. It runs once a day.") }),
       el("div", { class: "row" }, days, el("span", { text: T("days") }), el("button", { class: "primary", text: T("Save"), onclick: async () => tell(said, await api("/api/desk/retention", { days: days.value })) }),
-        el("button", { class: "danger", text: T("Save and delete what is past the time now"), onclick: async () => { if (!confirm("Conversations past the time will be deleted now. This cannot be undone.")) return; const out = await api("/api/desk/retention", { days: days.value, runNow: true }); tell(said, out, out.ran ? `Saved. ${out.ran.deleted} conversation${out.ran.deleted === 1 ? " was" : "s were"} deleted.` : "Saved."); } }), said)));
+        el("button", { class: "danger", text: T("Save and delete what is past the time now"), onclick: async () => { if (!await askYes("Conversations past the time will be deleted now. This cannot be undone.")) return; const out = await api("/api/desk/retention", { days: days.value, runNow: true }); tell(said, out, out.ran ? `Saved. ${out.ran.deleted} conversation${out.ran.deleted === 1 ? " was" : "s were"} deleted.` : "Saved."); } }), said)));
   }
   box.replaceChildren(...parts);
 }
@@ -644,7 +686,7 @@ async function firstRunCard(after) {
         openId = null; await loadList(); if (after) await after();
       } }),
       fr.exampleConversations > 0 && el("button", { class: "danger", text: `Remove the ${fr.exampleConversations} example conversations`, onclick: async () => {
-        if (!confirm("Remove the made-up conversations and their made-up customers? Articles, teams and rules stay. Real conversations are not touched.")) return;
+        if (!await askYes("Remove the made-up conversations and their made-up customers? Articles, teams and rules stay. Real conversations are not touched.")) return;
         const out = await api("/api/desk/example/remove", {});
         said.textContent = `Removed ${out.conversations} conversations and ${out.customers} made-up customers.`;
         openId = null; $("#thread").replaceChildren(); await loadList(); if (after) await after();
@@ -694,7 +736,7 @@ async function loadSetup() {
   const teamsBox = el("div", { class: "card wide" },
     allTeams.map((t) => el("div", { text: `${t.name}: ${t.members.map((id) => people.find((u) => u.id === id)?.name || id).join(", ") || "no members"} (${METHOD[t.assign_method]})` })),
     el("div", { class: "row", style: "margin-top:10px" }, tname, tmethod), tchecks.map((x) => x.row),
-    el("button", { text: T("Add team"), onclick: async () => { const out = await api("/api/desk/teams", { name: tname.value, assignMethod: tmethod.value, members: tchecks.filter((x) => x.c.checked).map((x) => Number(x.c.value)) }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
+    el("button", { text: T("Add team"), onclick: async () => { const out = await api("/api/desk/teams", { name: tname.value, assignMethod: tmethod.value, members: tchecks.filter((x) => x.c.checked).map((x) => Number(x.c.value)) }); if (!out.ok) return say(out.why); await loadSetup(); } }));
   const allRules = (await api("/api/desk/routing-rules")).rules;
   const rname = el("input", { placeholder: T("Rule name"), "aria-label": T("Rule name") }), rwords = el("input", { placeholder: T("Words, comma separated (any one matches)"), "aria-label": T("Words") });
   const rchannel = el("select", { "aria-label": T("Channel") }, el("option", { value: "", text: T("Any channel") }), el("option", { value: "web", text: T("Website chat") }), el("option", { value: "email", text: T("Email") }), el("option", { value: "text", text: T("Text") }));
@@ -710,7 +752,7 @@ async function loadSetup() {
     el("div", { class: "row", style: "margin-top:10px" }, rname, rchannel), rwords, rdomain, el("div", { class: "row", style: "margin-top:8px" }, rteam, rprio, rtag),
     el("button", { style: "margin-top:8px", text: T("Add rule"), onclick: async () => {
       const out = await api("/api/desk/routing-rules", { name: rname.value, ord: allRules.length + 1, conditions: { channel: rchannel.value || undefined, words: rwords.value.split(",").map((x) => x.trim()).filter(Boolean), emailDomain: rdomain.value || undefined }, actions: { teamId: rteam.value ? Number(rteam.value) : undefined, priority: rprio.value || undefined, addTag: rtag.value || undefined } });
-      if (!out.ok) return alert(out.why); await loadSetup();
+      if (!out.ok) return say(out.why); await loadSetup();
     } }));
   const sigArea = el("textarea", { rows: "3", "aria-label": T("Your signature") }); sigArea.value = (await api("/api/desk/signature")).signature || "";
   const sigSaid = el("span", { class: "muted", role: "status" });
@@ -724,9 +766,9 @@ async function loadSetup() {
   const bAddr = bf("Email address", "email"), bImap = bf("IMAP server"), bImapPort = bf("IMAP port (993)", "number"), bSmtp = bf("SMTP server"), bSmtpPort = bf("SMTP port (465)", "number"), bUser = bf("User name"), bPass = bf("Password", "password");
   const boxBox = el("div", { class: "card wide" },
     boxes.map((b) => el("div", { class: "row" }, el("span", { text: `${b.address} · ${b.active ? "on" : "off"} · ${b.last_error ? `last check failed: ${b.last_error}` : b.last_checked ? `checked ${when(b.last_checked)}` : "not checked yet"}` }),
-      el("button", { text: T("Check now"), onclick: async () => { const out = await api(`/api/desk/mailboxes/${b.id}/check`, {}); alert(out.ok ? `Fetched ${out.fetched}, filed ${out.filed}.` : `It did not work: ${out.why}`); await loadSetup(); } }))),
+      el("button", { text: T("Check now"), onclick: async () => { const out = await api(`/api/desk/mailboxes/${b.id}/check`, {}); say(out.ok ? `Fetched ${out.fetched}, filed ${out.filed}.` : `It did not work: ${out.why}`); await loadSetup(); } }))),
     el("div", { class: "row", style: "margin-top:10px" }, bAddr, bUser, bPass), el("div", { class: "row", style: "margin-top:8px" }, bImap, bImapPort, bSmtp, bSmtpPort),
-    el("button", { style: "margin-top:8px", text: T("Save mailbox"), onclick: async () => { const out = await api("/api/desk/mailboxes", { address: bAddr.value, username: bUser.value || bAddr.value, password: bPass.value, imapHost: bImap.value, imapPort: bImapPort.value, smtpHost: bSmtp.value, smtpPort: bSmtpPort.value }); if (!out.ok) return alert(out.why); await loadSetup(); } }));
+    el("button", { style: "margin-top:8px", text: T("Save mailbox"), onclick: async () => { const out = await api("/api/desk/mailboxes", { address: bAddr.value, username: bUser.value || bAddr.value, password: bPass.value, imapHost: bImap.value, imapPort: bImapPort.value, smtpHost: bSmtp.value, smtpPort: bSmtpPort.value }); if (!out.ok) return say(out.why); await loadSetup(); } }));
   const chans = (await api("/api/desk/channels")).channels;
   const qs = el("input", { type: "time", "aria-label": T("Quiet hours start") }), qe = el("input", { type: "time", "aria-label": T("Quiet hours end") }); qs.value = ds.quietStart || ""; qe.value = ds.quietEnd || "";
   const stopArea = el("textarea", { rows: "2", "aria-label": T("Stop confirmation text"), placeholder: T("You will get no more texts from us. Reply START to hear from us again.") });
@@ -747,29 +789,29 @@ async function loadSetup() {
   const limitRows = act.actions.map((a) => { const lim = act.limits.find((l) => l.action === a.name) || {}; const amt = el("input", { type: "number", min: "0", "aria-label": `${a.label} largest sum`, placeholder: T("No limit") }), day = el("input", { type: "number", min: "0", "aria-label": `${a.label} a day`, placeholder: T("No limit") }); amt.value = lim.max_amount ?? ""; day.value = lim.max_per_day ?? ""; return { a, amt, day }; });
   const hUrl = el("input", { type: "url", placeholder: T("https://your-system.example/inbox-events"), "aria-label": T("Webhook address") }), hSecret = el("input", { type: "password", placeholder: T("Secret for this webhook"), "aria-label": T("Webhook secret") });
   const sysBox = el("div", { class: "card wide" },
-    el("div", { class: "row" }, sUrl, sSecret, el("button", { text: T("Save"), onclick: async () => { const out = await api("/api/desk/connector", { baseUrl: sUrl.value, secret: sSecret.value }); alert(out.ok ? "Saved." : out.why); await loadSetup(); } })),
+    el("div", { class: "row" }, sUrl, sSecret, el("button", { text: T("Save"), onclick: async () => { const out = await api("/api/desk/connector", { baseUrl: sUrl.value, secret: sSecret.value }); say(out.ok ? "Saved." : out.why); await loadSetup(); } })),
     el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: T("Action") }), el("th", { text: T("Largest sum") }), el("th", { text: T("Most a day") }), el("th", {}))),
       el("tbody", {}, limitRows.map((r) => el("tr", {}, el("td", { text: `${r.a.label}${r.a.changes ? "" : " (changes nothing)"}` }), el("td", {}, r.amt), el("td", {}, r.day),
-        el("td", {}, el("button", { text: T("Save limit"), onclick: async () => { const out = await api("/api/desk/action-limits", { action: r.a.name, maxAmount: r.amt.value, maxPerDay: r.day.value }); if (!out.ok) alert(out.why); } })))))),
+        el("td", {}, el("button", { text: T("Save limit"), onclick: async () => { const out = await api("/api/desk/action-limits", { action: r.a.name, maxAmount: r.amt.value, maxPerDay: r.day.value }); if (!out.ok) say(out.why); } })))))),
     el("p", { class: "muted small", text: `Tell your own system when things happen (${hooks.events.join(", ")}):` }),
     hooks.webhooks.map((w) => el("div", { class: "small", text: `${w.url}: ${w.events.join(", ")}${w.recent && w.recent[0] ? `. Last call ${w.recent[0].ok ? "worked" : `failed (${w.recent[0].error})`}` : ""}` })),
-    el("div", { class: "row" }, hUrl, hSecret, el("button", { text: T("Add webhook"), onclick: async () => { const out = await api("/api/desk/webhooks", { url: hUrl.value, secret: hSecret.value, events: hooks.events }); if (!out.ok) return alert(out.why); await loadSetup(); } })));
+    el("div", { class: "row" }, hUrl, hSecret, el("button", { text: T("Add webhook"), onclick: async () => { const out = await api("/api/desk/webhooks", { url: hUrl.value, secret: hSecret.value, events: hooks.events }); if (!out.ok) return say(out.why); await loadSetup(); } })));
   const defs = (await api("/api/desk/fields")).fields;
   const fKey = el("input", { placeholder: T("key, for example plan"), "aria-label": T("Field key") }), fLabel = el("input", { placeholder: T("Label"), "aria-label": T("Field label") });
   const fKind = el("select", { "aria-label": T("Field kind") }, ["text", "number", "date", "choice"].map((k) => el("option", { value: k, text: k }))), fChoices = el("input", { placeholder: T("Choices, comma separated"), "aria-label": T("Choices") });
   const fieldsBox = el("div", { class: "card wide" }, defs.map((d) => el("div", { text: `${d.label} (${d.key}, ${d.kind}${d.choices ? `: ${d.choices.join(", ")}` : ""})` })),
-    el("div", { class: "row", style: "margin-top:8px" }, fKey, fLabel, fKind, fChoices, el("button", { text: T("Add field"), onclick: async () => { const out = await api("/api/desk/fields", { key: fKey.value, label: fLabel.value, kind: fKind.value, choices: fChoices.value.split(",").map((x) => x.trim()).filter(Boolean) }); if (!out.ok) return alert(out.why); await loadSetup(); } })));
+    el("div", { class: "row", style: "margin-top:8px" }, fKey, fLabel, fKind, fChoices, el("button", { text: T("Add field"), onclick: async () => { const out = await api("/api/desk/fields", { key: fKey.value, label: fLabel.value, kind: fKind.value, choices: fChoices.value.split(",").map((x) => x.trim()).filter(Boolean) }); if (!out.ok) return say(out.why); await loadSetup(); } })));
   const fm = await api("/api/desk/forms");
   const formName = el("input", { placeholder: T("Name of the form"), "aria-label": T("Form name") }), formFile = el("input", { type: "file", accept: ".pdf", "aria-label": T("PDF form"), style: "width:auto" });
   const formsBox = el("div", { class: "card wide" },
     fm.forms.map((f) => { const sels = f.blanks.map((b) => { const sel = el("select", { "aria-label": `Where ${b.name} comes from` }, el("option", { value: "", text: T("Not linked") }), fm.sources.map((src) => el("option", { value: src.key, text: src.label, selected: f.links[b.name] === src.key }))); return { b, sel }; });
       return el("details", {}, el("summary", { text: `${f.name}: ${f.blanks.length} blanks, ${Object.keys(f.links).length} linked` }),
         el("table", {}, el("tbody", {}, sels.map((x) => el("tr", {}, el("td", { text: `${x.b.name}${x.b.kind === "tick" ? " (a tick box)" : x.b.options ? ` (${x.b.options.join(" / ")})` : ""}` }), el("td", {}, x.sel))))),
-        el("button", { text: T("Save links"), onclick: async () => { const out = await api(`/api/desk/forms/${f.id}/links`, { links: Object.fromEntries(sels.map((x) => [x.b.name, x.sel.value])) }); alert(out.ok ? "Saved." : out.why); await loadSetup(); } })); }),
+        el("button", { text: T("Save links"), onclick: async () => { const out = await api(`/api/desk/forms/${f.id}/links`, { links: Object.fromEntries(sels.map((x) => [x.b.name, x.sel.value])) }); say(out.ok ? "Saved." : out.why); await loadSetup(); } })); }),
     el("div", { class: "row", style: "margin-top:8px" }, formName, formFile, el("button", { text: T("Upload form"), onclick: async () => {
-      const f = formFile.files[0]; if (!f) return alert("Choose a PDF form.");
+      const f = formFile.files[0]; if (!f) return say("Choose a PDF form.");
       const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      const out = await api("/api/desk/forms", { name: formName.value || f.name.replace(/\.pdf$/i, ""), filename: f.name, contentBase64: btoa(bin) }); if (!out.ok) return alert(out.why); await loadSetup();
+      const out = await api("/api/desk/forms", { name: formName.value || f.name.replace(/\.pdf$/i, ""), filename: f.name, contentBase64: btoa(bin) }); if (!out.ok) return say(out.why); await loadSetup();
     } })));
   // Bringing history in from another desk.
   const impSource = el("select", { "aria-label": T("Where the file came from") }, [["zendesk", "Zendesk (JSON)"], ["intercom", "Intercom (JSON)"], ["chatwoot", "Chatwoot (JSON)"], ["mbox", "A mailbox file (mbox)"]].map(([v, t]) => el("option", { value: v, text: t })));
@@ -805,7 +847,7 @@ async function loadSetup() {
   const importCard = el("div", { class: "card wide" }, el("h3", { text: T("Bring history in from another desk") }),
     el("p", { class: "muted", text: T("Old tickets come in as history: with their dates, who said what, internal notes and tags. Importing sends nothing, drafts nothing and alerts nobody. The same file can be run twice safely. Read docs/importing.md first.") }),
     el("div", { class: "row" }, impSource, impFile), el("label", {}, "", impOwn),
-    el("div", { class: "row" }, el("button", { text: T("Look first (writes nothing)"), onclick: () => impRun(true) }), el("button", { class: "primary", text: T("Import"), onclick: () => { if (confirm("File this history into the desk? It cannot be undone in one step.")) impRun(false); } })), impSaid);
+    el("div", { class: "row" }, el("button", { text: T("Look first (writes nothing)"), onclick: () => impRun(true) }), el("button", { class: "primary", text: T("Import"), onclick: async () => { if (await askYes("File this history into the desk? It cannot be undone in one step.")) impRun(false); } })), impSaid);
 
   const startCard = await firstRunCard(loadSetup).catch(() => null);
   $("#setup").replaceChildren(
@@ -831,7 +873,7 @@ async function loadSetup() {
     el("h3", { text: T("Text and messaging channels") }), el("p", { class: "muted", text: T("Messages to these lines land here. A stop request is honoured at once. Point each provider at its address below.") }),
     el("table", {}, el("tbody", {}, chans.map((ch) => el("tr", {}, el("td", { text: ch.label }), el("td", { text: ch.line || "No line set" }), el("td", {}, el("code", { text: `${origin}${ch.address}` })),
       el("td", { text: ch.liveKeysSet ? "Keys set" : "No keys: approved messages go to the catcher" }), el("td", { text: ch.replyWindowHours ? `Replies only within ${ch.replyWindowHours} hours` : "" }),
-      el("td", {}, ch.name !== "text" && el("button", { text: T("Set line"), onclick: async () => { const line = prompt(`This account's ${ch.label} number or handle:`, ch.line || ""); if (!line) return; const out = await api(`/api/desk/channels/${ch.name}/line`, { line }); if (!out.ok) alert(out.why); await loadSetup(); } })))))),
+      el("td", {}, ch.name !== "text" && el("button", { text: T("Set line"), onclick: async () => { const line = await askText(`This account's ${ch.label} number or handle:`, ch.line || ""); if (!line) return; const out = await api(`/api/desk/channels/${ch.name}/line`, { line }); if (!out.ok) say(out.why); await loadSetup(); } })))))),
     el("h3", { text: T("Texting rules") }), textBox,
     el("h3", { text: T("Model") }), el("pre", { class: "code", text: me.model }),
     el("h3", { text: T("Sending") }), el("pre", { class: "code", text: me.sending }));
