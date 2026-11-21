@@ -119,6 +119,7 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 73 | Open `/demo-site.html?color=%230a7d4f&position=left&language=es&greeting=Hola&title=Harbor%20Bikes` and open the chat | A green button in the bottom left, the heading "Harbor Bikes", the greeting as the first line, Spanish labels ("Enviar") |
 | 74 | Open `/c/demo-harbor-bikes?lang=fr`, type a question and press Enter | A plain page with French labels; your question and the answer appear after the page reloads. View the page source: there is no script in it |
 | 75 | On **People and security**, under "Signed-in visitors on the chat", press "Make the secret" | A secret, shown once. Follow `docs/chat-identity.md` to make a token with it and put it on the chat script tag: that chat shows "Signed in as ..." in the desk |
+| 76 | On **Setup**, under "Bring history in from another desk", pick Zendesk, choose `examples/import/zendesk.json`, press "Look first", then "Import" | "This file has 4 tickets, 8 messages and 1 internal note. Nothing was written." Then "Filed ...". The tickets are in the list with their 2027 dates. No draft, no alert, nothing under Sent |
 
 ## What was walked by the build session (2026-11-21)
 
@@ -129,3 +130,5 @@ August screens, on the demo in a browser (by script in the page, not typed): sig
 API keys, on the demo in a browser (by script in the page): made a read key, listed conversations with it (two returned, with a next page), saw the same key refused for a write (403), and after reloading saw only its last four characters.
 
 Chat options, on the demo in a browser (typed and clicked): step 73 as written, then asked for the opening hours and got the answer; step 74 as written. Seen on the way: the demo page used to suggest "Can I return a helmet?", which the chat does not answer since the search was made stricter. The page and step 8 now suggest questions it does answer, and say so.
+
+Import screen, on the demo in a browser (by script in the page, with a one-ticket made-up file): looked first, imported, and saw the ticket in the list as Solved with its original date. A stray word ("false") showed under the result and was fixed; the fix was not walked again.

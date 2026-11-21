@@ -1,6 +1,7 @@
 /** The staff API: everything the inbox screen calls. Every address here needs a signed-in person. */
 import type { Express, Request, Response } from "express";
 import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
+import { IMPORT_SOURCES, importHistory, parseExport, type ImportSource } from "./importers";
 import { identitySecretState, newIdentitySecret } from "./chatIdentity";
 import { createApiKey, listApiKeys, revokeApiKey, SCOPES } from "./publicApi";
 import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
@@ -140,6 +141,16 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/custom-actions", wrap(async (req, res) => res.json(await saveCustomAction(req.staff, req.body ?? {}))));
   app.get("/api/desk/chat-identity", wrap(async (req, res) => res.json(await identitySecretState(req.staff))));
   app.post("/api/desk/chat-identity/secret", wrap(async (req, res) => res.json(await newIdentitySecret(req.staff))));
+  app.post("/api/desk/import", wrap(async (req, res) => {
+    const source = String(req.body?.source ?? "");
+    if (!(IMPORT_SOURCES as readonly string[]).includes(source)) return res.json({ ok: false, why: `Pick where the file came from: ${IMPORT_SOURCES.join(", ")}.` });
+    if (typeof req.body?.content !== "string" || !req.body.content.trim()) return res.json({ ok: false, why: "Choose a file." });
+    const parsed = await parseExport(source as ImportSource, req.body.content, { ownAddresses: Array.isArray(req.body?.ownAddresses) ? req.body.ownAddresses.map(String).slice(0, 50) : [] });
+    if (!parsed.tickets.length) return res.json({ ok: false, why: parsed.problems[0] ?? "Nothing in the file could be read as a ticket.", problems: parsed.problems.slice(0, 50) });
+    // A look before filing: what would come in, with nothing written.
+    if (req.body?.dryRun === true) return res.json({ ok: true, dryRun: true, tickets: parsed.tickets.length, messages: parsed.tickets.reduce((n, t) => n + t.messages.filter((m) => m.from !== "note").length, 0), notes: parsed.tickets.reduce((n, t) => n + t.messages.filter((m) => m.from === "note").length, 0), problems: parsed.problems.slice(0, 50) });
+    res.json(await importHistory(req.staff, source as ImportSource, parsed));
+  }));
   app.get("/api/desk/api-keys", wrap(async (req, res) => res.json({ keys: await listApiKeys(req.staff), scopes: SCOPES })));
   app.post("/api/desk/api-keys", wrap(async (req, res) => res.json(await createApiKey(req.staff, req.body ?? {}))));
   app.post("/api/desk/api-keys/:id/revoke", wrap(async (req, res) => res.json(await revokeApiKey(req.staff, idOf(req)))));

@@ -729,6 +729,31 @@ async function loadSetup() {
       const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       const out = await api("/api/desk/forms", { name: formName.value || f.name.replace(/\.pdf$/i, ""), filename: f.name, contentBase64: btoa(bin) }); if (!out.ok) return alert(out.why); await loadSetup();
     } })));
+  // Bringing history in from another desk.
+  const impSource = el("select", { "aria-label": "Where the file came from" }, [["zendesk", "Zendesk (JSON)"], ["intercom", "Intercom (JSON)"], ["chatwoot", "Chatwoot (JSON)"], ["mbox", "A mailbox file (mbox)"]].map(([v, t]) => el("option", { value: v, text: t })));
+  const impFile = el("input", { type: "file", "aria-label": "Export file", accept: ".json,.mbox,.txt", style: "width:auto" });
+  const impOwn = el("input", { "aria-label": "Your own addresses", placeholder: "For a mailbox file: your own addresses, with commas" });
+  const impSaid = el("div", { role: "status" });
+  const impRun = async (dryRun) => {
+    const f = impFile.files[0];
+    if (!f) { impSaid.replaceChildren(el("p", { class: "error", text: "Choose a file." })); return; }
+    if (f.size > 7_000_000) { impSaid.replaceChildren(el("p", { class: "error", text: "That file is over 7 MB. Use the command in docs/importing.md for large files." })); return; }
+    impSaid.replaceChildren(el("p", { class: "muted", text: "Reading..." }));
+    try {
+      const out = await api("/api/desk/import", { source: impSource.value, content: await f.text(), ownAddresses: impOwn.value.split(",").map((x) => x.trim()).filter(Boolean), dryRun });
+      const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+      const counts = out.ok ? `${n(out.tickets, "ticket", "tickets")}, ${n(out.messages, "message", "messages")} and ${n(out.notes, "internal note", "internal notes")}` : "";
+      impSaid.replaceChildren(...[
+        el("div", { class: out.ok ? "notice ok" : "notice", text: !out.ok ? out.why : dryRun ? `This file has ${counts}. Nothing was written. Press Import to file them.`
+          : `Filed ${counts}, with ${n(out.customers, "new customer", "new customers")}. Already here from an earlier run: ${out.alreadyThere}. Nothing was sent to anyone.` }),
+        (out.problems || []).length > 0 && el("details", {}, el("summary", { text: `${n(out.problems.length, "thing", "things")} to know` }), el("ul", {}, out.problems.map((p) => el("li", { class: "small", text: p }))))].filter(Boolean));
+    } catch (e) { impSaid.replaceChildren(el("p", { class: "error", text: e.message })); }
+  };
+  const importCard = el("div", { class: "card wide" }, el("h3", { text: "Bring history in from another desk" }),
+    el("p", { class: "muted", text: "Old tickets come in as history: with their dates, who said what, internal notes and tags. Importing sends nothing, drafts nothing and alerts nobody. The same file can be run twice safely. Read docs/importing.md first." }),
+    el("div", { class: "row" }, impSource, impFile), el("label", {}, "", impOwn),
+    el("div", { class: "row" }, el("button", { text: "Look first (writes nothing)", onclick: () => impRun(true) }), el("button", { class: "primary", text: "Import", onclick: () => { if (confirm("File this history into the desk? It cannot be undone in one step.")) impRun(false); } })), impSaid);
+
   $("#setup").replaceChildren(
     el("h3", { text: "Website chat" }), el("p", { class: "muted", text: "Paste this before the closing body tag of your site. The chat answers from your live articles and hands off to a person when it does not know." }),
     el("pre", { class: "code", text: `<script src="${origin}/widget.js" data-chat-key="${me.chatKey}" async></script>` }),
@@ -740,6 +765,7 @@ async function loadSetup() {
     el("h3", { text: "Your order system, and what the desk may do in it" }), el("p", { class: "muted", text: "Every action is proposed in words first and runs only when a person approves it, once. See docs/actions.md for what your system must answer." }), sysBox,
     el("h3", { text: "Customer fields" }), fieldsBox,
     el("h3", { text: "Forms" }), el("p", { class: "muted", text: "Upload your own PDF form, then say once which fact goes in which blank. Filling a form never calls the AI." }), formsBox,
+    importCard,
     el("h3", { text: "Help page" }), el("p", { class: "muted", text: "A public page of your live articles, with search. Link to it from your site." }),
     el("p", {}, el("a", { href: `/help.html?key=${encodeURIComponent(me.chatKey)}`, target: "_blank", text: `${origin}/help.html?key=${me.chatKey}` })),
     el("h3", { text: "Your signature" }), sigBox,

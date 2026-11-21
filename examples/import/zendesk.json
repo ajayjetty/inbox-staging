@@ -1,0 +1,26 @@
+{
+  "about": "A made-up export in the shape of Zendesk's ticket, user and comment objects. No real person or company is in it.",
+  "users": [
+    { "id": 9001, "name": "Greta Lindqvist", "email": "greta.lindqvist@example.com", "phone": "+12025550181", "role": "end-user" },
+    { "id": 9002, "name": "Omar Haddad", "email": "omar.haddad@example.org", "role": "end-user" },
+    { "id": 9003, "name": "Callum (support)", "email": "callum@kettleworks.example", "role": "agent" },
+    { "id": 9004, "name": "No Address", "role": "end-user" }
+  ],
+  "tickets": [
+    { "id": 301, "subject": "Kettle arrived with a dented lid", "status": "solved", "priority": "normal", "requester_id": 9001, "assignee_id": 9003, "tags": ["damage", "Replacement Sent"], "created_at": "2027-03-02T09:14:00Z", "updated_at": "2027-03-04T16:40:00Z",
+      "comments": [
+        { "id": 1, "author_id": 9001, "public": true, "created_at": "2027-03-02T09:14:00Z", "body": "My kettle arrived today and the lid is dented. Order 55-1207. Can you replace it?" },
+        { "id": 2, "author_id": 9003, "public": false, "created_at": "2027-03-02T10:01:00Z", "body": "Checked the photo. Lid only. Sending a replacement lid, no return needed." },
+        { "id": 3, "author_id": 9003, "public": true, "created_at": "2027-03-02T10:05:00Z", "html_body": "<p>Hello Greta,</p><p>Sorry about that. A new lid is on its way and should reach you by <b>Friday</b>. Keep the kettle.</p>", "body": "Hello Greta,\n\nSorry about that. A new lid is on its way and should reach you by Friday. Keep the kettle." },
+        { "id": 4, "author_id": 9001, "public": true, "created_at": "2027-03-04T16:40:00Z", "body": "It arrived. Thank you!" }
+      ] },
+    { "id": 302, "subject": "Do you ship to Canada?", "status": "pending", "requester_id": 9002, "tags": [], "created_at": "2027-04-11T13:00:00Z", "description": "Hi, do you ship to Canada, and what does it cost?" },
+    { "id": 303, "subject": "Card on file", "status": "closed", "requester_id": 9002, "created_at": "2027-01-20T08:00:00Z" },
+    { "id": 304, "subject": "Walk-in question", "status": "open", "requester_id": 9004, "created_at": "2027-04-12T10:00:00Z", "description": "Asked at the counter whether the 1.7 litre kettle comes in red." }
+  ],
+  "comments": [
+    { "ticket_id": 302, "id": 10, "author_id": 9003, "public": true, "created_at": "2027-04-11T14:30:00Z", "body": "Hello Omar, yes we do. It is a flat 18 dollars. Shall I add it to an order for you?" },
+    { "ticket_id": 303, "id": 11, "author_id": 9002, "public": true, "created_at": "2027-01-20T08:00:00Z", "body": "Please update my card to 4242 4242 4242 4242, thanks." },
+    { "ticket_id": 303, "id": 12, "author_id": 9003, "public": true, "created_at": "2027-01-20T09:00:00Z", "body": "Hello Omar, please never send card numbers by email. Use the secure page in your account." }
+  ]
+}

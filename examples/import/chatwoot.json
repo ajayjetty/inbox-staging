@@ -1,0 +1,16 @@
+{
+  "about": "A made-up export in the shape of Chatwoot's conversation objects. No real person or company is in it.",
+  "conversations": [
+    { "id": 41, "inbox_id": 2, "status": "resolved", "created_at": 1804300000, "labels": ["delivery", "vip"],
+      "meta": { "sender": { "id": 5, "name": "Hana Sato", "email": "hana.sato@example.com", "phone_number": "+12025550182" } },
+      "messages": [
+        { "id": 1, "content": "Where is my parcel? It was due yesterday.", "message_type": 0, "private": false, "created_at": 1804300000, "sender": { "name": "Hana Sato", "type": "contact" } },
+        { "id": 2, "content": "Conversation was assigned to Rui", "message_type": 2, "private": false, "created_at": 1804300030 },
+        { "id": 3, "content": "Courier says it is at the depot. Ask them to redeliver.", "message_type": 1, "private": true, "created_at": 1804300300, "sender": { "name": "Rui", "type": "user" } },
+        { "id": 4, "content": "Hello Hana, it is at the local depot and will be delivered tomorrow before noon.", "message_type": 1, "private": false, "created_at": 1804300400, "sender": { "name": "Rui", "type": "user" } }
+      ] },
+    { "id": 42, "inbox_id": 3, "status": "open", "created_at": 1804400000, "labels": [],
+      "meta": { "sender": { "id": 6, "name": "Text only", "phone_number": "+12025550183" } },
+      "messages": [ { "id": 9, "content": "Can I change my delivery address?", "message_type": "incoming", "private": false, "created_at": 1804400000 } ] }
+  ]
+}

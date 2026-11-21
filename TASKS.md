@@ -195,10 +195,10 @@ Kinds: [code], [test], [docs], [example], [blog], [use case], [research].
 - [x] 160. [research] Study of an optional auto-send mode for chosen low-risk topics: risks, limits, what the test would be. Ships OFF; the owner decides. Proof: `docs/decisions/auto-send.md`.
 - [x] 161. [code] Chat script options: colours, position, greeting, languages, and a script-free link. Proof: manual walk.
 - [x] 162. [code] Identify a signed-in visitor to the chat safely (signed token). Proof: test that a forged token is refused.
-- [ ] 163. [code] Importer: a made-up export in the Zendesk shape. Proof: test.
-- [ ] 164. [code] Importer: a made-up export in the Intercom shape. Proof: test.
-- [ ] 165. [code] Importer: a made-up export in the Chatwoot shape. Proof: test.
-- [ ] 166. [code] Importer: mailbox file (mbox). Proof: test.
+- [x] 163. [code] Importer: a made-up export in the Zendesk shape. Proof: test.
+- [x] 164. [code] Importer: a made-up export in the Intercom shape. Proof: test.
+- [x] 165. [code] Importer: a made-up export in the Chatwoot shape. Proof: test.
+- [x] 166. [code] Importer: mailbox file (mbox). Proof: test.
 - [ ] 167. [code] A small client library for JavaScript. Proof: its own tests.
 - [ ] 168. [code] A tool server so other AI apps can read and draft in Inbox, with sending still held for a yes. Proof: test.
 - [ ] 169. [docs] Guide: "Build your own product on Inbox". Proof: file.

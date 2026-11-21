@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   customer_id int REFERENCES customers(id),
   visitor_name text, visitor_email text, visitor_phone text,
   verified_identity jsonb,
+  imported_from text,
   subject text,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','waiting_us','waiting_customer','solved','closed')),
   assigned_to int REFERENCES users(id),

@@ -1,0 +1,19 @@
+{
+  "about": "A made-up export in the shape of Intercom's conversation objects. No real person or company is in it.",
+  "conversations": [
+    { "type": "conversation", "id": "7711", "created_at": 1804060800, "updated_at": 1804064400, "state": "closed", "open": false,
+      "source": { "type": "conversation", "subject": "", "body": "<p>Hi, I was charged twice for my plan this month.</p>", "author": { "type": "user", "id": "u1", "name": "Bea Novak", "email": "bea.novak@example.com" } },
+      "tags": { "type": "tag.list", "tags": [{ "id": "1", "name": "Billing" }] },
+      "conversation_parts": { "type": "conversation_part.list", "conversation_parts": [
+        { "id": "p1", "part_type": "assignment", "body": null, "created_at": 1804060860, "author": { "type": "bot", "id": "b1", "name": "Operator" } },
+        { "id": "p2", "part_type": "note", "body": "<p>Second charge was a retry. Refund raised.</p>", "created_at": 1804061400, "author": { "type": "admin", "id": "a1", "name": "Tess" } },
+        { "id": "p3", "part_type": "comment", "body": "<p>Hello Bea, you are right. I have refunded the second charge. It takes <i>3 to 5 working days</i> to show.</p>", "created_at": 1804061460, "author": { "type": "admin", "id": "a1", "name": "Tess" } },
+        { "id": "p4", "part_type": "comment", "body": "<p>Great, thanks</p>", "created_at": 1804064400, "author": { "type": "user", "id": "u1", "name": "Bea Novak", "email": "bea.novak@example.com" } },
+        { "id": "p5", "part_type": "close", "body": null, "created_at": 1804064460, "author": { "type": "admin", "id": "a1", "name": "Tess" } }
+      ] } },
+    { "type": "conversation", "id": "7712", "created_at": 1804150000, "updated_at": 1804150000, "state": "open", "open": true,
+      "source": { "type": "email", "subject": "<p>Export my data</p>", "body": "<p>How do I export my projects?</p>", "author": { "type": "lead", "id": "l9", "name": "", "email": "sol.ibarra@example.net" } },
+      "tags": { "tags": [] }, "conversation_parts": { "conversation_parts": [] } },
+    { "type": "conversation", "id": "7713", "created_at": 1804160000, "state": "closed", "source": { "body": "", "author": { "type": "user", "id": "u3" } }, "conversation_parts": { "conversation_parts": [] } }
+  ]
+}
