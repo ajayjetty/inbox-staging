@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { dropTestDb } from "./helper";
 
 process.env.INBOX_SECRET = "test-secret";
 const OLD = readFileSync("tests/fixtures/schema-first-commit.sql", "utf8");
@@ -142,7 +143,7 @@ describe("building a new database and upgrading an old one (task 175)", () => {
       expect((await old.query(`SELECT 1 FROM conversations`)).rows.length).toBe(1);
       await old.query("ROLLBACK");
       expect((await old.query(`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`)).rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
-    } finally { await old.end(); await fresh.end(); for (const n of names) await onAdmin(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`); }
+    } finally { await old.end(); await fresh.end(); for (const n of names) await dropTestDb(onAdmin, n); }
   });
 
   it("a step that fails changes nothing, and the next start tries it again", async () => {

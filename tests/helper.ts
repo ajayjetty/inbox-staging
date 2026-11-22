@@ -12,6 +12,17 @@ delete process.env.INBOX_LIVE_SEND;
 
 export type Booted = Awaited<ReturnType<typeof boot>>;
 
+/**
+ * Drop a test database on a server. Postgres's own autovacuum may be working in it, and an ordinary role may not end
+ * that process, so the drop is tried again for a few seconds before it is reported.
+ */
+export async function dropTestDb(run: (sql: string) => Promise<unknown>, name: string): Promise<void> {
+  for (let i = 0; ; i++) {
+    try { await run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); return; }
+    catch (e) { if ((e as { code?: string }).code !== "42501" || i >= 25) throw e; await new Promise((r) => setTimeout(r, 400)); }
+  }
+}
+
 export async function boot() {
   const { openDb, withAccount, sys } = await import("../src/server/db");
   const { buildApp } = await import("../src/server/app");
@@ -29,7 +40,7 @@ export async function boot() {
     await run(`CREATE DATABASE ${name}`);
     const own = new URL(admin.href); own.pathname = `/${name}`;
     process.env.DATABASE_URL = own.href;
-    dropServerDb = async () => { await (await import("../src/server/db")).closeDb(); await run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); };
+    dropServerDb = async () => { await (await import("../src/server/db")).closeDb(); await dropTestDb(run, name); };
   }
   await openDb("");
   if (process.env.INBOX_TEST_DATABASE_URL && (await import("../src/server/db")).databaseKind() !== "server") throw new Error("The tests were told to use a Postgres server but are not on one.");

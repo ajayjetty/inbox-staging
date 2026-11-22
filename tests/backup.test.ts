@@ -4,7 +4,7 @@ import { createReadStream, mkdtempSync, rmSync, statSync, writeFileSync, readFil
 import { gunzipSync, gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { boot, type Booted } from "./helper";
+import { boot, dropTestDb, type Booted } from "./helper";
 
 let t: Booted;
 const dir = mkdtempSync(path.join(tmpdir(), "inbox-backup-"));
@@ -54,7 +54,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await t.stop().catch(() => undefined);
-  if (onServer) { const { closeDb } = await import("../src/server/db"); await closeDb(); const pg = (await import("pg")).default; const c = new pg.Client({ connectionString: process.env.INBOX_TEST_DATABASE_URL }); await c.connect(); for (const n of made) await c.query(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`); await c.end(); }
+  if (onServer) { const { closeDb } = await import("../src/server/db"); await closeDb(); const pg = (await import("pg")).default; const c = new pg.Client({ connectionString: process.env.INBOX_TEST_DATABASE_URL }); await c.connect(); for (const n of made) await dropTestDb((s) => c.query(s), n); await c.end(); }
   rmSync(dir, { recursive: true, force: true });
 });
 
