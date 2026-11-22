@@ -1,0 +1,21 @@
+# The default rules, plus one reviewed exception.
+# Each value below was read in the test that uses it and is invented test data.
+# A finding is skipped only when it is in a test file AND its line holds one of these exact values.
+# A new value is not covered, so it fails the scan until someone reviews it.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Reviewed made-up values in tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/[a-z-]+\.test\.ts$''']
+regexTarget = "line"
+regexes = [
+  '''"fernhill-visitor-0001"''',
+  '''"QUILL-PRIVATE-4409"''',
+  '''"demo-harbor-bikes"''',
+  '''visitor-handoff-0002''',
+  '''"no-such-key-here"''',
+  '''"visitor-x-12345(678)?"''',
+]

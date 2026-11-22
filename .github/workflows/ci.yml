@@ -37,7 +37,7 @@ jobs:
           V=8.30.1; F=gitleaks_${V}_linux_x64.tar.gz
           curl -fsSLO https://github.com/gitleaks/gitleaks/releases/download/v$V/$F
           curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v$V/gitleaks_${V}_checksums.txt | grep " $F$" | sha256sum -c -
-          tar xzf $F gitleaks && ./gitleaks detect --no-banner --redact --verbose
+          tar xzf $F gitleaks && ./gitleaks detect --no-banner --redact --verbose --config .gitleaks.toml
       - name: Quick start from this checkout, then an accessibility check of every main screen
         run: |
           # Installed here only, not in the project: axe-core is MPL-2.0 and is a test tool that never ships.
