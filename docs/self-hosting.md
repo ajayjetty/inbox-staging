@@ -13,7 +13,7 @@ Three ways to run it for real, from the least to the most moving parts. Pick one
 | A database | The built-in one (`INBOX_DATA_DIR=/a/folder`), or a Postgres server (`DATABASE_URL=...`) | Use a Postgres server for more than a few people: on one laptop it measured about ten times faster (`docs/perf/README.md`) |
 | A proxy with a certificate | Inbox speaks plain HTTP on one port. Something in front must hold the certificate | Tell Inbox how many proxies stand in front with `INBOX_TRUST_PROXY` (usually `1`), or every caller looks like the proxy and the limits stop working. Never set it higher than the truth |
 | A first account | `scripts/new-account.mts` | It prints a first password once. Nothing is emailed |
-| A backup you have tried restoring | `scripts/backup.mts`, `scripts/restore.mts` | From your own timer. See `docs/upgrading.md` |
+| A backup you have tried restoring | `scripts/backup.mts`, `scripts/restore.mts` | From your own timer. See `UPGRADING.md` |
 
 Real sending is **off** until you set `INBOX_LIVE_SEND=yes` and add mail or text keys. Until then approved replies are held in the catcher and nothing leaves. Leave it that way for your first days.
 
@@ -119,7 +119,7 @@ Check before you choose a host: does its managed Postgres let your database role
 - `GET /health` for the host's health check. `GET /metrics` for a monitoring tool, only with `INBOX_METRICS_TOKEN` set.
 - Logs never carry addresses, phone numbers or message text. With `INBOX_LOG=json` each line is one JSON object.
 - Background work (timers, replies set for later, mailbox checks, retention, large imports) is a queue in the database. More than one server process can share it, though that was tested inside one test process, not with real separate processes.
-- Upgrades: `docs/upgrading.md`. Many businesses on one install: `docs/many-accounts.md`. What is and is not protected: `docs/security/review.md` and `docs/privacy.md`.
+- Upgrades: `UPGRADING.md`. Many businesses on one install: `docs/many-accounts.md`. What is and is not protected: `docs/security/review.md` and `docs/privacy.md`.
 
 ## Running the tests against your own Postgres
 

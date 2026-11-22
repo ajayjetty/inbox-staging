@@ -92,7 +92,7 @@
           "Self-hosting"
         ],
         [
-          "docs/upgrading.md",
+          "UPGRADING.md",
           "Upgrading, backups and moving databases"
         ],
         [

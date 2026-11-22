@@ -20,7 +20,7 @@
     "docs": "tsx scripts/build-docs.mts",
     "licences": "node scripts/check-licences.mjs",
     "check-tasks": "node scripts/check-tasks.mjs",
-    "quality": "node scripts/check-no-word-decisions.mjs && node scripts/check-rules.mjs && node scripts/check-silent-catches.mjs && node scripts/check-settings.mjs && node scripts/check-links.mjs && node scripts/check-tasks.mjs && node scripts/check-licences.mjs --check && node scripts/scan-names.mjs"
+    "quality": "node scripts/check-no-word-decisions.mjs && node scripts/check-rules.mjs && node scripts/check-silent-catches.mjs && node scripts/check-settings.mjs && node scripts/check-claims.mjs && node scripts/check-links.mjs && node scripts/check-tasks.mjs && node scripts/check-licences.mjs --check && node scripts/scan-names.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",

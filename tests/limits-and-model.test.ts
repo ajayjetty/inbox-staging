@@ -47,11 +47,12 @@ describe("limits on public addresses", () => {
     process.env.INBOX_LIMIT_CHAT_PER_10_MIN = "1";
     try {
       t.limiters.chat.reset();
+      await new Promise((r) => setTimeout(r, 250)); // a warning from an earlier test is written after its answer
       const before = (await t.rowsA(`SELECT 1 FROM alerts WHERE kind = 'limit_reached'`)).length;
       const ask = () => t.pub("/api/public/chat", { key: t.DEMO.a.chatKey, visitorKey: "limit-warning-visitor-01", message: "What are your opening hours?" });
       expect((await ask()).status).toBe(200);
       expect((await ask()).status).toBe(429);
-      await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 250));
       const rows = await t.rowsA<{ body: string }>(`SELECT body FROM alerts WHERE kind = 'limit_reached' ORDER BY id`);
       expect(rows.length).toBe(before + 1);
       expect(rows.at(-1)!.body).toMatch(/reached the limit on website chat/);

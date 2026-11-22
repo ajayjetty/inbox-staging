@@ -24,7 +24,7 @@ Millrace Allotments (invented) has 140 plot holders and six committee volunteers
 
 The software is free. What is not: somewhere to run it and someone to look after that. For a group this size the built-in database is enough (`docs/perf/README.md` has what was measured). With no model key the stand-in answers by repeating the article it found, which is often all a group needs; a real model is paid by use to its provider, and nothing is sent to one unless a key is set.
 
-Be honest about the person: someone has to start it, back it up and upgrade it (`docs/self-hosting.md`, `docs/upgrading.md`). If no volunteer wants that, this is not the answer yet. There is no hosted version.
+Be honest about the person: someone has to start it, back it up and upgrade it (`docs/self-hosting.md`, `UPGRADING.md`). If no volunteer wants that, this is not the answer yet. There is no hosted version.
 
 ## What members should be told
 
