@@ -509,14 +509,14 @@ async function showCustomer(id) {
       } }),
       el("a", { href: `/api/desk/customers/${id}/export`, download: `customer-${id}.json`, text: T("Download everything held about this person") }),
       el("button", { class: "danger", text: T("Delete this person"), onclick: async () => {
-        const word = await askText("This deletes every conversation, message, note, file and record about this person. It cannot be undone.\n\nIf they had asked not to be contacted, a one-way mark of that is kept so the request still holds.\n\nType delete to go ahead:");
+        const word = await askText("This hides every conversation, message, note, file and record about this person at once, and deletes them for good after the hold (30 days unless changed). It can be undone only during the hold.\n\nIf they had asked not to be contacted, a one-way mark of that is kept so the request still holds.\n\nType delete to go ahead:");
         if (word !== "delete") return;
         try {
           const out = await api(`/api/desk/customers/${id}/erase`, { confirm: "delete" });
           if (!out.ok) return say(out.why);
           await loadCustomers();
           const d = out.receipt.deleted;
-          $("#customer-page").replaceChildren(el("div", { class: "notice ok" }, el("strong", { text: T("Deleted. ") }), `Receipt: ${d.conversations || 0} conversations, ${d.messages || 0} messages, ${d.notes || 0} notes, ${d.attachments || 0} files, ${d.consents || 0} agreement records, at ${when(out.receipt.deletedAt)} by ${out.receipt.deletedBy}. Kept: ${out.receipt.kept}`));
+          $("#customer-page").replaceChildren(el("div", { class: "notice ok" }, el("strong", { text: T("Deleted. ") }), `Receipt: ${d.conversations || 0} conversations, ${d.messages || 0} messages, ${d.notes || 0} notes, ${d.attachments || 0} files, ${d.consents || 0} agreement records, at ${when(out.receipt.deletedAt)} by ${out.receipt.deletedBy}. Hidden now, deleted for good on ${when(out.receipt.purgeAfter)}; an admin can undo it until then. Kept: ${out.receipt.kept}`));
         } catch (e) { say(e.message); }
       } }),
       lastMerge && el("button", { text: T("Undo the last merge"), onclick: async () => { const out = await api(`/api/desk/merges/${lastMerge}/undo`, {}); if (!out.ok) say(out.why); lastMerge = null; await showCustomer(id); } }))));

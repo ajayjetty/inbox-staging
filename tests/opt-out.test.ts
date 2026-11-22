@@ -11,7 +11,7 @@ afterAll(async () => { (await import("../src/server/carriers")).setCarrierForTes
 
 describe("opt-outs are respected", () => {
   it("knows the stop words and plain-language requests, and does not mistake ordinary messages for them", async () => {
-    const { isOptOutRequest } = await import("../src/server/optOuts");
+    const { isOptOutRequest } = await import("../src/server/standInReader");
     for (const yes of ["STOP", "stop.", " Unsubscribe ", "quit", "END", "cancel", "revoke", "opt out", "OPT-OUT", "Please stop texting me", "stop messaging me!!", "don't text me again", "do not contact me", "take me off your list", "remove my number", "Unsubscribe me please", "no more texts", "leave me alone", "I want to opt out"])
       expect(isOptOutRequest(yes), yes).toBe(true);
     for (const no of ["Where does the bus stop near your shop?", "Can I cancel my service booking for Friday?", "What time does the sale end?", "I quit smoking and took up cycling", "Please remove the old tyre and fit a new one", "Hello", ""])

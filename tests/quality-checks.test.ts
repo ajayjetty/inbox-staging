@@ -42,8 +42,6 @@ describe("QUALITY.md B5: a failure is never shown as an empty result", () => {
   it("the server's own code: every such place is on the reviewed list, and the one known bad one keeps the check failing", () => {
     const out = checkSilentCatches();
     expect(findSilentCatches().length).toBe(out.hits);
-    // Exactly one problem is expected today: the time zone default in hours.ts, which is not fixed. When it is fixed,
-    // take it off the list and change this to an empty list.
-    expect(out.problems).toEqual(['hours.ts "catch { return "UTC"; }" is on the list as not acceptable and is not fixed yet']);
+    expect(out.problems).toEqual([]);
   });
 });

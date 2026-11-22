@@ -30,11 +30,6 @@
     "why": "Metrics: a database that does not answer is reported as inbox_database_ok 0, not hidden; tested."
   },
   {
-    "file": "hours.ts",
-    "has": "catch { return \"UTC\"; }",
-    "why": "NOT ACCEPTABLE, kept visible here until fixed: an invalid time zone silently becomes UTC, on read and on save. It belongs to V2 (hours) and is listed in QUALITY-AUDIT.md."
-  },
-  {
     "file": "importers.ts",
     "has": "The file is not valid JSON",
     "why": "A file that is not JSON comes back as a stated problem the screen shows; tested."
@@ -98,5 +93,10 @@
     "file": "sso.ts",
     "has": "The sign-in system could not be reached",
     "why": "Returned as a stated failure to the person signing in. The underlying error is not logged: to improve."
+  },
+  {
+    "file": "reader.ts",
+    "has": "catch { return failed; }",
+    "why": "A model reply that is not JSON is a failed reading: the message goes to a person with a note and the AI does nothing. Tested."
   }
 ]

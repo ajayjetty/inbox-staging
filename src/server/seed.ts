@@ -43,6 +43,8 @@ export async function seedDemo(): Promise<{ accountA: number; accountB: number }
     "Thanks, looking into it", "Hi {{first_name}},\n\nThanks for getting in touch. I am looking into this now and will come back to you today. Your reference is ticket {{ticket_number}}.\n\n{{agent_name}}, {{business_name}}",
     "Ready to collect", "Hi {{first_name}},\n\nYour bike is ready to collect. We are open Tuesday to Saturday, 10am to 6pm.\n\n{{agent_name}}, {{business_name}}"]));
   const [a, b] = ids;
+  // The demo turns auto-answers on, as a business may, to show the chat. A new account starts with them off.
+  await sys((q) => q.query(`UPDATE accounts SET web_chat_mode = 'answer' WHERE id = ANY($1::int[])`, [ids]));
   for (const art of ARTICLES_A) await saveArticle(a, art);
   for (const art of ARTICLES_B) await saveArticle(b, art);
   // The shop's own words: its articles say "item", its customers say what the item is.

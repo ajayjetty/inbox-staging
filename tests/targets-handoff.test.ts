@@ -134,7 +134,7 @@ describe("hand-off from the AI to a person (task 66)", () => {
 
 describe("when the AI steps back (task 67)", () => {
   it("knows an upset customer from an ordinary one", async () => {
-    const { isUpset } = await import("../src/server/handoff");
+    const { isUpset } = await import("../src/server/standInReader");
     for (const yes of ["This is ridiculous.", "Worst service I have ever had", "I am really angry about this", "I'm so fed up with waiting", "I want to make a formal complaint", "this is a joke", "You are a scam", "I will be talking to my lawyer", "WHERE IS MY ORDER I HAVE WAITED TWO WEEKS", "Answer me!!!", "Totally unacceptable", "never buying from you again"])
       expect(isUpset(yes), yes).toBe(true);
     for (const no of ["What are your opening hours?", "My tyre went flat, how terrible is the damage likely to be?", "Do you sell the Awful Annie kids bike?", "OK", "I LOVE it", "Thanks!!", "Is the worst of the winter sale over?", "Can I complain about nothing? Just kidding, when do you open"])

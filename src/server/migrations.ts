@@ -172,6 +172,43 @@ async function synonymsColumn(db: Raw): Promise<void> {
   await db.exec(`ALTER TABLE account_settings ADD COLUMN synonyms jsonb NOT NULL DEFAULT '[]'::jsonb`);
 }
 
+/**
+ * Step 7, the owner's ruling R4: a new account's website chat waits for a person. Answering by itself is a choice a
+ * business makes. An existing account keeps the mode it has: changing how a live desk behaves is its owner's call.
+ */
+async function chatWaitsByDefault(db: Raw): Promise<void> {
+  await db.exec(`ALTER TABLE accounts ALTER COLUMN web_chat_mode SET DEFAULT 'draft'`);
+}
+
+/** Tables whose rows are hidden from the app the moment a person is erased. The row rule is in db.ts. */
+export const HIDDEN_ON_ERASE = ["customers", "conversations", "messages", "drafts", "notes", "attachments", "conversation_tags", "action_runs", "routing_log", "email_ids", "answer_reviews", "alerts", "reply_claims", "consents", "outbox"] as const;
+
+/**
+ * Step 8, the owner's ruling R2: erasing a person first marks and hides them; the rows are purged after a hold the
+ * operator can see. This is the written exception to "never wipe rows": a person's right to be erased needs a real purge.
+ */
+async function eraseWithHold(db: Raw): Promise<void> {
+  for (const t of HIDDEN_ON_ERASE) await db.exec(`ALTER TABLE ${t} ADD COLUMN erased_at timestamptz`);
+  await db.exec(`
+    ALTER TABLE customers ADD COLUMN erased_snapshot jsonb;
+    ALTER TABLE conversations ADD COLUMN erased_key text;
+    ALTER TABLE account_settings ADD COLUMN erase_hold_days int NOT NULL DEFAULT 30 CHECK (erase_hold_days BETWEEN 1 AND 365);
+    CREATE TABLE erasures (
+      id serial PRIMARY KEY,
+      account_id int NOT NULL REFERENCES accounts(id),
+      customer_ids int[] NOT NULL,
+      conversation_ids int[] NOT NULL,
+      addresses text[] NOT NULL,
+      erased_by int NOT NULL REFERENCES users(id),
+      erased_at timestamptz NOT NULL DEFAULT now(),
+      purge_after timestamptz NOT NULL,
+      state text NOT NULL DEFAULT 'hidden' CHECK (state IN ('hidden','restored','purged')),
+      settled_at timestamptz
+    );
+    CREATE INDEX erasures_due ON erasures (purge_after) WHERE state = 'hidden';
+  `);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
@@ -179,6 +216,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 4, name: "indexes for looking things up by conversation, found wanting by the first load test", up: lookupIndexes },
   { version: 5, name: "an end date on API keys", up: keyExpiry },
   { version: 6, name: "an account's own word list for search", up: synonymsColumn },
+  { version: 7, name: "website chat waits for a person unless the business turns answers on", up: chatWaitsByDefault },
+  { version: 8, name: "erasing a person hides them first and purges after a set hold", up: eraseWithHold },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 

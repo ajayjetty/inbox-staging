@@ -5,7 +5,7 @@
  * None of this makes an install compliant with any law by itself. See docs/privacy.md for what it does and does not do.
  */
 import crypto from "node:crypto";
-import { withAccount, type Q } from "./db";
+import { sys, withAccount, type Q } from "./db";
 import { auditIn, blankAuditRows } from "./audit";
 import { ENV } from "./env";
 import { phoneKey } from "./phone";
@@ -51,9 +51,14 @@ const addressHash = (accountId: number, channel: string, address: string): strin
  * A one-way mark that an address asked not to be contacted. It outlives the deletion of the person's data: the
  * address itself is gone, but if it ever turns up again it still cannot be written to.
  */
-export async function suppress(q: Q, accountId: number, channel: "email" | "text", address: string): Promise<void> {
-  const key = channel === "email" ? address.trim().toLowerCase() : phoneKey(address);
+export async function suppress(q: Q, accountId: number, channel: string, address: string): Promise<void> {
+  const key = suppressKey(channel, address);
   if (key) await q.query(`INSERT INTO suppressions (account_id, channel, address_hash) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [accountId, channel, addressHash(accountId, channel, key)]);
+}
+const suppressKey = (channel: string, address: string): string => (channel === "text" ? phoneKey(address) : String(address ?? "").trim().toLowerCase());
+/** For a plug-in channel: has this address a mark from an erased person who had asked to stop? */
+export async function isSuppressed(q: Q, accountId: number, channel: string, address: string): Promise<boolean> {
+  return (await q.query(`SELECT 1 FROM suppressions WHERE channel = $1 AND address_hash = $2`, [channel, addressHash(accountId, channel, suppressKey(channel, address))])).rows.length > 0;
 }
 export async function suppressed(q: Q, accountId: number): Promise<{ hasEmail(v: unknown): boolean; hasLine(v: unknown): boolean }> {
   const rows = (await q.query<{ channel: string; address_hash: string }>(`SELECT channel, address_hash FROM suppressions`)).rows;
@@ -135,33 +140,88 @@ export async function exportPerson(staff: Staff, customerId: number): Promise<Re
 }
 
 /**
- * Delete everything held about one person, in every table, and say what was deleted. One thing is kept on purpose:
- * if they had asked not to be contacted, a one-way mark of that address stays, so the request survives the deletion.
+ * Erase one person, in two steps (the owner's ruling, and the written exception to "never wipe rows").
+ *
+ * Step one, here: every row about them is marked. From that moment the database itself hides those rows from the
+ * application on every read path. Their address is taken off the customer and conversation rows, so if they write
+ * again they are a new customer. Step two, `purgeErased`: after the account's hold, the rows are deleted for good.
+ * During the hold an admin can see the erasure and undo it.
+ *
+ * If they had asked not to be contacted, a one-way mark of that address is made now and outlives the purge.
  */
-export async function erasePerson(staff: Staff, customerId: number): Promise<{ ok: boolean; why?: string; receipt?: Record<string, unknown> }> {
-  return withAccount(staff.accountId, async (q) => {
+export async function erasePerson(staff: Staff, customerId: number, now = new Date()): Promise<{ ok: boolean; why?: string; receipt?: Record<string, unknown> }> {
+  // Read through the wall, so a customer of another account is simply not found.
+  const seen = await withAccount(staff.accountId, async (q) => {
     const p = await personRows(q, customerId);
-    if (!p) return { ok: false, why: "There is no such customer." };
-    if (p.c.merged_into) return { ok: false, why: "This customer was merged into another. Delete that one instead." };
+    if (!p) return { why: "There is no such customer." };
+    if (p.c.merged_into) return { why: "This customer was merged into another. Delete that one instead." };
     let kept = 0;
     for (const x of p.all) {
       if (x.opt_out_email && x.email) { await suppress(q, staff.accountId, "email", x.email); kept++; }
       if (x.opt_out_text && x.phone) { await suppress(q, staff.accountId, "text", x.phone); kept++; }
     }
-    const out = await deleteConversations(q, p.conversations.map((c) => c.id));
-    const addresses = [...p.emails, ...p.phones], counts = out.counts;
-    const del = async (name: string, sql: string, params: unknown[]) => { counts[name] = (await q.query(`${sql} RETURNING id`, params)).rows.length; };
-    await del("consents", `DELETE FROM consents WHERE address = ANY($1::text[])`, [addresses]);
-    await del("channel_optouts", `DELETE FROM channel_optouts WHERE address = ANY($1::text[])`, [addresses]);
-    await del("outbox", `DELETE FROM outbox WHERE lower(recipient) = ANY($1::text[]) OR EXISTS (SELECT 1 FROM unnest(coalesce(cc, '{}')) x WHERE lower(x) = ANY($1::text[]))`, [addresses.map((a) => a.toLowerCase())]);
-    await del("sent_messages", `DELETE FROM sent_messages WHERE lower(recipient) = ANY($1::text[])`, [addresses.map((a) => a.toLowerCase())]);
-    await q.query(`DELETE FROM merges WHERE kind = 'customer' AND (from_id = ANY($1::int[]) OR into_id = ANY($1::int[]))`, [p.all.map((x) => x.id)]);
-    await q.query(`UPDATE customers SET merged_into = NULL WHERE merged_into = $1`, [customerId]);
-    await del("customers", `DELETE FROM customers WHERE id = ANY($1::int[])`, [p.all.map((x) => x.id)]);
-    const receipt = { deletedAt: new Date().toISOString(), deletedBy: staff.name, customer: customerId, deleted: counts, auditRowsBlanked: out.auditRows.length,
-      kept: kept ? `${kept} one-way mark${kept === 1 ? "" : "s"} that an address asked not to be contacted. The address itself cannot be read back from it.` : "nothing" };
-    // The receipt names no name, address or number: only counts and the ids of the audit rows that were blanked.
-    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "person_deleted", null, { customerId, deleted: counts, keptMarks: kept, auditRows: out.auditRows });
-    return { ok: true, receipt };
+    // Someone who stopped on a plug-in channel keeps that stop too.
+    const handles = p.conversations.filter((c) => !["email", "text", "web"].includes(c.channel)).map((c) => ({ channel: c.channel as string, address: c.visitor_key as string }));
+    for (const h of handles) if ((await q.query(`DELETE FROM channel_optouts WHERE channel = $1 AND address = $2 RETURNING id`, [h.channel, h.address])).rows.length) { await suppress(q, staff.accountId, h.channel, h.address); kept++; }
+    const hold = (await q.query<{ erase_hold_days: number }>(`SELECT erase_hold_days FROM account_settings LIMIT 1`)).rows[0]?.erase_hold_days ?? 30;
+    return { kept, hold, customers: p.all.map((x) => x.id as number), conversations: p.conversations.map((c) => c.id as number), addresses: [...p.emails, ...p.phones, ...handles.map((h) => h.address)].map((a) => a.toLowerCase()) };
   });
+  if ("why" in seen) return { ok: false, why: seen.why };
+  const purgeAfter = new Date(now.getTime() + seen.hold * 86400_000);
+  const counts = await sys(async (q) => {
+    const account = staff.accountId, ids = seen.conversations, counts: Record<string, number> = {};
+    for (const t of TICKET_TABLES) counts[t] = (await q.query(`UPDATE ${t} SET erased_at = $1 WHERE account_id = $2 AND conversation_id = ANY($3::int[]) RETURNING id`, [now, account, ids])).rows.length;
+    counts.conversations = (await q.query(`UPDATE conversations SET erased_at = $1, erased_key = visitor_key, visitor_key = 'erased-' || id WHERE account_id = $2 AND id = ANY($3::int[]) RETURNING id`, [now, account, ids])).rows.length;
+    counts.consents = (await q.query(`UPDATE consents SET erased_at = $1 WHERE account_id = $2 AND lower(address) = ANY($3::text[]) RETURNING id`, [now, account, seen.addresses])).rows.length;
+    counts.outbox = (await q.query(`UPDATE outbox SET erased_at = $1 WHERE account_id = $2 AND (lower(recipient) = ANY($3::text[]) OR EXISTS (SELECT 1 FROM unnest(coalesce(cc, '{}')) x WHERE lower(x) = ANY($3::text[]))) RETURNING id`, [now, account, seen.addresses])).rows.length;
+    counts.customers = (await q.query(`UPDATE customers SET erased_at = $1, erased_snapshot = jsonb_build_object('email', email, 'phone', phone), email = NULL, phone = NULL WHERE account_id = $2 AND id = ANY($3::int[]) RETURNING id`, [now, account, seen.customers])).rows.length;
+    await q.query(`INSERT INTO erasures (account_id, customer_ids, conversation_ids, addresses, erased_by, erased_at, purge_after) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [account, seen.customers, ids, seen.addresses, staff.userId, now, purgeAfter]);
+    await auditIn(q, account, { kind: "person", userId: staff.userId }, "person_erased", null, { customerId, hidden: counts, keptMarks: seen.kept, purgeAfter: purgeAfter.toISOString() });
+    return counts;
+  });
+  // The receipt names no name, address or number.
+  return { ok: true, receipt: { deletedAt: now.toISOString(), deletedBy: staff.name, customer: customerId, deleted: counts, purgeAfter: purgeAfter.toISOString(),
+    kept: seen.kept ? `${seen.kept} one-way mark${seen.kept === 1 ? "" : "s"} that an address asked not to be contacted. The address itself cannot be read back from it.` : "nothing" } };
+}
+
+/** Step two: delete for good whatever has passed its hold. Run by the background queue, and safe to run again. */
+export async function purgeErased(now = new Date()): Promise<{ purged: number }> {
+  const due = (await sys((q) => q.query<{ id: number; account_id: number; customer_ids: number[]; conversation_ids: number[]; addresses: string[] }>(`SELECT id, account_id, customer_ids, conversation_ids, addresses FROM erasures WHERE state = 'hidden' AND purge_after <= $1 ORDER BY id`, [now]))).rows;
+  for (const e of due) await sys(async (q) => {
+    if (!(await q.query(`UPDATE erasures SET state = 'purged', settled_at = $2, addresses = '{}' WHERE id = $1 AND state = 'hidden' RETURNING id`, [e.id, now])).rows.length) return;
+    const out = await deleteConversations(q, e.conversation_ids), counts = out.counts;
+    const del = async (name: string, sql: string, params: unknown[]) => { counts[name] = (await q.query(`${sql} RETURNING id`, params)).rows.length; };
+    await del("consents", `DELETE FROM consents WHERE account_id = $1 AND erased_at IS NOT NULL AND lower(address) = ANY($2::text[])`, [e.account_id, e.addresses]);
+    await del("outbox", `DELETE FROM outbox WHERE account_id = $1 AND erased_at IS NOT NULL AND (lower(recipient) = ANY($2::text[]) OR EXISTS (SELECT 1 FROM unnest(coalesce(cc, '{}')) x WHERE lower(x) = ANY($2::text[])))`, [e.account_id, e.addresses]);
+    await del("sent_messages", `DELETE FROM sent_messages WHERE account_id = $1 AND lower(recipient) = ANY($2::text[])`, [e.account_id, e.addresses]);
+    await q.query(`DELETE FROM merges WHERE account_id = $1 AND kind = 'customer' AND (from_id = ANY($2::int[]) OR into_id = ANY($2::int[]))`, [e.account_id, e.customer_ids]);
+    await q.query(`UPDATE customers SET merged_into = NULL WHERE account_id = $1 AND id = ANY($2::int[])`, [e.account_id, e.customer_ids]);
+    await del("customers", `DELETE FROM customers WHERE account_id = $1 AND id = ANY($2::int[]) AND erased_at IS NOT NULL`, [e.account_id, e.customer_ids]);
+    await auditIn(q, e.account_id, { kind: "system" }, "person_purged", null, { erasure: e.id, deleted: counts, auditRows: out.auditRows });
+  });
+  return { purged: due.length };
+}
+
+/** During the hold, an admin can take an erasure back. It is refused if the same address has since come back as a new customer. */
+export async function restoreErased(staff: Staff, erasureId: number): Promise<{ ok: boolean; why?: string }> {
+  return sys(async (q) => {
+    const e = (await q.query<{ id: number; customer_ids: number[]; conversation_ids: number[]; addresses: string[] }>(`SELECT * FROM erasures WHERE id = $1 AND account_id = $2 AND state = 'hidden' FOR UPDATE`, [erasureId, staff.accountId])).rows[0];
+    if (!e) return { ok: false, why: "There is no erasure to undo. It may already be purged or undone." };
+    const clash = (await q.query(`SELECT 1 FROM customers c WHERE c.account_id = $1 AND c.erased_at IS NULL AND (lower(c.email) = ANY($2::text[]) OR lower(c.phone) = ANY($2::text[])) LIMIT 1`, [staff.accountId, e.addresses])).rows.length
+      + (await q.query(`SELECT 1 FROM conversations a JOIN conversations b ON b.account_id = a.account_id AND b.channel = a.channel AND b.visitor_key = a.erased_key WHERE a.account_id = $1 AND a.id = ANY($2::int[]) LIMIT 1`, [staff.accountId, e.conversation_ids])).rows.length;
+    if (clash) return { ok: false, why: "This person has written in again since, as a new customer. Merge by hand, or let the erasure run." };
+    for (const t of TICKET_TABLES) await q.query(`UPDATE ${t} SET erased_at = NULL WHERE account_id = $1 AND conversation_id = ANY($2::int[])`, [staff.accountId, e.conversation_ids]);
+    await q.query(`UPDATE conversations SET erased_at = NULL, visitor_key = erased_key, erased_key = NULL WHERE account_id = $1 AND id = ANY($2::int[])`, [staff.accountId, e.conversation_ids]);
+    await q.query(`UPDATE consents SET erased_at = NULL WHERE account_id = $1 AND lower(address) = ANY($2::text[])`, [staff.accountId, e.addresses]);
+    await q.query(`UPDATE outbox SET erased_at = NULL WHERE account_id = $1 AND erased_at IS NOT NULL AND (lower(recipient) = ANY($2::text[]) OR EXISTS (SELECT 1 FROM unnest(coalesce(cc, '{}')) x WHERE lower(x) = ANY($2::text[])))`, [staff.accountId, e.addresses]);
+    await q.query(`UPDATE customers SET erased_at = NULL, email = erased_snapshot->>'email', phone = erased_snapshot->>'phone', erased_snapshot = NULL WHERE account_id = $1 AND id = ANY($2::int[])`, [staff.accountId, e.customer_ids]);
+    await q.query(`UPDATE erasures SET state = 'restored', settled_at = now() WHERE id = $1`, [e.id]);
+    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "person_restored", null, { erasure: e.id });
+    return { ok: true };
+  });
+}
+
+/** What is hidden and when it goes, for the operator. Names no person. */
+export async function listErasures(staff: Staff) {
+  return (await withAccount(staff.accountId, (q) => q.query(`SELECT id, cardinality(conversation_ids) AS conversations, erased_at, purge_after, state, settled_at FROM erasures ORDER BY id DESC LIMIT 100`))).rows;
 }

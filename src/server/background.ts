@@ -32,6 +32,8 @@ export async function registerJobs(): Promise<void> {
   defineJob("send_due", { everySeconds: 5, lockSeconds: 300 }, async (_j, now) => { await sendDueAll(now); });
   defineJob("mailbox_poll", { everySeconds: 120, lockSeconds: 300 }, async () => { await pollAllAccounts(); });
   defineJob("retention", { everySeconds: 86_400, lockSeconds: 1800 }, async (_j, now) => { await retentionAll(now); });
+  // Erased people whose hold has passed are deleted for good.
+  defineJob("erase_purge", { everySeconds: 3600, lockSeconds: 900 }, async (_j, now) => (await import("./privacy")).purgeErased(now));
   defineJob("jobs_prune", { everySeconds: 3600 }, async (_j, now) => ({ removed: await pruneJobs(now) }));
   // A large import, started from the desk and done here so the request does not wait on it.
   defineJob("import", { lockSeconds: 900 }, async (job) => {

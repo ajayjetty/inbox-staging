@@ -6,7 +6,7 @@
 import { withAccount } from "./db";
 import { auditIn } from "./audit";
 import { ENV } from "./env";
-import { isUpset } from "./handoff";
+import { readMessage, type Reading } from "./reader";
 import { MIN_SCORE, searchIn } from "./knowledge";
 import { callModel } from "./model";
 import { cleanTag, PRIORITIES } from "./tickets";
@@ -14,7 +14,7 @@ import type { Staff } from "./auth";
 
 export type Suggestion = { tag?: string; priority?: string; teamId?: number; teamName?: string; by: "stand-in" | "model" };
 
-export async function suggestFor(account: { id: number; name: string }, conversationId: number, message: string): Promise<Suggestion | null> {
+export async function suggestFor(account: { id: number; name: string }, conversationId: number, message: string, given?: Reading): Promise<Suggestion | null> {
   const ctx = await withAccount(account.id, async (q) => ({
     top: (await searchIn(q, message, 1))[0],
     teams: (await q.query<{ id: number; name: string }>(`SELECT id, name FROM teams ORDER BY id`)).rows,
@@ -25,7 +25,8 @@ export async function suggestFor(account: { id: number; name: string }, conversa
   const s: Suggestion = { by: "stand-in" };
   const flat = ` ${message.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
   if (ctx.top && ctx.top.score >= MIN_SCORE) s.tag = cleanTag(ctx.top.title);
-  if (isUpset(message)) s.priority = "high";
+  const read = given ?? await readMessage(account.id, message, conversationId);
+  if (read.read && read.upset) s.priority = "high";
   const team = ctx.teams.find((t) => flat.includes(` ${t.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `));
   if (team) { s.teamId = team.id; s.teamName = team.name; }
 

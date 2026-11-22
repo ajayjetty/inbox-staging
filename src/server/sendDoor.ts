@@ -25,6 +25,7 @@ import { channelByName } from "./channels";
 import { hasConsent, MAX_TEXT_SEGMENTS, quietUntil, segmentsOf } from "./texting";
 import { claimSend, settleSend, skippedOutcome, type Channel } from "./sendLedger";
 import { withAccount } from "./db";
+import { isSuppressed } from "./privacy";
 
 /**
  * The yes. Two kinds, and no others:
@@ -160,7 +161,7 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
       if (!confirming) {
         const facts = await withAccount(accountId, async (q) => ({
           agreed: await hasConsent(q, o.channel, address),
-          stoppedHere: (await q.query(`SELECT 1 FROM channel_optouts WHERE channel = $1 AND address = $2`, [o.channel, address])).rows.length > 0,
+          stoppedHere: (await q.query(`SELECT 1 FROM channel_optouts WHERE channel = $1 AND address = $2`, [o.channel, address])).rows.length > 0 || await isSuppressed(q, accountId, o.channel, address),
           zone: plugin.addressKind === "phone" ? (await q.query<{ timezone: string | null }>(`SELECT timezone FROM customers WHERE phone = $1`, [address])).rows[0]?.timezone ?? null : null,
           s: (await q.query<{ quiet_start: string | null; quiet_end: string | null; timezone: string }>(`SELECT quiet_start, quiet_end, timezone FROM account_settings LIMIT 1`)).rows[0],
           lastIn: (await q.query<{ at: Date }>(`SELECT max(created_at) AS at FROM messages WHERE conversation_id = $1 AND sender = 'customer'`, [o.conversationId])).rows[0]?.at ?? null,

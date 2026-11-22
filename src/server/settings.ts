@@ -1,6 +1,9 @@
 /** Per-account desk settings: time zone, opening hours, holidays, reply and resolve targets, escalation, satisfaction. */
 import { withAccount, type Q } from "./db";
-import { cleanHours, safeZone, type Schedule } from "./hours";
+import { cleanHours, isZone, safeZone, type Schedule } from "./hours";
+
+/** A setting that cannot be saved as given. Nothing is saved, and the person is told why. */
+export class BadSetting extends Error {}
 import { validQuiet } from "./texting";
 
 export type DeskSettings = Schedule & { firstReplyMinutes: number | null; resolveMinutes: number | null; warnFraction: number; escalateAfterMinutes: number | null; askSatisfaction: boolean; undoSeconds: number; quietStart: string | null; quietEnd: string | null };
@@ -16,7 +19,8 @@ export const settingsOf = (accountId: number): Promise<DeskSettings> => withAcco
 const minutes = (v: unknown): number | null => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 && n <= 60 * 24 * 365 ? n : null; };
 
 export async function saveSettings(accountId: number, input: Record<string, unknown>): Promise<DeskSettings> {
-  const tz = safeZone(typeof input.timezone === "string" ? input.timezone : "UTC");
+  const tz = typeof input.timezone === "string" ? input.timezone.trim() : "UTC";
+  if (!isZone(tz)) throw new BadSetting(`"${tz.slice(0, 60)}" is not a time zone. Use a name like Europe/Lisbon.`);
   const holidays = (Array.isArray(input.holidays) ? input.holidays : []).map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 400);
   const warn = Number(input.warnFraction);
   const quiet = validQuiet(input.quietStart, input.quietEnd);

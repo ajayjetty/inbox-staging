@@ -18,6 +18,8 @@ describe("three complete example desks (task 188)", () => {
         const made = await createAccount({ name: `Example ${name}`, ownerEmail: `owner@${name}-desk.example`, ownerName: "Owner", password: "made-up-example-pass" });
         accountId = made.accountId!; chatKey = made.chatKey!;
         const staff = { userId: (await (await import("../src/server/db")).sys((q) => q.query<{ id: number }>(`SELECT id FROM users WHERE account_id = $1`, [accountId]))).rows[0].id, accountId, name: "Owner", email: `owner@${name}-desk.example`, role: "owner", accountName: `Example ${name}`, textLine: null } as any;
+        // A new account waits for a person. These tests are about what the chat says once a business turns answers on.
+        await (await import("../src/server/db")).sys((q) => q.query(`UPDATE accounts SET web_chat_mode = 'answer' WHERE id = $1`, [accountId]));
         const out = await loadExampleDesk(staff, name);
         expect(out, JSON.stringify(out.problems)).toMatchObject({ ok: true, teams: 2, rules: 3, articles: 7, savedReplies: 2, conversations: 4, problems: [] });
         expect((await rows(`SELECT 1 FROM articles WHERE state = 'live'`)).length).toBe(7);

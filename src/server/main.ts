@@ -7,6 +7,8 @@ if (demo) {
   process.env.INBOX_SECRET ||= "demo-only-secret-not-for-real-use";
   process.env.TWILIO_AUTH_TOKEN ||= "demo-only-text-token";
   process.env.INBOX_DATA_DIR ??= "";
+  // With no model key, the demo reads messages with the stand-in word lists. A real install never does by default.
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.MODEL_BASE_URL) process.env.INBOX_READER ||= "stand-in";
 }
 
 // A server that keeps data does not start with a missing or placeholder secret: it would lock itself out of its own

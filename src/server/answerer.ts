@@ -13,6 +13,7 @@ import { LANG_NAME, type CustomerLang } from "./language";
 import { withMeaning } from "./embeddings";
 import { phrasesIn, rulesOf } from "./rules";
 import { recordGap } from "./reviews";
+import { applyReading, readMessage, type Reading } from "./reader";
 
 export type Found = { answer: ModelAnswer; source: Passage | null; refused?: string; unsupported?: string[] };
 
@@ -101,7 +102,7 @@ export async function answerFrom(account: { id: number; name: string }, kind: "c
 }
 
 /** Write a draft reply to the last customer message. Any older waiting draft by the model is replaced. */
-export async function makeDraft(account: { id: number; name: string }, conversationId: number): Promise<number | null> {
+export async function makeDraft(account: { id: number; name: string }, conversationId: number, given?: Reading): Promise<number | null> {
   const ctx = await withAccount(account.id, async (q) => {
     const c = await conversationById(q, conversationId);
     if (!c) return null;
@@ -114,8 +115,12 @@ export async function makeDraft(account: { id: number; name: string }, conversat
   if (!ctx) return null;
   // A subject the account has said always goes to a person gets no draft from the AI, on any channel: a person
   // writes the reply from scratch. The ticket is marked as needing one, with the reason.
-  const topics = phrasesIn(ctx.question, (await rulesOf(account.id)).alwaysPerson);
-  if (topics.length) {
+  const reading = given ?? await readMessage(account.id, ctx.question, conversationId);
+  if (!given) await applyReading(account.id, conversationId, reading);
+  // Nothing could read it: the AI writes nothing. applyReading has told staff why.
+  if (!reading.read) return null;
+  ctx.c.language = reading.language ?? ctx.c.language;
+  if (reading.topics.length) {
     await withAccount(account.id, async (q) => {
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' AND made_by = 'model'`, [conversationId]);
       await q.query(`UPDATE conversations SET needs_person = true WHERE id = $1`, [conversationId]);
@@ -159,10 +164,6 @@ export async function makeDraft(account: { id: number; name: string }, conversat
   });
 }
 
-/** A visitor asking for a person. Narrow on purpose; anything else still reaches the inbox for a person to see. */
-export function asksForPerson(text: string): boolean {
-  return /\b(human|real person|a person|an agent|someone (real|on your team)|representative|speak (to|with) (someone|somebody|a manager)|talk (to|with) (someone|somebody|a manager))\b/i.test(text);
-}
 
 /**
  * What the website chat would say to this question right now, and why, without a visitor and without filing
@@ -174,9 +175,10 @@ export async function tryQuestion(account: { id: number; name: string }, questio
   const shown = await explainSearch(account.id, text);
   const none = (why: string) => ({ would_answer: false, answer: null, from: null, why, search: shown });
   if (!text) return none("Type a question.");
-  const topics = phrasesIn(text, (await rulesOf(account.id)).alwaysPerson);
-  if (topics.length) return none(`This mentions "${topics[0]}", which is on your "always a person" list. The AI does not answer it; the visitor is told a person will reply.`);
-  if (asksForPerson(text)) return none("This asks for a person. The AI steps back and the visitor is told a person will reply.");
+  const reading = await readMessage(account.id, text);
+  if (!reading.read) return none(`This could not be read for its meaning (${reading.why}), so the AI would not answer. A person would reply.`);
+  if (reading.topics.length) return none(`This mentions "${reading.topics[0]}", which is on your "always a person" list. The AI does not answer it; the visitor is told a person will reply.`);
+  if (reading.wantsPerson) return none("This asks for a person. The AI steps back and the visitor is told a person will reply.");
   if (!shown.words.length) return none("There is no word in this question to search by.");
   if (!shown.passages.length) return none(`No live article has any of these words: ${shown.words.join(", ")}. Write an article that does, or add a line to "Your own words".`);
   const best = shown.passages[0];

@@ -25,6 +25,7 @@ export const RULES: Rule[] = [
   ["GET", /^\/audit(\/.*)?$/, "admin", "read the audit trail"],
   ["GET", /^\/export\/.+$/, "admin", "export data"],
   ["*", new RegExp(`^/customers/${ID}/(erase|export)$`), "admin", "delete or export a person's data"],
+  ["*", new RegExp(`^/erasures(/${ID}/restore)?$`), "admin", "see and undo erasures during their hold"],
   ["*", /^\/retention$/, "admin", "set how long conversations are kept"],
   ["*", /^\/mailboxes(\/.*)?$/, "admin", "connect a mailbox"],
   ["*", /^\/webhooks$/, "admin", "set up webhooks"],

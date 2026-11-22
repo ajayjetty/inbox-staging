@@ -11,16 +11,17 @@ import { ENV } from "./env";
 import { sys, withAccount, type Q, type Row } from "./db";
 import { audit, auditIn } from "./audit";
 import { raiseAlert } from "./alerts";
-import { answerFrom, asksForPerson, makeDraft } from "./answerer";
+import { answerFrom, makeDraft } from "./answerer";
+import { applyReading, readMessage, type Reading } from "./reader";
 import { addMessage, conversationFor, isVisitorKey, messagesOf, noteContact, promptTail, whoOf } from "./conversations";
 import { accountOf, bareAddress, bodySignatureOk, displayName, htmlToText, senderKey, whyNotAnswered } from "./emailAddress";
 import { publicArticles, searchIn } from "./knowledge";
-import { isOptOutRequest, recordOptOut } from "./optOuts";
+import { isStopWord, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
 import { phrasesIn, rulesOf } from "./rules";
 import { route } from "./routing";
 import { attachmentRefusal, MAX_ATTACHMENTS, messageIds, normalSubject, safeFilename, sanitizeHtml, trimQuoted } from "./emailParse";
-import { closedLine, isUpset, recordHandoff, type HandoffReason } from "./handoff";
+import { closedLine, recordHandoff, type HandoffReason } from "./handoff";
 import { settingsOf } from "./settings";
 import { suggestFor } from "./suggest";
 import { ratingIn, recordRating } from "./satisfaction";
@@ -45,7 +46,13 @@ export const PERSON_FOR_TOPIC = "A person on the team will reply to this here.";
 export const GLAD = "Glad that helped. If anything else comes up, just ask here.";
 export const SORRY_PERSON = "I am sorry about this. I have asked a person on the team to reply here.";
 
-export const limiters = { chat: makeLimiter(LIMITS.chat), enquiry: makeLimiter(LIMITS.enquiry), inbound: makeLimiter(LIMITS.inbound), chatRead: makeLimiter(LIMITS.chatRead) };
+/** A caller reached a limit: the business sees it in the desk. The caller's address is not kept. */
+const warnLimit = (what: string) => (accountId: number): void => {
+  if (accountId <= 0) return;
+  void withAccount(accountId, (q) => q.query(`INSERT INTO alerts (account_id, kind, body) VALUES ($1,'limit_reached',$2)`, [accountId, `A visitor reached the limit on ${what} and was asked to wait. To change it, set the limit in the server's settings.`]))
+    .catch((e) => console.error("[limit warning]", (e as Error)?.message));
+};
+export const limiters = { chat: makeLimiter(() => LIMITS.chat, warnLimit("website chat messages")), enquiry: makeLimiter(() => LIMITS.enquiry, warnLimit("enquiries")), inbound: makeLimiter(LIMITS.inbound), chatRead: makeLimiter(LIMITS.chatRead) };
 
 export type Account = { id: number; name: string; chat_key: string; text_line: string | null; web_chat_mode: string };
 
@@ -91,9 +98,12 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     });
 
   // The language the visitor is writing in, when it can be told: the chat's own fixed lines are said in it.
-  const lang = (await withAccount(account.id, (q) => q.query<{ language: string | null }>(`SELECT language FROM conversations WHERE id = $1`, [c.id]))).rows[0]?.language ?? null;
+  let lang = (await withAccount(account.id, (q) => q.query<{ language: string | null }>(`SELECT language FROM conversations WHERE id = $1`, [c.id]))).rows[0]?.language ?? null;
   // A person has taken this chat, or the visitor asked for one: the AI stays quiet.
   if (c.taken_over_by != null || c.ai_paused) return { reply: "", by: "system", needsPerson: true, conversationId: c.id };
+  const reading = await readMessage(account.id, message, c.id);
+  await applyReading(account.id, c.id, reading);
+  if (reading.read) lang = reading.language ?? lang;
 
   // Every way out to a person goes through here: the visitor is told, with the next opening time if the desk is
   // closed, and the ticket gets the reason, a summary and the facts gathered.
@@ -102,24 +112,26 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     const text = `${inLanguage(line, lang)}${closedLine(schedule, now)}`;
     await say(sender, text, { needsPerson: true, pause }, action);
     await withAccount(account.id, (q) => recordHandoff(q, account.id, c, reason, message, filed.passages.map((p) => p.title), now));
-    await suggestFor(account, c.id, message).catch((e) => console.error("[suggest]", (e as Error)?.message));
+    await suggestFor(account, c.id, message, reading).catch((e) => console.error("[suggest]", (e as Error)?.message));
     return { reply: text, by: sender, needsPerson: true, conversationId: c.id as number };
   };
 
   // A closing thank-you is not a question. It gets a fixed line, not a search, a "do not know" or a hand-off.
-  if (confirms(message) && filed.rows.some((r) => r.sender === "ai" || r.sender === "person")) {
+  // Nothing could read the message: a person takes it, and the AI neither answers nor drafts.
+  if (!reading.read) return handOver("system", PERSON_WILL_REPLY, "unread", false, "status_changed");
+  if (reading.thanks && filed.rows.some((r) => r.sender === "ai" || r.sender === "person")) {
     await say("system", inLanguage(GLAD, lang), {}, "thanked");
     return { reply: inLanguage(GLAD, lang), by: "system", needsPerson: !!c.needs_person, conversationId: c.id };
   }
   // Topics the account has said always go to a person: the AI does not try.
-  if (phrasesIn(message, (await rulesOf(account.id)).alwaysPerson).length) return handOver("system", PERSON_FOR_TOPIC, "topic", false, "status_changed");
-  if (asksForPerson(message)) return handOver("system", ASKED_FOR_PERSON, "asked_for_person", true, "status_changed");
+  if (reading.topics.length) return handOver("system", PERSON_FOR_TOPIC, "topic", false, "status_changed");
+  if (reading.wantsPerson) return handOver("system", ASKED_FOR_PERSON, "asked_for_person", true, "status_changed");
   // An upset customer gets a person, not an article.
-  if (isUpset(message)) return handOver("system", SORRY_PERSON, "upset", true, "status_changed");
+  if (reading.upset) return handOver("system", SORRY_PERSON, "upset", true, "status_changed");
   // The account chose to approve every chat answer: the visitor is told a person will reply, and a draft waits.
   if (account.web_chat_mode === "draft") {
     const out = await handOver("system", PERSON_WILL_REPLY, "approval_mode", false, "status_changed");
-    await makeDraft(account, c.id);
+    await makeDraft(account, c.id, reading);
     return out;
   }
   const found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages, null, c.id);
@@ -188,7 +200,11 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
   const body = trimQuoted(full).visible.slice(0, 20_000);
   const htmlSafe = mail.html ? sanitizeHtml(mail.html).slice(0, 300_000) : null;
   const quietHeader = whyNotAnswered({ from: mail.from, headers: mail.headers });
-  const wantsOut = !quietHeader && (isOptOutRequest(body) || /^\s*unsubscribe\s*$/i.test(mail.subject ?? ""));
+  // An exact keyword needs no reading. Anything else that is a person writing is read by the model.
+  // In a subject only "unsubscribe" counts: a subject of "Cancel" is usually about an order.
+  const keyword = isStopWord(body) || /^\s*unsubscribe\s*$/i.test(mail.subject ?? "");
+  const reading: Reading | null = quietHeader || keyword ? null : await readMessage(account.id, body);
+  const wantsOut = !quietHeader && (keyword || (reading?.read === true && reading.stop));
   const ownId = messageIds(mail.messageId)[0] ?? null;
   const cc = (Array.isArray(mail.cc) ? mail.cc : String(mail.cc ?? "").split(",")).map((a) => bareAddress(a)).filter((a) => a.includes("@") && a !== from).slice(0, 20);
   // Files: each is checked. A refused file is named on the message; it is never stored.
@@ -240,10 +256,11 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
   if (filed.junk) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "marked as junk", ...extra };
   if (filed.rated) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "a satisfaction rating", ...extra };
   // The acknowledgement goes only for a new ticket, and only if a person has approved its exact words (a standing yes).
+  if (reading) await applyReading(account.id, filed.conversationId, reading);
   afterMessage(account.id, filed.conversationId, "email", !!filed.started, `${mail.subject ?? ""} ${body}`, from);
   if (filed.started) await sendAcknowledgement(account, filed.conversationId).catch((e) => console.error("[ack]", (e as Error)?.message));
-  await suggestFor(account, filed.conversationId, `${mail.subject ?? ""} ${body}`).catch((e) => console.error("[suggest]", (e as Error)?.message));
-  const draftId = await makeDraft(account, filed.conversationId);
+  await suggestFor(account, filed.conversationId, `${mail.subject ?? ""} ${body}`, reading ?? undefined).catch((e) => console.error("[suggest]", (e as Error)?.message));
+  const draftId = await makeDraft(account, filed.conversationId, reading ?? undefined);
   return { status: 200, conversationId: filed.conversationId, drafted: draftId != null, ...extra };
 }
 
@@ -305,8 +322,9 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
   if (!account) return { claimed: false };
   const from = plugin.addressKind === "phone" ? phoneKey(msg.from) : msg.from.trim().toLowerCase().slice(0, 200);
   if (!from || !msg.body.trim()) return { claimed: false };
-  const wantsOut = isOptOutRequest(msg.body);
-  const wantsIn = !wantsOut && isStartWord(msg.body);
+  const keyword = isStopWord(msg.body), wantsIn = !keyword && isStartWord(msg.body);
+  const reading: Reading | null = keyword || wantsIn ? null : await readMessage(account.id, msg.body);
+  const wantsOut = keyword || (reading?.read === true && reading.stop);
   const media = safeMedia(plugin, msg.media);
   const filed = await withAccount(account.id, async (q) => {
     if (msg.id) {
@@ -330,7 +348,8 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
       return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: false, backIn: true, stopMessageId: null };
     }
     // Writing to us is agreeing to be answered here.
-    if (!wantsOut) await consentByWriting(q, account.id, channel, from, msg.body);
+    // A message nothing could read might be a request to stop, so it is not taken as agreement.
+    if (!wantsOut && reading?.read !== false) await consentByWriting(q, account.id, channel, from, msg.body);
     if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
     if (wantsOut) {
       if (plugin.addressKind === "phone") await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
@@ -350,9 +369,10 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
     return { claimed: true, conversationId: filed.conversationId, optedOut: true };
   }
   if (filed.junk || filed.rated) return { claimed: true, conversationId: filed.conversationId, drafted: false };
+  if (reading) await applyReading(account.id, filed.conversationId, reading);
   afterMessage(account.id, filed.conversationId, channel, false, msg.body, from);
-  await suggestFor(account, filed.conversationId, msg.body).catch((e) => console.error("[suggest]", (e as Error)?.message));
-  const draftId = await makeDraft(account, filed.conversationId);
+  await suggestFor(account, filed.conversationId, msg.body, reading ?? undefined).catch((e) => console.error("[suggest]", (e as Error)?.message));
+  const draftId = await makeDraft(account, filed.conversationId, reading ?? undefined);
   return { claimed: true, conversationId: filed.conversationId, drafted: draftId != null };
 }
 

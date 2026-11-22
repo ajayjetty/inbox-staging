@@ -10,7 +10,13 @@ export type Hours = Partial<Record<Day, Array<[string, string]>>>;
 export type Schedule = { timezone: string; hours: Hours | null; holidays: string[] };
 
 export function safeZone(tz: string | null | undefined): string {
-  try { new Intl.DateTimeFormat("en-US", { timeZone: tz || "UTC" }); return tz || "UTC"; } catch { return "UTC"; }
+  if (isZone(tz || "UTC")) return tz || "UTC";
+  // Saving refuses a bad zone, so this is an old or hand-edited row. It is said in the log, not passed over.
+  console.error(`[hours] "${String(tz).slice(0, 60)}" is not a time zone; using UTC`);
+  return "UTC";
+}
+export function isZone(tz: string): boolean {
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (e) { return !(e instanceof RangeError); }
 }
 
 /** The wall-clock parts of an instant in a zone. */

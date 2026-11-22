@@ -78,7 +78,7 @@ export class ApiError extends Error { constructor(public status: number, public 
 const bad = (message: string) => new ApiError(400, "bad_request", message);
 const missing = (what: string) => new ApiError(404, "not_found", `There is no such ${what}.`);
 
-export const apiLimiters = { perKey: makeLimiter({ perKey: 300, windowMs: 60_000, perAccountDay: 200_000 }) };
+export const apiLimiters = { perKey: makeLimiter({ perKey: 300, windowMs: 60_000 }) };
 // Someone trying keys is slowed: after 30 wrong ones from one address in ten minutes, nothing is looked up for a while.
 const wrongKeys = new Map<string, number[]>();
 const WRONG_MAX = 30, WRONG_WINDOW = 10 * 60_000;

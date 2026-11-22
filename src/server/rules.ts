@@ -15,7 +15,8 @@ export async function rulesOf(accountId: number): Promise<Rules> {
 
 export async function saveRules(accountId: number, input: { tone?: unknown; neverSay?: unknown; alwaysPerson?: unknown; webChatMode?: unknown }): Promise<Rules & { webChatMode: string }> {
   const tone = typeof input.tone === "string" && input.tone.trim() ? input.tone.trim().slice(0, 300) : null;
-  const mode = input.webChatMode === "draft" ? "draft" : "answer";
+  // Answering by itself is only ever an explicit choice. A save that does not mention the mode leaves it as it is.
+  const mode = input.webChatMode === "answer" || input.webChatMode === "draft" ? input.webChatMode : (await sys((q) => q.query<{ web_chat_mode: string }>(`SELECT web_chat_mode FROM accounts WHERE id = $1`, [accountId]))).rows[0]?.web_chat_mode ?? "draft";
   await sys((q) => q.query(`UPDATE accounts SET tone = $2, never_say = $3, always_person = $4, web_chat_mode = $5 WHERE id = $1`, [accountId, tone, tidy(input.neverSay), tidy(input.alwaysPerson), mode]));
   return { ...(await rulesOf(accountId)), webChatMode: mode };
 }

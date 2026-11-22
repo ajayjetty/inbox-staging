@@ -167,7 +167,7 @@ describe("desk settings", () => {
   it("saves a time zone, hours, holidays and targets, tidies bad values, and keeps them inside the account", async () => {
     const saved = await post("/api/desk/settings", { timezone: "America/New_York", hours: { mon: [["09:00", "17:00"], ["x", "y"]] }, holidays: ["2027-01-01", "tomorrow"], firstReplyMinutes: 60, resolveMinutes: -5, warnFraction: 3, escalateAfterMinutes: "120", askSatisfaction: true });
     expect(saved).toMatchObject({ ok: true, timezone: "America/New_York", hours: { mon: [["09:00", "17:00"]] }, holidays: ["2027-01-01"], firstReplyMinutes: 60, resolveMinutes: null, warnFraction: 0.8, escalateAfterMinutes: 120, askSatisfaction: true });
-    expect((await post("/api/desk/settings", { timezone: "Mars/Olympus" })).timezone).toBe("UTC");
+    expect(await post("/api/desk/settings", { timezone: "Mars/Olympus" })).toMatchObject({ ok: false, why: expect.stringMatching(/not a time zone/) });
     expect((await t.call(t.cookieB, "/api/desk/settings")).body).toMatchObject({ timezone: "UTC", hours: null, firstReplyMinutes: null });
   });
 });

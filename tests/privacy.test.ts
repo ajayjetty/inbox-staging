@@ -204,6 +204,21 @@ describe("export and delete one person (tasks 146, 147)", () => {
     expect(out.receipt.deleted).toMatchObject({ customers: 1, conversations: 3 });
     expect(out.receipt.deleted.messages).toBeGreaterThanOrEqual(3);
     expect(out.receipt.kept).toMatch(/one-way mark/);
+    // Step one: hidden from the application at once, on every table, with the rows still held until the hold ends.
+    const { sys } = await import("../src/server/db");
+    expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = ANY($1::int[])`, [convIds])).length).toBe(0);
+    expect((await sys((q) => q.query(`SELECT 1 FROM messages WHERE conversation_id = ANY($1::int[])`, [convIds]))).rows.length).toBeGreaterThanOrEqual(3);
+    expect((await t.call(t.cookieA, `/api/desk/conversations/${convIds[0]}`)).status).toBe(404);
+    const held = (await t.call(t.cookieA, "/api/desk/erasures")).body.erasures[0];
+    expect(held).toMatchObject({ state: "hidden", conversations: 3 });
+    expect(Math.round((new Date(held.purge_after).getTime() - Date.now()) / 86400_000)).toBe(30);
+    // Step two: nothing is purged early; after the hold, everything goes.
+    const { purgeErased } = await import("../src/server/privacy");
+    expect(await purgeErased(new Date(Date.now() + 29 * 86400_000))).toEqual({ purged: 0 });
+    expect(await purgeErased(new Date(Date.now() + 31 * 86400_000))).toEqual({ purged: 1 });
+    expect(await purgeErased(new Date(Date.now() + 32 * 86400_000))).toEqual({ purged: 0 });
+    expect((await sys((q) => q.query(`SELECT 1 FROM messages WHERE conversation_id = ANY($1::int[])`, [convIds]))).rows.length).toBe(0);
+    expect(JSON.stringify((await sys((q) => q.query(`SELECT * FROM erasures`))).rows)).not.toMatch(/piotr|2025550172/i);
     expect(JSON.stringify(out.receipt)).not.toMatch(/piotr|2025550172/i);
     expect((await t.rowsA(`SELECT 1 FROM customers`)).length).toBe(before - 1);
     // Every table that holds account data, read whole: no name, address, number or marker.
@@ -211,7 +226,7 @@ describe("export and delete one person (tasks 146, 147)", () => {
     for (const table of WALLED_TABLES) expect(JSON.stringify(await t.rowsA(`SELECT * FROM ${table}`)), table).not.toMatch(/piotr|2025550172|PIOTR-|Squeaky brake/i);
     for (const table of ["messages", "drafts", "notes", "attachments", "email_ids"]) expect((await t.rowsA(`SELECT 1 FROM ${table} WHERE conversation_id = ANY($1::int[])`, [convIds])).length, table).toBe(0);
     // The trail says a person was deleted, without saying who, and still checks out.
-    const row = (await t.auditA("person_deleted")).at(-1);
+    const row = (await t.auditA("person_purged")).at(-1);
     expect(row.detail.deleted.conversations).toBe(3);
     expect(row.detail.auditRows.length).toBeGreaterThan(2);
     const v = await get("/api/desk/audit/verify");

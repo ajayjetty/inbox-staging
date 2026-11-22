@@ -7,9 +7,10 @@ import { auditIn } from "./audit";
 import { isOpen, nextOpening, sayWhen, type Schedule } from "./hours";
 import { standInSummary } from "./model";
 
-export type HandoffReason = "did_not_know" | "asked_for_person" | "upset" | "topic" | "answer_refused" | "approval_mode";
+export type HandoffReason = "did_not_know" | "asked_for_person" | "upset" | "topic" | "answer_refused" | "approval_mode" | "unread";
 export const REASON_TEXT: Record<HandoffReason, string> = {
   did_not_know: "No article covered the question.",
+  unread: "Nothing could read this message, so the AI stepped back.",
   asked_for_person: "The customer asked for a person.",
   upset: "The customer sounds upset.",
   topic: "The message is about a topic your rules send to a person.",
@@ -21,24 +22,6 @@ export const REASON_TEXT: Record<HandoffReason, string> = {
  * A customer who sounds upset. Narrow on purpose: it looks for plain words of anger or complaint, and for shouting.
  * A miss is not a failure: the message still reaches the inbox, and the AI still may not say anything unsupported.
  */
-const UPSET = [
-  /\b(ridiculous|unacceptable|outrageous|disgraceful|appalling|useless|pathetic|furious|livid|fuming|disgusted)\b/i,
-  /\b(worst|terrible|awful|horrible|shocking)\s+(service|experience|support|company|shop|customer service)\b/i,
-  /\b(this is|that is|it is|you are|you're)\s+(a\s+)?(joke|disgrace|scam|rip[\s-]?off)\b/i,
-  /\b(i am|i'm|im)\s+(so\s+|very\s+|really\s+|extremely\s+)?(angry|upset|annoyed|fed up|sick of|frustrated)\b/i,
-  /\b(make|file|lodge|raise)\s+a\s+(formal\s+)?complaint\b/i,
-  /\bi\s+want\s+to\s+complain\b/i,
-  /\b(never|not)\s+(buying|shopping|ordering|coming)\s+(from|with|to|back)\b/i,
-  /\b(sue|lawyer|solicitor|trading standards|chargeback)\b/i,
-];
-export function isUpset(text: string): boolean {
-  const t = String(text ?? "");
-  if (UPSET.some((r) => r.test(t))) return true;
-  // Shouting: a message of some length that is nearly all capitals, or one with a run of exclamation marks.
-  const letters = t.replace(/[^A-Za-z]/g, "");
-  if (letters.length >= 12 && letters.replace(/[^A-Z]/g, "").length / letters.length > 0.8) return true;
-  return /!{3,}/.test(t);
-}
 
 /** The line added to what the customer is told when the desk is closed. It names the next opening, not a reply time. */
 export function closedLine(s: Schedule, now: Date): string {

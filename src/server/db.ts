@@ -10,7 +10,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { ENV } from "./env";
 import { WALLED_TABLES } from "./schema";
-import { migrate, type MigrateResult, type Raw } from "./migrations";
+import { HIDDEN_ON_ERASE, migrate, type MigrateResult, type Raw } from "./migrations";
 
 export type Row = Record<string, any>;
 export type Q = { query<T = Row>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> };
@@ -114,6 +114,8 @@ export function wallSql(): string {
       `CREATE POLICY owner_all ON ${t} TO CURRENT_USER USING (true) WITH CHECK (true);`,
     );
   }
+  // A person being erased is invisible to the application from that moment, on every read path, by the database itself.
+  for (const t of HIDDEN_ON_ERASE) parts.push(`DROP POLICY IF EXISTS not_erased ON ${t};`, `CREATE POLICY not_erased ON ${t} AS RESTRICTIVE TO inbox_app USING (erased_at IS NULL) WITH CHECK (erased_at IS NULL);`);
   return parts.join("\n");
 }
 

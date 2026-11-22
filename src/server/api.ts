@@ -6,7 +6,7 @@ import { EXAMPLE_DESKS, firstRun, loadExampleDesk, removeExampleData, type Examp
 import { identitySecretState, newIdentitySecret } from "./chatIdentity";
 import { saveWordGroups, wordGroupsOf } from "./knowledge";
 import { apiKeyActivity, createApiKey, listApiKeys, revokeApiKey, SCOPES } from "./publicApi";
-import { applyRetention, erasePerson, exportPerson, saveRetention } from "./privacy";
+import { applyRetention, erasePerson, exportPerson, listErasures, restoreErased, saveRetention } from "./privacy";
 import { COOKIE, cookieOf, ipOfRequest, needStaff, SESSION_DAYS, signIn, signOut, staffOf, type Authed, isBackground, sessionIdle, touchSession } from "./auth";
 import { ROLE_LABEL, ROLES, RULES, type Role } from "./roles";
 import { addPerson, changeMyPassword, changePerson, listPeople, saveSessionRules, sessionRules, signOutPerson, twoStepConfirm, twoStepDisable, twoStepStart } from "./people";
@@ -26,7 +26,7 @@ import { lineFor, setChannelLine } from "./inbound";
 import { customerPage, listCustomers, mergeCustomers, mergeTickets, undoMerge } from "./customers";
 import { rulesOf, saveRules } from "./rules";
 import { listRules, listTeams, ruleLog, saveRule, saveTeam, setTicketTeam } from "./routing";
-import { saveSettings, settingsOf } from "./settings";
+import { saveSettings, settingsOf, BadSetting } from "./settings";
 import { acceptSuggestion, dismissSuggestion } from "./suggest";
 import { articleFromTicket, closeReview, gaps, listReviews, listSamples, markWrong, sampleAnswers, sampleScores, scoreSample } from "./reviews";
 import { dashboard, eventExport, repeatContacts, ticketFacts, timesBy } from "./analytics";
@@ -270,7 +270,9 @@ export function registerApi(app: Express): void {
   app.post("/api/desk/routing-rules", wrap(async (req, res) => res.json(await saveRule(req.staff, req.body ?? {}))));
   app.get("/api/desk/settings", wrap(async (req, res) => res.json(await settingsOf(req.staff.accountId))));
   app.post("/api/desk/settings", wrap(async (req, res) => {
-    const saved = await saveSettings(req.staff.accountId, req.body ?? {});
+    let saved;
+    try { saved = await saveSettings(req.staff.accountId, req.body ?? {}); }
+    catch (e) { if (e instanceof BadSetting) return res.status(400).json({ ok: false, why: e.message, error: e.message }); throw e; }
     await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "settings_saved", null, {});
     res.json({ ok: true, ...saved });
   }));
@@ -310,6 +312,8 @@ export function registerApi(app: Express): void {
   app.get("/api/desk/audit/export", wrap(async (req, res) => { const out = await exportAudit(req.staff.accountId); await audit(req.staff.accountId, { kind: "person", userId: req.staff.userId }, "audit_exported", null, { rows: out.rows.length }); res.set("Content-Disposition", 'attachment; filename="inbox-audit.json"').json(out); }));
   app.get("/api/desk/retention", wrap(async (req, res) => res.json({ days: (await withAccount(req.staff.accountId, (q) => q.query<{ retention_days: number | null }>(`SELECT retention_days FROM account_settings LIMIT 1`))).rows[0]?.retention_days ?? null })));
   app.post("/api/desk/retention", wrap(async (req, res) => { const out = await saveRetention(req.staff, req.body?.days); res.json(req.body?.runNow === true && out.ok ? { ...out, ran: await applyRetention(req.staff.accountId, new Date()) } : out); }));
+  app.get("/api/desk/erasures", wrap(async (req, res) => res.json({ erasures: await listErasures(req.staff) })));
+  app.post("/api/desk/erasures/:id/restore", wrap(async (req, res) => res.json(await restoreErased(req.staff, idOf(req)))));
   app.get("/api/desk/customers/:id/export", wrap(async (req, res) => { const out = await exportPerson(req.staff, idOf(req)); if (!out) return res.status(404).json({ error: "There is no such customer." }); res.set("Content-Disposition", `attachment; filename="customer-${idOf(req)}.json"`).json(out); }));
   app.post("/api/desk/customers/:id/erase", wrap(async (req, res) => { if (req.body?.confirm !== "delete") return res.json({ ok: false, why: 'To delete everything about this person, send confirm: "delete". It cannot be undone.' }); res.json(await erasePerson(req.staff, idOf(req))); }));
   app.get("/api/desk/audit", wrap(async (req, res) => res.json({ audit: await auditFor(req.staff.accountId) })));

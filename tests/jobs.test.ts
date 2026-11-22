@@ -18,16 +18,16 @@ describe("the job queue (task 174)", () => {
     await Promise.all([jobs.ensureRecurring(), jobs.ensureRecurring(), jobs.ensureRecurring()]);
     await jobs.ensureRecurring();
     const rows = await all("unique_key LIKE 'every:%'");
-    expect(rows.map((r) => r.kind).sort()).toEqual(["jobs_prune", "mailbox_poll", "retention", "send_due", "timers"]);
+    expect(rows.map((r) => r.kind).sort()).toEqual(["erase_purge", "jobs_prune", "mailbox_poll", "retention", "send_due", "timers"]);
     expect(rows.every((r) => r.state === "queued" && r.account_id === null)).toBe(true);
   });
 
   it("a due job is done once and set for its next time; a job not yet due is left alone", async () => {
     const now = at(1000);
-    expect(await jobs.runDueJobs("w1", now)).toEqual({ done: 5, failed: 0 });
+    expect(await jobs.runDueJobs("w1", now)).toEqual({ done: 6, failed: 0 });
     const rows = await all("unique_key LIKE 'every:%'");
     const next = Object.fromEntries(rows.map((r) => [r.kind, Math.round((new Date(r.run_at).getTime() - now.getTime()) / 1000)]));
-    expect(next).toEqual({ timers: 60, send_due: 5, mailbox_poll: 120, retention: 86400, jobs_prune: 3600 });
+    expect(next).toEqual({ timers: 60, send_due: 5, mailbox_poll: 120, retention: 86400, jobs_prune: 3600, erase_purge: 3600 });
     expect(rows.every((r) => r.state === "queued" && r.locked_by === null && r.attempts === 0)).toBe(true);
     expect(await jobs.runDueJobs("w1", at(3000))).toEqual({ done: 0, failed: 0 });
     expect(await jobs.runDueJobs("w1", at(7000))).toEqual({ done: 1, failed: 0 }); // only the five-second one

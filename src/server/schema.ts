@@ -1,7 +1,7 @@
 /** Tables. Every table in WALLED_TABLES carries account_id and gets the row rules in db.ts. */
 
 export const WALLED_TABLES = [
-  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms", "model_calls", "suppressions", "api_keys",
+  "customers", "conversations", "messages", "drafts", "sent_messages", "outbox", "articles", "audit", "alerts", "inbound_seen", "conversation_tags", "notes", "saved_replies", "merges", "reply_claims", "article_versions", "passages", "answer_reviews", "account_settings", "teams", "team_members", "routing_rules", "routing_log", "email_ids", "attachments", "mailboxes", "signatures", "consents", "channel_optouts", "action_runs", "action_limits", "connectors", "custom_actions", "webhooks", "webhook_log", "custom_fields", "forms", "model_calls", "suppressions", "api_keys", "erasures",
 ] as const;
 
 export const SCHEMA_SQL = `

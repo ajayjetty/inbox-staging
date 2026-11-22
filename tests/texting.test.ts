@@ -48,7 +48,7 @@ describe("consent record (task 93)", () => {
 
 describe("stop words, plain requests, and one confirmation (task 94)", () => {
   it("every message in the set is read the right way", async () => {
-    const { isOptOutRequest } = await import("../src/server/optOuts");
+    const { isOptOutRequest } = await import("../src/server/standInReader");
     const { isStartWord } = await import("../src/server/texting");
     expect(SET.stop.length).toBeGreaterThanOrEqual(40);
     for (const m of SET.stop) { expect(isOptOutRequest(m), `stop: ${m}`).toBe(true); expect(isStartWord(m), `not start: ${m}`).toBe(false); }

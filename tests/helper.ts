@@ -6,6 +6,7 @@ import type { Server } from "node:http";
 process.env.INBOX_SECRET = "test-secret";
 process.env.TWILIO_AUTH_TOKEN = "test-text-token";
 process.env.INBOX_DATA_DIR = "";
+process.env.INBOX_READER = "stand-in"; // the keyless word lists; tests/reader.test.ts proves the real path
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.INBOX_LIVE_SEND;
 

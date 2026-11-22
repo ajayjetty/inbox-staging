@@ -29,29 +29,8 @@ export async function optedOut(accountId: number): Promise<{ hasEmail(v: unknown
   return { hasEmail: (v) => emails.has(addressKey(v)) || marks.hasEmail(v), hasLine: (v) => { const k = phoneKey(v as string); return (!!k && lines.has(k)) || marks.hasLine(v); } };
 }
 
-/** A whole message that is one of the standard stop words. */
+/** A whole message that is one of the standard carrier stop words. This is a format, and works with no model. */
 export const isStopWord = (body: string): boolean => /^\s*(stop|stopall|unsubscribe|cancel|end|quit|revoke|opt[\s-]?out)\s*[.!]?\s*$/i.test(body);
-
-/**
- * A plain-language request to stop. People do not have to use a keyword. This list is deliberately narrow: it catches
- * clear requests. Anything it misses still reaches a person, who can mark the customer as opted out by hand.
- */
-const PLAIN_STOP = [
-  /\b(please\s+)?(stop|quit)\s+(texting|messaging|emailing|contacting|sending|writing)\b/i,
-  /\bdo\s*n[o']?t\s+(text|message|email|contact|write\s+to)\s+me\b/i,
-  /\b(take|remove)\s+me\s+off\b/i,
-  /\bremove\s+(me|my\s+(number|email|address))\b/i,
-  /\bunsubscribe\s+me\b/i,
-  /\bno\s+more\s+(texts|messages|emails)\b/i,
-  /\bleave\s+me\s+alone\b/i,
-  /\bi\s+(want|wish)\s+to\s+(opt\s*out|unsubscribe)\b/i,
-];
-export function isOptOutRequest(body: string): boolean {
-  const text = String(body ?? "").trim();
-  if (!text) return false;
-  if (isStopWord(text)) return true;
-  return text.length <= 300 && PLAIN_STOP.some((r) => r.test(text));
-}
 
 /** Record an opt-out for one channel. Makes the customer row if the sender is new, so the opt-out is never lost. */
 export async function recordOptOut(q: Q, accountId: number, channel: "email" | "text", address: string, conversationId: number | null, words: string): Promise<void> {

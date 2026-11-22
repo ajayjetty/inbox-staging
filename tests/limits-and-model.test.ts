@@ -36,14 +36,26 @@ describe("limits on public addresses", () => {
     expect(l.allow("email", 0, 1_000_000 + LIMITS.inbound.windowMs + 1)).toBe(true);
   });
 
-  it("an account's daily ceiling holds across many visitors, and one account's traffic does not close another's chat", async () => {
+  it("there is no cap per account: many visitors are all served, and a visitor who hits the limit raises one warning in the desk", async () => {
     const { makeLimiter } = await import("../src/server/rateLimit");
-    const l = makeLimiter({ perKey: 100, windowMs: 60_000, perAccountDay: 5 });
-    const now = Date.UTC(2027, 0, 5, 12);
-    const got = Array.from({ length: 8 }, (_, i) => l.allow(`ip-${i}`, 1, now));
-    expect(got.filter(Boolean).length).toBe(5);
-    expect(l.allow("ip-x", 2, now)).toBe(true);
-    expect(l.allow("ip-y", 1, now + 24 * 3600_000)).toBe(true);
+    const warned: number[] = [];
+    const l = makeLimiter({ perKey: 2, windowMs: 60_000 }, (a) => warned.push(a));
+    for (let i = 0; i < 5000; i++) expect(l.allow(`visitor-${i}`, 1, 1000)).toBe(true);
+    expect([l.allow("one", 7, 1000), l.allow("one", 7, 1000), l.allow("one", 7, 1000), l.allow("one", 7, 1000)]).toEqual([true, true, false, false]);
+    expect(warned).toEqual([7]); // once, not on every refused try
+    expect(l.allow("one", 7, 70_000)).toBe(true); // the window passed
+    process.env.INBOX_LIMIT_CHAT_PER_10_MIN = "1";
+    try {
+      t.limiters.chat.reset();
+      const before = (await t.rowsA(`SELECT 1 FROM alerts WHERE kind = 'limit_reached'`)).length;
+      const ask = () => t.pub("/api/public/chat", { key: t.DEMO.a.chatKey, visitorKey: "limit-warning-visitor-01", message: "What are your opening hours?" });
+      expect((await ask()).status).toBe(200);
+      expect((await ask()).status).toBe(429);
+      await new Promise((r) => setTimeout(r, 100));
+      const rows = await t.rowsA<{ body: string }>(`SELECT body FROM alerts WHERE kind = 'limit_reached' ORDER BY id`);
+      expect(rows.length).toBe(before + 1);
+      expect(rows.at(-1)!.body).toMatch(/reached the limit on website chat/);
+    } finally { delete process.env.INBOX_LIMIT_CHAT_PER_10_MIN; t.limiters.chat.reset(); }
   });
 
   it("sign-in: wrong passwords are refused and then slowed", async () => {
