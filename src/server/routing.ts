@@ -10,7 +10,7 @@ import { cleanTag, PRIORITIES, teamOf } from "./tickets";
 import type { Staff } from "./auth";
 
 export type Conditions = { channel?: "web" | "email" | "text"; words?: string[]; tag?: string; emailDomain?: string; nameContains?: string };
-export type Actions = { teamId?: number; assignTo?: number; addTag?: string; priority?: string };
+type Actions = { teamId?: number; assignTo?: number; addTag?: string; priority?: string };
 const person = (s: Staff) => ({ kind: "person" as const, userId: s.userId });
 const flat = (t: string): string => ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 

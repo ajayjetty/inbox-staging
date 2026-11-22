@@ -18,7 +18,7 @@ export type Blank = { name: string; kind: "text" | "tick" | "choice"; options?: 
 export const MAX_FORM_BYTES = 5_000_000;
 
 /** Read a PDF form's blanks. A PDF with no form fields (a scan, or a document made to be printed) cannot be filled. */
-export async function blanksOf(bytes: Uint8Array): Promise<Blank[]> {
+async function blanksOf(bytes: Uint8Array): Promise<Blank[]> {
   let pdf: PDFDocument;
   try { pdf = await PDFDocument.load(bytes); } catch (e) { throw new Error(/encrypt/i.test(String((e as Error).message)) ? "That PDF is locked with a password, so it cannot be filled." : "That file could not be read as a PDF."); }
   const blanks: Blank[] = [];
@@ -52,7 +52,7 @@ export async function saveForm(staff: Staff, name: string, filename: string, byt
 
 export type Source = { key: string; label: string };
 /** The places a value can come from. `ask` means a person types it when the form is filled. */
-export async function sourcesIn(q: Q): Promise<Source[]> {
+async function sourcesIn(q: Q): Promise<Source[]> {
   return [
     { key: "customer.name", label: "The customer's name" }, { key: "customer.first_name", label: "The customer's first name" }, { key: "customer.email", label: "The customer's email" },
     { key: "customer.phone", label: "The customer's phone" }, { key: "customer.address", label: "The customer's address" },

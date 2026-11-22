@@ -631,8 +631,6 @@ ${said ? `<p role="alert" style="color:#b42318">${esc(said)}</p>` : ""}
   };
   // Two methods only: GET is a provider proving it owns the address, POST carries messages. Nothing else is answered.
   for (const method of ["get", "post"] as const) app[method]("/api/inbound/channel/:name", (req, res) => { void takeFromProvider(String(req.params.name), req, res); });
-  // The text carrier's older address, kept so an existing carrier setting keeps working.
-  app.post("/api/inbound/text", (req, res) => { void takeFromProvider("text", req, res); });
 
   // A picture going out with a message is fetched by the carrier from here. The link is signed and names one file.
   app.get("/api/public/media/:token", async (req: Request, res: Response) => {

@@ -11,8 +11,8 @@ import { ENV } from "./env";
 import { lexemesOf } from "./knowledge";
 import { ratingIn } from "./satisfaction";
 
-export type ChartLabel = "counts" | "association" | "causal_tested";
-export const LABEL_TEXT: Record<ChartLabel, string> = { counts: "Counts", association: "Moves together, not proven cause", causal_tested: "Tested for cause, see notes" };
+type ChartLabel = "counts" | "association" | "causal_tested";
+const LABEL_TEXT: Record<ChartLabel, string> = { counts: "Counts", association: "Moves together, not proven cause", causal_tested: "Tested for cause, see notes" };
 export type Chart = { id: string; title: string; label: ChartLabel; note?: string; unit?: string; rows: Array<{ name: string; value: number; detail?: string }> };
 
 /** A chart with no label, or a label that is not one of the three, is refused. There is no default. */
@@ -59,7 +59,7 @@ export async function ticketFacts(q: Q, from: Date, to: Date, comeBackDays = 7):
 }
 
 export type Resolution = { tickets: number; confirmed: number; wentQuiet: number; cameBack: number; open: number; aiOnlyWentQuiet: number; aiOnlyConfirmed: number; unhappy: number; comeBackDays: number };
-export function resolutionOf(facts: TicketFacts[], comeBackDays = 7): Resolution {
+function resolutionOf(facts: TicketFacts[], comeBackDays = 7): Resolution {
   const n = (f: (t: TicketFacts) => boolean) => facts.filter(f).length;
   return { tickets: facts.length, confirmed: n((t) => t.outcome === "confirmed"), wentQuiet: n((t) => t.outcome === "went_quiet"), cameBack: n((t) => t.outcome === "came_back"), open: n((t) => t.outcome === "open"),
     aiOnlyWentQuiet: n((t) => t.aiOnly && t.outcome === "went_quiet"), aiOnlyConfirmed: n((t) => t.aiOnly && t.outcome === "confirmed"), unhappy: n((t) => t.csat != null && t.csat <= 2), comeBackDays };
@@ -121,7 +121,7 @@ async function contactEvents(q: Q, from: Date, to: Date): Promise<Array<{ custom
 }
 
 const csv = (v: unknown): string => { const s = v == null ? "" : v instanceof Date ? v.toISOString() : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-export const EVENT_COLUMNS = ["ticket_id", "customer_id", "channel", "team_id", "event", "at", "value"] as const;
+const EVENT_COLUMNS = ["ticket_id", "customer_id", "channel", "team_id", "event", "at", "value"] as const;
 
 /**
  * The event log in a tidy long shape for analysis tools: one row per event, one event per row. No message text and
@@ -190,7 +190,7 @@ export async function topics(q: Q, from: Date, to: Date, minShare = 0.34): Promi
 
 export type Cost = { calls: number; inputTokens: number; outputTokens: number; cost: number | null };
 /** Model use and cost. Cost is only shown when the builder has set their own prices; Inbox ships with none. */
-export async function modelCost(q: Q, from: Date, to: Date): Promise<{ total: Cost; byMonth: Array<Cost & { month: string }>; perConversation: Cost & { conversations: number }; byKind: Array<Cost & { kind: string }>; pricesSet: boolean }> {
+async function modelCost(q: Q, from: Date, to: Date): Promise<{ total: Cost; byMonth: Array<Cost & { month: string }>; perConversation: Cost & { conversations: number }; byKind: Array<Cost & { kind: string }>; pricesSet: boolean }> {
   const rows = (await q.query<{ conversation_id: number | null; kind: string; input_tokens: number; output_tokens: number; at: Date }>(`SELECT conversation_id, kind, input_tokens, output_tokens, at FROM model_calls WHERE at >= $1 AND at < $2`, [from, to])).rows;
   const pin = ENV.priceInPerMillion, pout = ENV.priceOutPerMillion, pricesSet = pin != null && pout != null;
   const sum = (xs: typeof rows): Cost => { const i = xs.reduce((n, r) => n + r.input_tokens, 0), o = xs.reduce((n, r) => n + r.output_tokens, 0); return { calls: xs.length, inputTokens: i, outputTokens: o, cost: pricesSet ? Math.round(((i * pin! + o * pout!) / 1_000_000) * 10000) / 10000 : null }; };

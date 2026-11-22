@@ -7,7 +7,7 @@ export class BadSetting extends Error {}
 import { validQuiet } from "./texting";
 
 export type DeskSettings = Schedule & { firstReplyMinutes: number | null; resolveMinutes: number | null; warnFraction: number; escalateAfterMinutes: number | null; askSatisfaction: boolean; undoSeconds: number; quietStart: string | null; quietEnd: string | null };
-export const DEFAULTS: DeskSettings = { timezone: "UTC", hours: null, holidays: [], firstReplyMinutes: null, resolveMinutes: null, warnFraction: 0.8, escalateAfterMinutes: null, askSatisfaction: false, undoSeconds: 0, quietStart: null, quietEnd: null };
+const DEFAULTS: DeskSettings = { timezone: "UTC", hours: null, holidays: [], firstReplyMinutes: null, resolveMinutes: null, warnFraction: 0.8, escalateAfterMinutes: null, askSatisfaction: false, undoSeconds: 0, quietStart: null, quietEnd: null };
 
 export async function settingsIn(q: Q): Promise<DeskSettings> {
   const r = (await q.query(`SELECT * FROM account_settings LIMIT 1`)).rows[0];

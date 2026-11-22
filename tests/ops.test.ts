@@ -8,7 +8,7 @@ const metrics = async (key?: string) => { const res = await fetch(`${t.base}/met
 
 describe("health, metrics and logs (task 178)", () => {
   it("the health address says the server is up and can reach its database, and nothing else", async () => {
-    const res = await fetch(`${t.base}/healthz`);
+    const res = await fetch(`${t.base}/health`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -78,7 +78,7 @@ describe("health, metrics and logs (task 178)", () => {
       console.log("plain", { nested: "leo@harborbikes.example" });
       const id = (await t.rowsA<{ id: number }>(`SELECT id FROM conversations ORDER BY id LIMIT 1`))[0].id;
       await fetch(`${t.base}/api/desk/conversations/${id}?token=very-secret-value&email=ada.moreno@example.com`, { headers: { cookie: t.cookieA, "x-forwarded-for": "203.0.113.77" } });
-      await fetch(`${t.base}/healthz`);
+      await fetch(`${t.base}/health`);
     } finally { removeLogScrubber(); Object.assign(console, real); delete process.env.INBOX_LOG; }
     const parsed = lines.map((l) => JSON.parse(l));
     expect(parsed[0]).toMatchObject({ level: "error", msg: "[chat] insert failed for [email], phone [phone]" });
@@ -117,7 +117,7 @@ describe("health, metrics and logs (task 178)", () => {
       // "Who am I" with the database gone is a failure (500). It must not say "please sign in" (401), which would be a lie about why.
       expect((await fetch(`${t.base}/api/me`, { headers: { cookie: t.cookieA } })).status).toBe(500);
       expect((await fetch(`${t.base}/api/logout`, { method: "POST", headers: { cookie: t.cookieA } })).status).toBe(500);
-      const res = await fetch(`${t.base}/healthz`);
+      const res = await fetch(`${t.base}/health`);
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ ok: false });
       process.env.INBOX_METRICS_TOKEN = "made-up-metrics-key-0001";

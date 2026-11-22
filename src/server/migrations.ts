@@ -209,6 +209,11 @@ async function eraseWithHold(db: Raw): Promise<void> {
   `);
 }
 
+/** Step 9: which request made each audit row, and how long each model call took. */
+async function traceColumns(db: Raw): Promise<void> {
+  await db.exec(`ALTER TABLE audit ADD COLUMN request_id text; ALTER TABLE model_calls ADD COLUMN duration_ms int;`);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
@@ -218,6 +223,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 6, name: "an account's own word list for search", up: synonymsColumn },
   { version: 7, name: "website chat waits for a person unless the business turns answers on", up: chatWaitsByDefault },
   { version: 8, name: "erasing a person hides them first and purges after a set hold", up: eraseWithHold },
+  { version: 9, name: "the request behind each audit row, and the time each model call took", up: traceColumns },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 

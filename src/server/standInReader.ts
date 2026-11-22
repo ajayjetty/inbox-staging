@@ -49,7 +49,7 @@ export function isUpset(text: string): boolean {
   return /!{3,}/.test(t);
 }
 /** A visitor asking for a person. Narrow on purpose; anything else still reaches the inbox for a person to see. */
-export function asksForPerson(text: string): boolean {
+function asksForPerson(text: string): boolean {
   return /\b(human|real person|a person|an agent|someone (real|on your team)|representative|speak (to|with) (someone|somebody|a manager)|talk (to|with) (someone|somebody|a manager))\b/i.test(text);
 }
 

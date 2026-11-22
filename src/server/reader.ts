@@ -14,6 +14,7 @@
 import { callModel } from "./model";
 import { ENV } from "./env";
 import { withAccount } from "./db";
+import { addMessage } from "./conversations";
 import { rulesOf } from "./rules";
 import { CUSTOMER_LANGS, type CustomerLang } from "./language";
 import { standInReading } from "./standInReader";
@@ -62,6 +63,6 @@ export async function applyReading(accountId: number, conversationId: number, re
   await withAccount(accountId, async (q) => {
     if (reading.read) { if (reading.language) await q.query(`UPDATE conversations SET language = $2 WHERE id = $1`, [conversationId, reading.language]); return; }
     await q.query(`UPDATE conversations SET needs_person = true WHERE id = $1`, [conversationId]);
-    await q.query(`INSERT INTO messages (account_id, conversation_id, sender, body) VALUES ($1,$2,'system',$3)`, [accountId, conversationId, UNREAD_NOTE]);
+    await addMessage(q, { id: conversationId, account_id: accountId }, "system", UNREAD_NOTE);
   });
 }

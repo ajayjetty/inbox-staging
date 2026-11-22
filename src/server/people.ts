@@ -13,7 +13,7 @@ import { checkCode, newRecoveryCodes, newSecret, otpauthUrl, recoveryHash } from
 
 const person = (s: Staff) => ({ kind: "person" as const, userId: s.userId });
 const isRole = (r: unknown): r is Role => (ROLES as readonly string[]).includes(String(r));
-export const MIN_PASSWORD = 10;
+const MIN_PASSWORD = 10;
 
 export async function listPeople(staff: Staff) {
   return (await sys((q) => q.query(`SELECT id, name, email, role, active, totp_enabled AS two_step, (SELECT max(last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last_seen FROM users u WHERE account_id = $1 ORDER BY id`, [staff.accountId]))).rows;

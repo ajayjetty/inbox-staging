@@ -63,7 +63,7 @@ export async function ssoStart(email: string): Promise<{ url: string } | { why: 
 
 type Jwk = { kty: string; kid?: string; n?: string; e?: string; alg?: string; use?: string };
 /** Check an identity token: its signature (RS256) against the provider's keys, then what it claims. Returns the claims. */
-export async function verifyIdToken(token: string, d: Discovery, clientId: string, nonce: string, now = Date.now()): Promise<Record<string, any>> {
+async function verifyIdToken(token: string, d: Discovery, clientId: string, nonce: string, now = Date.now()): Promise<Record<string, any>> {
   const [h, p, sig] = String(token).split(".");
   if (!h || !p || !sig) throw new Error("the identity token is not in three parts");
   const header = JSON.parse(Buffer.from(h, "base64url").toString("utf8")), claims = JSON.parse(Buffer.from(p, "base64url").toString("utf8"));

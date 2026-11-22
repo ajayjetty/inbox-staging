@@ -30,7 +30,7 @@ export const COOKIE = "inbox_session";
 export const SESSION_DAYS = 14;
 
 /** An address as plain IPv4 where it is one ("::ffff:10.0.0.1" is 10.0.0.1). */
-export const plainIp = (ip: string | null | undefined): string => String(ip ?? "").replace(/^::ffff:/i, "").trim();
+const plainIp = (ip: string | null | undefined): string => String(ip ?? "").replace(/^::ffff:/i, "").trim();
 
 /** Is this address inside one of the allowed networks? A network is an address, or an IPv4 range like 203.0.113.0/24. */
 export function ipAllowed(ip: string | null | undefined, networks: string[] | null | undefined): boolean {

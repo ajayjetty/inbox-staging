@@ -1,9 +1,10 @@
 /** The audit trail: who did what, and when. Written in the same transaction as the thing it records where possible. */
 import { createHash } from "node:crypto";
+import { requestId } from "./requestContext";
 import { withAccount, type Q } from "./db";
 
 export type Actor = { kind: "person"; userId: number } | { kind: "model" } | { kind: "customer" } | { kind: "system" };
-export const actorText = (a: Actor): string => (a.kind === "person" ? `person:${a.userId}` : a.kind);
+const actorText = (a: Actor): string => (a.kind === "person" ? `person:${a.userId}` : a.kind);
 
 export type AuditAction =
   | "message_in" | "ai_answered" | "ai_did_not_know" | "draft_made" | "draft_edited" | "draft_discarded"
@@ -20,7 +21,7 @@ export type AuditAction =
   | "example_loaded" | "example_removed" | "history_imported" | "api_key_created" | "api_key_revoked" | "person_erased" | "person_purged" | "person_restored" | "retention_deleted" | "person_deleted" | "person_exported" | "audit_exported";
 
 /** What a row's hash covers: the row before it, and everything the row says. */
-export function rowHash(prev: string | null, r: { accountId: number; at: string; actor: string; action: string; conversationId: number | null; detailText: string }): string {
+function rowHash(prev: string | null, r: { accountId: number; at: string; actor: string; action: string; conversationId: number | null; detailText: string }): string {
   return createHash("sha256").update([prev ?? "start", r.accountId, r.at, r.actor, r.action, r.conversationId ?? "", r.detailText].join("\u001f")).digest("hex");
 }
 
@@ -31,8 +32,8 @@ export function rowHash(prev: string | null, r: { accountId: number; at: string;
 export async function auditIn(q: Q, accountId: number, actor: Actor, action: AuditAction, conversationId: number | null, detail: Record<string, unknown> = {}): Promise<void> {
   const prev = (await q.query<{ hash: string | null }>(`SELECT hash FROM audit WHERE account_id = $1 ORDER BY id DESC LIMIT 1`, [accountId])).rows[0]?.hash ?? null;
   const at = new Date().toISOString(), detailText = JSON.stringify(detail), who = actorText(actor);
-  await q.query(`INSERT INTO audit (account_id, at, actor, action, conversation_id, detail, detail_text, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [accountId, at, who, action, conversationId, detailText, detailText, prev, rowHash(prev, { accountId, at, actor: who, action, conversationId, detailText })]);
+  await q.query(`INSERT INTO audit (account_id, at, actor, action, conversation_id, detail, detail_text, prev_hash, hash, request_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [accountId, at, who, action, conversationId, detailText, detailText, prev, rowHash(prev, { accountId, at, actor: who, action, conversationId, detailText }), requestId()]);
 }
 
 export type AuditCheck = { ok: boolean; rows: number; erased: number; head: string | null; firstBadId?: number; why?: string };

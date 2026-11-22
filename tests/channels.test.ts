@@ -127,9 +127,9 @@ describe("the text carrier on the plug-in shape (task 98)", () => {
     const send = async (path: string, params: Record<string, string>, sign = true) => { const url = `${t.base}${path}`; return (await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...(sign ? { "x-twilio-signature": textSignature(url, params, "test-text-token") } : {}) }, body: new URLSearchParams(params).toString() })); };
     const p = (from: string, sid: string) => ({ From: from, To: t.DEMO.a.textLine, Body: "Do you ship parts?", MessageSid: sid });
     expect((await send("/api/inbound/channel/text", p("+12025550170", "SMa1"))).status).toBe(200);
-    expect((await send("/api/inbound/text", p("+12025550171", "SMa2"))).status).toBe(200);
+    expect((await send("/api/inbound/channel/text", p("+12025550171", "SMa2"))).status).toBe(200);
     expect((await send("/api/inbound/channel/text", p("+12025550172", "SMa3"), false)).status).toBe(403);
-    expect((await send("/api/inbound/text", p("+12025550172", "SMa4"), false)).status).toBe(403);
+    expect((await send("/api/inbound/channel/text", p("+12025550172", "SMa4"), false)).status).toBe(403);
     expect((await conv("text", "+12025550170")).id).toBeGreaterThan(0); expect((await conv("text", "+12025550171")).id).toBeGreaterThan(0);
     expect(await conv("text", "+12025550172")).toBeUndefined();
   });

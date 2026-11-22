@@ -69,9 +69,9 @@ export async function noteContact(q: Q, accountId: number, conversationId: numbe
   return customerId;
 }
 
-export type ChatRow = { id: number; channel: string; who: string; status: string; last: string; lastFrom: string; at: string; unread: boolean; needsPerson: boolean; takenOver: boolean; waitingDraft: boolean };
+type ChatRow = { id: number; channel: string; who: string; status: string; last: string; lastFrom: string; at: string; unread: boolean; needsPerson: boolean; takenOver: boolean; waitingDraft: boolean };
 
-export async function listFor(accountId: number, limit = 100): Promise<ChatRow[]> {
+async function listFor(accountId: number, limit = 100): Promise<ChatRow[]> {
   const rows = (await withAccount(accountId, (q) => q.query(`
     SELECT c.*, m.body AS last_body, m.sender AS last_sender,
       EXISTS (SELECT 1 FROM drafts d WHERE d.conversation_id = c.id AND d.status = 'waiting') AS waiting_draft

@@ -43,17 +43,17 @@ describe("the files for running Inbox somewhere else (tasks 173 and 184)", () =>
   it("the container runs as an ordinary user, checks its own health at the address the server has, and starts the server", async () => {
     expect(docker).toMatch(/^FROM node:22/m);
     expect(docker).toMatch(/^USER node$/m);
-    expect(docker).toMatch(/HEALTHCHECK[\s\S]*\/healthz/);
+    expect(docker).toMatch(/HEALTHCHECK[\s\S]*\/health/);
     expect(docker).toMatch(/CMD \["node_modules\/\.bin\/tsx", "src\/server\/main\.ts"\]/);
     expect(docker).toMatch(/npm ci --omit=dev/);
     // tsx is needed at run time, so it must not be a development-only package.
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
     for (const need of ["tsx", "pg", "express", "@electric-sql/pglite"]) expect(pkg.dependencies[need], need).toBeTruthy();
     for (const dir of ["src", "public", "scripts", "clients", "tools", "examples"]) expect(docker, dir).toMatch(new RegExp(`COPY ${dir} \\./${dir}`));
-    expect(render.services[0]).toMatchObject({ type: "web", runtime: "docker", healthCheckPath: "/healthz", dockerfilePath: "./Dockerfile" });
+    expect(render.services[0]).toMatchObject({ type: "web", runtime: "docker", healthCheckPath: "/health", dockerfilePath: "./Dockerfile" });
     expect(render.databases[0].name).toBe("inbox-db");
     // The health address really is there.
-    expect(readFileSync("src/server/app.ts", "utf8")).toContain('app.get("/healthz"');
+    expect(readFileSync("src/server/app.ts", "utf8")).toContain('app.get("/health"');
   });
 
   // Only when asked to go online: check the one-click file against the host's own published schema, as fetched today.

@@ -2,6 +2,7 @@
 import express, { type Express } from "express";
 import { registerPublicApi } from "./publicApi";
 import { ENV } from "./env";
+import { withRequestId } from "./requestContext";
 import { timingSafeEqual } from "node:crypto";
 import { databaseOk, systemCounts } from "./health";
 import { countRequest, metricsText } from "./metrics";
@@ -11,7 +12,7 @@ import { registerApi } from "./api";
 import { registerInbound } from "./inbound";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const PUBLIC_DIR = path.resolve(here, "../../public");
+const PUBLIC_DIR = path.resolve(here, "../../public");
 
 export function buildApp(extra?: (app: Express) => void): Express {
   const app = express();
@@ -27,12 +28,12 @@ export function buildApp(extra?: (app: Express) => void): Express {
       const ms = Number(process.hrtime.bigint() - began) / 1e6;
       const route = typeof req.route?.path === "string" ? `${req.baseUrl ?? ""}${req.route.path}` : res.statusCode === 404 ? "unmatched" : res.statusCode >= 400 ? "refused" : "static";
       countRequest(req.method, route, res.statusCode, ms);
-      if (ENV.logFormat === "json" && route !== "/healthz") console.log({ event: "request", method: req.method, route, status: res.statusCode, ms: Math.round(ms) });
+      if (ENV.logFormat === "json" && route !== "/health") console.log({ event: "request", method: req.method, route, status: res.statusCode, ms: Math.round(ms) });
     });
     next();
   });
   // Is the server up and can it reach its database? For a load balancer or a container's health check. Says nothing else.
-  app.get("/healthz", async (_req, res) => {
+  app.get("/health", async (_req, res) => {
     const ok = await databaseOk();
     res.status(ok ? 200 : 503).set("Cache-Control", "no-store").json({ ok });
   });
@@ -42,6 +43,7 @@ export function buildApp(extra?: (app: Express) => void): Express {
     if (!want || given.length !== want.length || !timingSafeEqual(Buffer.from(given), Buffer.from(want))) return res.status(404).json({ error: "No such address." });
     res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8").set("Cache-Control", "no-store").send(metricsText(await systemCounts()));
   });
+  app.use((_req, _res, next) => withRequestId(next));
   app.use((req, res, next) => {
     res.set("X-Content-Type-Options", "nosniff");
     res.set("Referrer-Policy", "same-origin");

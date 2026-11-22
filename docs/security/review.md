@@ -46,7 +46,6 @@ Each row is an address that answers without a staff sign-in. A test (`tests/secu
 | `GET /api/public/media/:token` | A text carrier fetching a picture | A signed link naming one file, with an end time; only pictures attached to a draft | None | Fine |
 | `POST /api/inbound/email` | A mail forwarder | HMAC-SHA256 over the time and the raw body with `INBOX_SECRET`, no more than five minutes old; the forwarding address is itself signed per account | 60 a minute; body 8 MB | Fine. F10, fixed |
 | `POST /api/inbound/email-event` | A mail service reporting a bounce | The same signature, with its time | Body 8 MB | Fine. F10, fixed |
-| `POST /api/inbound/text` | The text carrier | The carrier's own request signature; refused always when no token is set | 60 a minute | Fine |
 | `POST /api/inbound/channel/:name` | A messaging provider | The plug-in's own check; refused when it cannot be checked, and nothing in the request is read | 60 a minute | Finding F19, fixed. See F11 |
 | `GET /api/inbound/channel/:name` | A provider proving it owns the address when a line is set up | The plug-in's own challenge check; refused when the plug-in has none | None | Fine. Reads and changes nothing |
 | `GET /api/v1/conversations` | Another program, for the account | An API key in the Authorization header. The key names its account, so every query runs behind the wall as that account. Only the key's hash is stored | 300 a minute per key; 30 wrong keys per caller per 10 minutes; body 200 kB | Fine. The same holds for every `/api/v1` address below |
@@ -63,7 +62,7 @@ Each row is an address that answers without a staff sign-in. A test (`tests/secu
 | `PUT /api/v1/articles/:id` | The same | Key that may write | The same | See F20 |
 | `GET /c/:key` | A visitor following a link | The account's public chat key; the visitor is a random cookie only this page reads; the page runs no script and every message is escaped | Shares the chat read limit | Fine. A message with markup in it is shown as text (tested) |
 | `POST /c/:key` | The same visitor, sending a message | The same. A form on another site cannot use the visitor's cookie, so it can only start a new chat, as anyone can | The chat limits: 15 per caller per 10 minutes, 300 per account per day, 800 characters | Fine |
-| `GET /healthz` | A load balancer or a container's health check | None. It answers `{"ok":true}` or `{"ok":false}` and nothing else | None | Fine. It tells a stranger only that a server is here, which the open port already does |
+| `GET /health` | A load balancer or a container's health check | None. It answers `{"ok":true}` or `{"ok":false}` and nothing else | None | Fine. It tells a stranger only that a server is here, which the open port already does |
 | `GET /metrics` | A monitoring tool | The key in `INBOX_METRICS_TOKEN`, compared in constant time. With no key set the address answers 404, the same as a wrong key | None | Fine. Counts of requests by route pattern and a few whole-install totals; no account, name or message |
 
 Static files (`/`, `/app.js`, `/widget.js`, `/help.html`, `/demo-site.html` and the rest of `public/`) are served to anyone. They hold no data. Hidden files are not served.

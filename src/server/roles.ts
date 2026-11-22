@@ -11,7 +11,7 @@
 export const ROLES = ["read_only", "agent", "admin", "owner"] as const;
 export type Role = (typeof ROLES)[number];
 export const ROLE_LABEL: Record<Role, string> = { read_only: "Read-only", agent: "Agent", admin: "Admin", owner: "Owner" };
-export const atLeast = (have: string, need: Role): boolean => ROLES.indexOf(have as Role) >= ROLES.indexOf(need);
+const atLeast = (have: string, need: Role): boolean => ROLES.indexOf(have as Role) >= ROLES.indexOf(need);
 
 type Rule = [method: "GET" | "POST" | "*", path: RegExp, needs: Role, what: string];
 const ID = "\\d+";

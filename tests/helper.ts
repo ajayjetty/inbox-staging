@@ -67,7 +67,7 @@ export async function boot() {
   /** Post a text the way the carrier does. */
   const textIn = async (params: { From: string; To?: string; Body: string; MessageSid?: string }, sign: boolean | string = true) => {
     const p: Record<string, string> = { To: DEMO.a.textLine, MessageSid: `SM${crypto.randomBytes(8).toString("hex")}`, ...params };
-    const url = `${base}/api/inbound/text`;
+    const url = `${base}/api/inbound/channel/text`;
     const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded" };
     if (sign === true) headers["x-twilio-signature"] = textSignature(url, p, "test-text-token"); else if (typeof sign === "string") headers["x-twilio-signature"] = sign;
     const res = await fetch(url, { method: "POST", headers, body: new URLSearchParams(p).toString() });

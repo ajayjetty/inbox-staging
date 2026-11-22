@@ -61,17 +61,17 @@ export const modelName = (): string => (ENV.modelProvider === "stand-in" ? "stan
 /** Who a model call is for, so its size can be recorded against the account and the ticket. */
 export type Meter = { accountId: number; conversationId?: number | null; kind: string };
 
-async function record(meter: Meter | undefined, input: unknown, output: unknown): Promise<void> {
+async function record(meter: Meter | undefined, input: unknown, output: unknown, began: number): Promise<void> {
   if (!meter) return;
   const n = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
   try {
     const { withAccount } = await import("./db");
-    await withAccount(meter.accountId, (q) => q.query(`INSERT INTO model_calls (account_id, conversation_id, kind, model, input_tokens, output_tokens) VALUES ($1,$2,$3,$4,$5,$6)`, [meter.accountId, meter.conversationId ?? null, meter.kind, ENV.model, n(input), n(output)]));
+    await withAccount(meter.accountId, (q) => q.query(`INSERT INTO model_calls (account_id, conversation_id, kind, model, input_tokens, output_tokens, duration_ms) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [meter.accountId, meter.conversationId ?? null, meter.kind, ENV.model, n(input), n(output), Date.now() - began]));
   } catch (e) { console.error(`[model] the call's size could not be recorded: ${(e as Error)?.message}`); }
 }
 
 export async function callModel(system: string, messages: Array<{ role: "user" | "assistant"; content: string }>, maxTokens: number, meter?: Meter): Promise<string> {
-  const f = fetchForTests ?? fetch;
+  const f = fetchForTests ?? fetch, began = Date.now();
   // A second net: nothing shaped like a card, bank account or ID number goes to a model, wherever the text came from.
   const { redact } = await import("./privacy");
   messages = messages.map((m) => ({ ...m, content: redact(m.content).text }));
@@ -84,7 +84,7 @@ export async function callModel(system: string, messages: Array<{ role: "user" |
     });
     if (!resp.ok) throw new Error(`the model answered ${resp.status}`);
     const data = (await resp.json()) as { content?: Array<{ type: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number } };
-    await record(meter, data.usage?.input_tokens, data.usage?.output_tokens);
+    await record(meter, data.usage?.input_tokens, data.usage?.output_tokens, began);
     return (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
   }
   if (ENV.modelProvider === "compatible") {
@@ -95,7 +95,7 @@ export async function callModel(system: string, messages: Array<{ role: "user" |
     });
     if (!resp.ok) throw new Error(`the model answered ${resp.status}`);
     const data = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-    await record(meter, data.usage?.prompt_tokens, data.usage?.completion_tokens);
+    await record(meter, data.usage?.prompt_tokens, data.usage?.completion_tokens, began);
     return String(data.choices?.[0]?.message?.content ?? "").trim();
   }
   throw new Error("no model is set up");

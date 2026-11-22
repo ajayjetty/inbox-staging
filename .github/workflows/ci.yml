@@ -1,0 +1,49 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci-only-made-up, POSTGRES_USER: ci_admin }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci_admin" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run quality
+      - name: Tests, built-in database, no key and no network to any provider
+        run: npm test
+      - name: Tests on a Postgres server, as a role that is not a superuser
+        env: { PGPASSWORD: ci-only-made-up }
+        run: |
+          psql -h localhost -U ci_admin -d postgres -c "CREATE ROLE inbox_owner LOGIN PASSWORD 'ci-only-made-up' CREATEDB CREATEROLE"
+          INBOX_TEST_DATABASE_URL=postgres://inbox_owner:ci-only-made-up@localhost:5432/postgres npm run test:server
+      - name: No known serious vulnerability in what ships
+        run: npm audit --omit=dev --audit-level=high
+      - name: Secret scan over the whole history
+        run: |
+          V=8.30.1; F=gitleaks_${V}_linux_x64.tar.gz
+          curl -fsSLO https://github.com/gitleaks/gitleaks/releases/download/v$V/$F
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v$V/gitleaks_${V}_checksums.txt | grep " $F$" | sha256sum -c -
+          tar xzf $F gitleaks && ./gitleaks detect --no-banner --redact
+      - name: Quick start from this checkout, then an accessibility check of every main screen
+        run: |
+          # Installed here only, not in the project: axe-core is MPL-2.0 and is a test tool that never ships.
+          npm install --no-save playwright@1.49.1 axe-core@4.10.2
+          npx playwright install --with-deps chromium
+          PORT=4100 npm run demo > demo.log 2>&1 &
+          for i in $(seq 1 40); do curl -fsS localhost:4100/health && break; sleep 1; done
+          curl -fsS localhost:4100/health
+          BASE=http://localhost:4100 node scripts/a11y.mjs

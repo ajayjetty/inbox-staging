@@ -15,7 +15,7 @@ function titleFromName(name: string): string {
 }
 
 /** Markdown to the plain paragraphs the search reads. The first heading becomes the title. */
-export function fromMarkdown(name: string, text: string): Imported {
+function fromMarkdown(name: string, text: string): Imported {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const h = lines.findIndex((l) => /^#{1,6}\s+\S/.test(l));
   const title = h >= 0 ? lines[h].replace(/^#{1,6}\s+/, "").replace(/#+\s*$/, "").trim() : titleFromName(name);
@@ -29,11 +29,11 @@ export function fromMarkdown(name: string, text: string): Imported {
   return { title: title.slice(0, 200), body, source: `file: ${name}` };
 }
 
-export function fromText(name: string, text: string): Imported {
+function fromText(name: string, text: string): Imported {
   return { title: titleFromName(name), body: text.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(), source: `file: ${name}` };
 }
 
-export async function fromPdf(name: string, bytes: Uint8Array): Promise<Imported> {
+async function fromPdf(name: string, bytes: Uint8Array): Promise<Imported> {
   const { extractText } = await import("unpdf");
   const { text } = await extractText(new Uint8Array(bytes), { mergePages: false });
   const body = (Array.isArray(text) ? text : [text]).map((p) => String(p).replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n\n");

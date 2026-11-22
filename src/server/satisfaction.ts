@@ -8,7 +8,7 @@ import { auditIn } from "./audit";
 import { lastCustomerMessageId } from "./conversations";
 import { settingsIn } from "./settings";
 
-export const questionFor = (business: string): string => `Thanks for getting in touch with ${business}. How did we do? Reply with a number from 1 (poor) to 5 (great).`;
+const questionFor = (business: string): string => `Thanks for getting in touch with ${business}. How did we do? Reply with a number from 1 (poor) to 5 (great).`;
 
 /** A message that is only a rating: "5", "4/5", "5 stars", "3 out of 5". Anything with more to say is a normal message. */
 export function ratingIn(text: string): number | null {

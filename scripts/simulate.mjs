@@ -17,7 +17,7 @@ if (kind === "email") {
   console.log(res.status, await res.text());
 } else if (kind === "text") {
   const params = { From: from || "+12025550155", To: "+12025550100", Body: message || "Hi, are you open on Sunday?", MessageSid: `SM${id}` };
-  const url = `${base}/api/inbound/text`;
+  const url = `${base}/api/inbound/channel/text`;
   const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": crypto.createHmac("sha1", TOKEN).update(data).digest("base64") }, body: new URLSearchParams(params).toString() });
   console.log(res.status, await res.text());

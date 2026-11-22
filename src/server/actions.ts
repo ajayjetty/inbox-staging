@@ -15,9 +15,9 @@ import { assertPublicUrl } from "./imports";
 import { phoneKey } from "./phone";
 import type { Staff } from "./auth";
 
-export type ActionInput = { key: string; label: string; kind: "text" | "number"; required?: boolean };
-export type ActionContext = { accountId: number; conversationId: number; customer: Row | null; runId: number; key: string };
-export type ActionResult = { said: string; data?: Record<string, unknown> };
+type ActionInput = { key: string; label: string; kind: "text" | "number"; required?: boolean };
+type ActionContext = { accountId: number; conversationId: number; customer: Row | null; runId: number; key: string };
+type ActionResult = { said: string; data?: Record<string, unknown> };
 export type ActionDef = {
   name: string;
   label: string;
@@ -33,7 +33,7 @@ export type ActionDef = {
 
 const money = (n: unknown): string => Number(n).toFixed(2);
 
-export const BUILT_IN: ActionDef[] = [
+const BUILT_IN: ActionDef[] = [
   {
     name: "lookup_order", label: "Look up an order", changes: false,
     inputs: [{ key: "order", label: "Order number", kind: "text", required: true }],
@@ -132,7 +132,7 @@ export async function saveCustomAction(staff: Staff, input: Record<string, unkno
 }
 
 /** Tidy and check the inputs a person or a model gave against the action's own list. Unknown keys are dropped. */
-export function checkInput(def: ActionDef, raw: unknown): { input?: Record<string, string | number>; why?: string } {
+function checkInput(def: ActionDef, raw: unknown): { input?: Record<string, string | number>; why?: string } {
   const given = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>, input: Record<string, string | number> = {};
   for (const f of def.inputs) {
     const v = given[f.key];

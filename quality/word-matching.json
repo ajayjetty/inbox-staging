@@ -1,0 +1,314 @@
+[
+ {
+  "file": "actions.ts",
+  "class": "owed-V3",
+  "hits": 3,
+  "why": "Looks for an order number shape in a message to propose an action, which needs a yes. V3 feature."
+ },
+ {
+  "file": "analytics.ts",
+  "class": "owed-V3",
+  "hits": 3,
+  "why": "\"Confirmed\" in reports is a list of thank-you phrases. V3 feature."
+ },
+ {
+  "file": "answerer.ts",
+  "class": "owed-V2",
+  "hits": 4,
+  "why": "The check of an answer against its article compares words and a list of opposites. V1 only uses it on a real model's answer. To be moved to a model check at V2 (answer quality)."
+ },
+ {
+  "file": "api.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "apiSpec.ts",
+  "class": "format",
+  "hits": 4,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "app.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "auth.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "backup.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "channels.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "chatIdentity.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "conversations.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "db.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "desk.ts",
+  "class": "format",
+  "hits": 3,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "emailAddress.ts",
+  "class": "format",
+  "hits": 6,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "emailEvents.ts",
+  "class": "owed-V3",
+  "hits": 8,
+  "why": "Reads bounce reports: mostly a standard format, with a few plain-text phrases. V3 feature."
+ },
+ {
+  "file": "emailParse.ts",
+  "class": "owed-V3",
+  "hits": 8,
+  "why": "Finds where quoted text starts in an email by its usual markers. V3 feature."
+ },
+ {
+  "file": "env.ts",
+  "class": "format",
+  "hits": 4,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "events.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "exampleDesk.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "fields.ts",
+  "class": "format",
+  "hits": 4,
+  "why": "Field names and value shapes."
+ },
+ {
+  "file": "forms.ts",
+  "class": "format",
+  "hits": 3,
+  "why": "PDF field names and value shapes."
+ },
+ {
+  "file": "hours.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "importers.ts",
+  "class": "format",
+  "hits": 3,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "imports.ts",
+  "class": "format",
+  "hits": 9,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "inbound.ts",
+  "class": "format",
+  "hits": 12,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "knowledge.ts",
+  "class": "owed-V2",
+  "hits": 1,
+  "why": "Search ranks passages by shared word stems. It finds candidates; it is not a decision about what the customer means. Reviewed at V2."
+ },
+ {
+  "file": "language.ts",
+  "class": "stand-in",
+  "hits": 1,
+  "why": "detectLanguage is imported only by the stand-in reader."
+ },
+ {
+  "file": "mailbox.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "main.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "migrations.ts",
+  "class": "format",
+  "hits": 23,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "model.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "optOuts.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Exact carrier stop keywords: the owner's ruling R1 allows these as a format."
+ },
+ {
+  "file": "people.ts",
+  "class": "format",
+  "hits": 4,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "phone.ts",
+  "class": "format",
+  "hits": 4,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "privacy.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "publicApi.ts",
+  "class": "format",
+  "hits": 8,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "reader.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "reviews.ts",
+  "class": "owed-V2",
+  "hits": 2,
+  "why": "Knowledge gaps. V2 feature."
+ },
+ {
+  "file": "roles.ts",
+  "class": "format",
+  "hits": 17,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "routing.ts",
+  "class": "owed-V2",
+  "hits": 9,
+  "why": "Routing rules match words the operator wrote. V2 feature."
+ },
+ {
+  "file": "rules.ts",
+  "class": "owed-V2",
+  "hits": 1,
+  "why": "\"Never say\" matches the operator's own exact phrases in an answer. Reviewed at V2."
+ },
+ {
+  "file": "satisfaction.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "sendDoor.ts",
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "sendLedger.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "settings.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "sso.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "standInReader.ts",
+  "class": "stand-in",
+  "hits": 4,
+  "why": "The word lists used only with INBOX_READER=stand-in, for the keyless demo and tests. Nothing else may import this file."
+ },
+ {
+  "file": "suggest.ts",
+  "class": "owed-V2",
+  "hits": 4,
+  "why": "Suggests a team when its name appears in the message. V2 feature; a suggestion needs a person to accept."
+ },
+ {
+  "file": "targets.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "texting.ts",
+  "class": "format",
+  "hits": 5,
+  "why": "Exact carrier start keywords (ruling R1), time shapes and the GSM character set."
+ },
+ {
+  "file": "tickets.ts",
+  "class": "format",
+  "hits": 5,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ },
+ {
+  "file": "totp.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+ }
+]

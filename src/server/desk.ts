@@ -12,6 +12,7 @@ import { auditIn } from "./audit";
 import { addMessage, conversationById, lastCustomerMessageId, messagesOf } from "./conversations";
 import { replySubject } from "./emailAddress";
 import { sendToCustomer, type DoorResult } from "./sendDoor";
+import { redact } from "./privacy";
 import type { Staff } from "./auth";
 
 export async function readConversation(staff: Staff, id: number) {
@@ -40,7 +41,7 @@ function addressOf(c: Row): string {
 }
 
 /** The largest picture a messaging channel will carry. */
-export const MAX_PICTURE_BYTES = 1_000_000;
+const MAX_PICTURE_BYTES = 1_000_000;
 
 export type SendOptions = {
   sendAnyway?: boolean;
@@ -78,7 +79,7 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
     if (!c) return { error: "There is no such conversation." } as const;
     let body = (editedBody ?? d.body).trim();
     if (!body) return { error: "The message is empty." } as const;
-    if (body !== d.body) await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "draft_edited", c.id, { draftId });
+    if (body !== d.body) await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "draft_edited", c.id, { draftId, from: redact(d.body).text, to: redact(body).text });
     if (opts.cc?.length && c.channel !== "email") return { error: "Nothing was sent: only an email can carry files or copies." } as const;
     if (files.length && c.channel !== "email") {
       // A messaging channel may carry a few small pictures, if its plug-in says so. Nothing else.
@@ -263,7 +264,7 @@ export async function takeOver(staff: Staff, conversationId: number, take: boole
     const c = (await q.query(`UPDATE conversations SET taken_over_by = $2, ai_paused = $3, needs_person = CASE WHEN $3 THEN needs_person ELSE false END WHERE id = $1 RETURNING id`,
       [conversationId, take ? staff.userId : null, take])).rows[0];
     if (!c) return false;
-    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, take ? "taken_over" : "handed_back", conversationId, {});
+    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, take ? "taken_over" : "handed_back", conversationId, { from: take ? "ai" : "person", to: take ? "person" : "ai" });
     return true;
   });
 }

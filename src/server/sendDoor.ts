@@ -33,9 +33,9 @@ import { isSuppressed } from "./privacy";
  *  - standing: a person approved one fixed text once (the email acknowledgement, or the one confirmation a person
  *    gets after asking us to stop texting), and the account's record of that yes still holds exactly those words. The door reads the record itself; it does not take the caller's word for it.
  */
-export type SendApproval = { by: "pressed"; userId: number; draftId: number } | { by: "standing"; what: "acknowledgement" | "stop_confirmation" };
+type SendApproval = { by: "pressed"; userId: number; draftId: number } | { by: "standing"; what: "acknowledgement" | "stop_confirmation" };
 
-export function approvalRefused(a: SendApproval | null | undefined): string | null {
+function approvalRefused(a: SendApproval | null | undefined): string | null {
   if (!a || typeof a !== "object") return "Nothing was sent: it goes only on a person's yes.";
   if (a.by === "standing") return a.what === "acknowledgement" || a.what === "stop_confirmation" ? null : "Nothing was sent: it goes only on a person's yes.";
   if (a.by !== "pressed") return "Nothing was sent: it goes only on a person's yes.";
@@ -68,7 +68,7 @@ export type DoorOrder = {
 const lower = (s: unknown): string => String(s ?? "").trim().toLowerCase();
 
 /** The headers every outgoing email carries: its own id, the thread it answers, a loop mark, and one-click unsubscribe. */
-export async function emailHeaders(accountId: number, conversationId: number, to: string): Promise<Record<string, string>> {
+async function emailHeaders(accountId: number, conversationId: number, to: string): Promise<Record<string, string>> {
   const known = (await withAccount(accountId, (q) => q.query<{ message_id: string; direction: string }>(`SELECT message_id, direction FROM email_ids WHERE conversation_id = $1 ORDER BY id`, [conversationId]))).rows;
   const lastIn = [...known].reverse().find((k) => k.direction === "in")?.message_id;
   const link = `${ENV.publicUrl.replace(/\/$/, "")}/api/public/unsubscribe?t=${signToken("unsubscribe", accountId, lower(to))}`;

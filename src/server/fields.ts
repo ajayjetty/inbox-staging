@@ -28,7 +28,7 @@ export async function saveField(staff: Staff, input: Record<string, unknown>): P
 }
 
 /** Check one value against its field. Returns the tidy value, null to clear it, or a reason it is not acceptable. */
-export function checkValue(def: FieldDef, raw: unknown): { value: string | number | null } | { why: string } {
+function checkValue(def: FieldDef, raw: unknown): { value: string | number | null } | { why: string } {
   const text = String(raw ?? "").trim();
   if (!text) return { value: null };
   if (def.kind === "number") { const n = Number(text); return Number.isFinite(n) ? { value: n } : { why: `${def.label} must be a number.` }; }

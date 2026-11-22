@@ -77,7 +77,7 @@ export const T = (english) => (lang !== "en" && DICT[lang] && Object.prototype.h
 export const labels = (table) => new Proxy(table, { get: (o, k) => (typeof o[k] === "string" ? T(o[k]) : o[k]) });
 
 /** Translate the fixed text already in the page: buttons, headings, labels, column heads, placeholders. Run once, before any data is shown. */
-export function translatePage(root = globalThis.document) {
+function translatePage(root = globalThis.document) {
   if (!root || lang === "en") return;
   root.documentElement?.setAttribute("lang", lang);
   for (const n of root.querySelectorAll("button, h1, h2, h3, th, td, option, a, span, p, strong, summary")) if (!n.children.length && n.textContent.trim()) { const said = n.textContent.trim(), t = T(said); if (t !== said) n.textContent = t; }

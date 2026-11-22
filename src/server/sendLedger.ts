@@ -11,18 +11,18 @@ import { withAccount } from "./db";
 
 /** "email", "text" and "web" are built in. A channel plug-in adds its own name. */
 export type Channel = string;
-export const REFUSED = "refused";
+const REFUSED = "refused";
 /** A carrier refusing the same message this many times stops further tries. */
-export const MAX_REFUSALS = 10;
+const MAX_REFUSALS = 10;
 /** A claim younger than this with no outcome is treated as still going. */
-export const IN_FLIGHT_MS = 5 * 60_000;
+const IN_FLIGHT_MS = 5 * 60_000;
 
 export function sendKeyOf(accountId: number, channel: Channel, to: string, body: string, inReplyTo: number | null): string {
   const norm = (s: string) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   return createHash("sha256").update(`${accountId}|${channel}|${norm(to)}|${norm(body)}|${inReplyTo ?? "first"}`).digest("hex");
 }
 
-export function refusalsOf(providerId: string | null | undefined): number {
+function refusalsOf(providerId: string | null | undefined): number {
   const m = /^refusals:([0-9]+)$/.exec(providerId ?? "");
   return m ? Number(m[1]) : 0;
 }

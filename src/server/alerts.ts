@@ -7,7 +7,7 @@ import { type Q } from "./db";
 import { auditIn } from "./audit";
 
 /** The same alert about the same conversation is not raised twice within this window. */
-export const REPEAT_WINDOW_MIN = 5;
+const REPEAT_WINDOW_MIN = 5;
 
 export async function raiseAlert(q: Q, accountId: number, kind: "new_conversation" | "needs_person" | "new_message", body: string, conversationId: number | null): Promise<boolean> {
   const dup = await q.query(`SELECT 1 FROM alerts WHERE kind = $1 AND conversation_id IS NOT DISTINCT FROM $2 AND created_at > now() - ($3 || ' minutes')::interval LIMIT 1`, [kind, conversationId, String(REPEAT_WINDOW_MIN)]);

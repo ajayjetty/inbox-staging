@@ -20,17 +20,18 @@ Made by `npm run licences` from `package-lock.json`. Do not edit by hand. Inbox 
 
 Where a package offers a choice ("A OR B"), the permissive one is taken. One does: `@zone-eu/mailsplit` is offered under MIT or the EUPL, and is used under MIT.
 
-## Development and tests only (134 packages)
+## Development and tests only (199 packages)
 
 These are not part of a running install.
 
 | Licence | Packages |
 |---|---|
-| MIT | 124 |
+| MIT | 180 |
+| ISC | 6 |
+| 0BSD | 4 |
+| BSD-3-Clause | 3 |
 | MIT-0 | 3 |
 | Apache-2.0 | 2 |
-| BSD-3-Clause | 2 |
-| ISC | 2 |
 | PSF-2.0 | 1 |
 
 ## The optional analysis notebooks (Python, 52 packages)

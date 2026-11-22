@@ -60,7 +60,7 @@ Then start the server with `DATABASE_URL` set and the **same** `INBOX_SECRET`. P
 - Sign in. Open a conversation from before the upgrade: its messages, notes and files are there.
 - **Audit trail**, "Check the trail has not been changed": it passes.
 - Sign in as a second account if you have one: it sees only its own data.
-- `curl localhost:4100/healthz` answers `{"ok":true}`.
+- `curl localhost:4100/health` answers `{"ok":true}`.
 - Leave live sending off (the catcher) for the first hour if you can, and send yourself one test reply.
 
 ## What is tested, and what is not

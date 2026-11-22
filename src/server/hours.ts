@@ -3,7 +3,7 @@
  * time" (reply-time targets, escalation, the out-of-hours line) is worked out here. The clock is always passed in,
  * so tests use a fake one. Daylight saving changes are handled by working in real instants, not wall-clock sums.
  */
-export const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export type Day = (typeof DAYS)[number];
 /** Opening intervals per weekday, as local "HH:MM" pairs. A day with no entry is closed. */
 export type Hours = Partial<Record<Day, Array<[string, string]>>>;
@@ -68,7 +68,7 @@ function openOn(date: string, s: Schedule): Array<[number, number]> {
 }
 
 /** With no hours set, an account counts as always open: every minute is business time. */
-export const alwaysOpen = (s: Schedule): boolean => !s.hours;
+const alwaysOpen = (s: Schedule): boolean => !s.hours;
 
 export function isOpen(s: Schedule, at: Date): boolean {
   if (alwaysOpen(s)) return true;

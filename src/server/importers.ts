@@ -18,8 +18,8 @@ import type { Staff } from "./auth";
 
 export const IMPORT_SOURCES = ["zendesk", "intercom", "chatwoot", "mbox"] as const;
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
-export type ImportedMessage = { from: "customer" | "person" | "note"; body: string; at: Date; author?: string | null };
-export type ImportedTicket = {
+type ImportedMessage = { from: "customer" | "person" | "note"; body: string; at: Date; author?: string | null };
+type ImportedTicket = {
   externalId: string; subject: string | null; status: "open" | "waiting_us" | "waiting_customer" | "solved" | "closed";
   createdAt: Date; customer: { name?: string | null; email?: string | null; phone?: string | null }; tags: string[]; messages: ImportedMessage[];
 };
@@ -59,7 +59,7 @@ export function parseZendesk(data: any): Parsed {
 }
 
 /** Intercom: `conversations`, each with `source` (the first message) and `conversation_parts.conversation_parts`. */
-export function parseIntercom(data: any): Parsed {
+function parseIntercom(data: any): Parsed {
   const problems: string[] = [];
   const who = (a: any): "customer" | "person" => (["user", "lead", "contact"].includes(String(a?.type)) ? "customer" : "person");
   const tickets = arr(data?.conversations ?? data).flatMap((c) => {

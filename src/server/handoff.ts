@@ -8,7 +8,7 @@ import { isOpen, nextOpening, sayWhen, type Schedule } from "./hours";
 import { standInSummary } from "./model";
 
 export type HandoffReason = "did_not_know" | "asked_for_person" | "upset" | "topic" | "answer_refused" | "approval_mode" | "unread";
-export const REASON_TEXT: Record<HandoffReason, string> = {
+const REASON_TEXT: Record<HandoffReason, string> = {
   did_not_know: "No article covered the question.",
   unread: "Nothing could read this message, so the AI stepped back.",
   asked_for_person: "The customer asked for a person.",

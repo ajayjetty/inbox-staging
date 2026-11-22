@@ -93,7 +93,7 @@ docker compose exec inbox node_modules/.bin/tsx scripts/new-account.mts "Your bu
 ```
 
 ```bash
-curl http://localhost:4100/healthz
+curl http://localhost:4100/health
 ```
 
 Put the same kind of proxy in front as in path 1, and set `INBOX_TRUST_PROXY=1` in `.env`. Back up with `docker compose exec inbox node_modules/.bin/tsx scripts/backup.mts /data/backup.jsonl.gz` and copy the file out; a database volume is not a backup.
@@ -109,14 +109,14 @@ A platform that builds from a Dockerfile, gives you a managed Postgres and holds
 - `INBOX_SECRET` generated once and kept;
 - `INBOX_HOST=0.0.0.0` (the Dockerfile sets it) and the port the host expects;
 - `INBOX_TRUST_PROXY=1`, because the host's own proxy stands in front;
-- a health check on `/healthz`;
+- a health check on `/health`;
 - one instance. Rate limits are kept in each process's memory, so two instances each count for themselves.
 
 Check before you choose a host: does its managed Postgres let your database role create another role? Inbox needs one (`inbox_app`) for the wall between accounts. If the host forbids it, the server says so at start and stops.
 
 ## After it is up
 
-- `GET /healthz` for the host's health check. `GET /metrics` for a monitoring tool, only with `INBOX_METRICS_TOKEN` set.
+- `GET /health` for the host's health check. `GET /metrics` for a monitoring tool, only with `INBOX_METRICS_TOKEN` set.
 - Logs never carry addresses, phone numbers or message text. With `INBOX_LOG=json` each line is one JSON object.
 - Background work (timers, replies set for later, mailbox checks, retention, large imports) is a queue in the database. More than one server process can share it, though that was tested inside one test process, not with real separate processes.
 - Upgrades: `docs/upgrading.md`. Many businesses on one install: `docs/many-accounts.md`. What is and is not protected: `docs/security/review.md` and `docs/privacy.md`.

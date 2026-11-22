@@ -10,9 +10,9 @@ import type { Staff } from "./auth";
 
 export const STATUSES = ["open", "waiting_us", "waiting_customer", "solved", "closed"] as const;
 export type Status = (typeof STATUSES)[number];
-export const STATUS_LABEL: Record<Status, string> = { open: "Open", waiting_us: "Waiting on us", waiting_customer: "Waiting on customer", solved: "Solved", closed: "Closed" };
+const STATUS_LABEL: Record<Status, string> = { open: "Open", waiting_us: "Waiting on us", waiting_customer: "Waiting on customer", solved: "Solved", closed: "Closed" };
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
-export type Priority = (typeof PRIORITIES)[number];
+type Priority = (typeof PRIORITIES)[number];
 
 /**
  * The moves a person may make by hand. A closed ticket can only be reopened. Everything else may move to any other
@@ -52,9 +52,10 @@ export async function assign(staff: Staff, conversationId: number, userId: numbe
   // Only a person on the same account can be given a ticket.
   if (userId != null && !(await teamOf(staff.accountId)).some((u) => u.id === userId)) return { ok: false, why: "That person is not on this account." };
   return withAccount(staff.accountId, async (q) => {
-    const c = (await q.query(`UPDATE conversations SET assigned_to = $2 WHERE id = $1 RETURNING id`, [conversationId, userId])).rows[0];
-    if (!c) return { ok: false, why: "There is no such conversation." };
-    await auditIn(q, staff.accountId, person(staff), "assigned", conversationId, { to: userId });
+    const was = (await q.query<{ assigned_to: number | null }>(`SELECT assigned_to FROM conversations WHERE id = $1 FOR UPDATE`, [conversationId])).rows[0];
+    if (!was) return { ok: false, why: "There is no such conversation." };
+    await q.query(`UPDATE conversations SET assigned_to = $2 WHERE id = $1`, [conversationId, userId]);
+    await auditIn(q, staff.accountId, person(staff), "assigned", conversationId, { from: was.assigned_to, to: userId });
     return { ok: true };
   });
 }
@@ -64,9 +65,10 @@ export async function setPriority(staff: Staff, conversationId: number, priority
   let due: Date | null = null;
   if (dueAt) { due = new Date(dueAt); if (Number.isNaN(due.getTime())) return { ok: false, why: "That due date could not be read." }; }
   return withAccount(staff.accountId, async (q) => {
-    const c = (await q.query(`UPDATE conversations SET priority = $2, due_at = $3 WHERE id = $1 RETURNING id`, [conversationId, priority, due])).rows[0];
-    if (!c) return { ok: false, why: "There is no such conversation." };
-    await auditIn(q, staff.accountId, person(staff), "priority_set", conversationId, { priority, dueAt: due?.toISOString() ?? null });
+    const was = (await q.query<{ priority: string; due_at: Date | null }>(`SELECT priority, due_at FROM conversations WHERE id = $1 FOR UPDATE`, [conversationId])).rows[0];
+    if (!was) return { ok: false, why: "There is no such conversation." };
+    await q.query(`UPDATE conversations SET priority = $2, due_at = $3 WHERE id = $1`, [conversationId, priority, due]);
+    await auditIn(q, staff.accountId, person(staff), "priority_set", conversationId, { from: was.priority, priority, dueFrom: was.due_at ? new Date(was.due_at).toISOString() : null, dueAt: due?.toISOString() ?? null });
     return { ok: true };
   });
 }

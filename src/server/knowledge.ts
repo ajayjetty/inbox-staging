@@ -11,7 +11,7 @@ import { ENV } from "./env";
 
 export type Passage = { articleId: number; title: string; passage: string; score: number; passageId?: number };
 
-export function passagesOf(body: string): string[] {
+function passagesOf(body: string): string[] {
   return body.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);
 }
 
@@ -72,7 +72,7 @@ export function sentencesOf(text: string): string[] {
 
 /** The account's word list as it is kept: groups of words or short phrases that mean the same thing to this business. */
 export type WordGroups = string[][];
-export function cleanWordGroups(input: unknown): { ok: boolean; why?: string; groups: WordGroups } {
+function cleanWordGroups(input: unknown): { ok: boolean; why?: string; groups: WordGroups } {
   if (!Array.isArray(input)) return { ok: false, why: "Give a list of groups.", groups: [] };
   const groups: WordGroups = [];
   for (const g of input) {

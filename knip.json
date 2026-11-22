@@ -1,0 +1,36 @@
+{
+  "entry": [
+    "src/server/main.ts",
+    "scripts/*.{mjs,mts}",
+    "tests/*.test.ts",
+    "tools/*.mjs",
+    "examples/**/*.mjs",
+    "clients/js/*.mjs",
+    "public/app.js",
+    "public/widget.js"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "scripts/**",
+    "tests/**/*.ts",
+    "tools/**",
+    "clients/**",
+    "public/*.js",
+    "examples/**/*.mjs"
+  ],
+  "ignoreDependencies": [
+    "@types/js-yaml",
+    "@types/mailparser",
+    "@types/smtp-server",
+    "ajv"
+  ],
+  "ignore": [
+    "clients/js/inbox-client.d.ts"
+  ],
+  "ignoreUnresolved": [
+    "/chart.js",
+    "/i18n.js",
+    "/announce.js",
+    "playwright"
+  ]
+}
