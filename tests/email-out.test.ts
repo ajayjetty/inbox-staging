@@ -199,7 +199,7 @@ describe("bounces and complaints (task 83)", () => {
 
   it("a signed report from a mail service records a bounce, treats a spam complaint as 'stop', ignores a temporary failure, and needs the signature", async () => {
     const { signBody } = await import("../src/server/emailAddress");
-    const event = async (body: Record<string, unknown>, sign = true) => { const raw = JSON.stringify({ to: t.addressA, ...body }); const res = await fetch(`${t.base}/api/inbound/email-event`, { method: "POST", headers: { "content-type": "application/json", "x-inbox-time": String(Date.now()), ...(sign ? { "x-inbox-signature": signBody(raw, Date.now()) } : {}) }, body: raw }); return { status: res.status, body: await res.json() as any }; };
+    const event = async (body: Record<string, unknown>, sign = true) => { const raw = JSON.stringify({ to: t.addressA, ...body }); const now = Date.now(); const res = await fetch(`${t.base}/api/inbound/email-event`, { method: "POST", headers: { "content-type": "application/json", "x-inbox-time": String(now), ...(sign ? { "x-inbox-signature": signBody(raw, now) } : {}) }, body: raw }); return { status: res.status, body: await res.json() as any }; };
     expect((await event({ type: "bounced", email: "ev1@example.com", reason: "mailbox full", permanent: false })).body.did).toMatch(/temporary/);
     expect((await event({ type: "bounced", email: "ev1@example.com", reason: "no such user" })).body.did).toBe("bounce recorded");
     expect((await event({ type: "complained", email: "ev2@example.com" })).body.did).toBe("opted out");
