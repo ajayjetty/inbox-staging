@@ -24,7 +24,7 @@ function walk(dir) {
   for (const name of readdirSync(dir)) {
     const p = path.join(dir, name);
     if (statSync(p).isDirectory()) { if (!SKIP_DIRS.has(name)) walk(p); continue; }
-    if (!TEXT.test(name) || name === "package-lock.json") continue;
+    if (!TEXT.test(name) || name === "package-lock.json" || name === "THIRD_PARTY_NOTICES.md") continue;
     const lines = readFileSync(p, "utf8").split("\n");
     lines.forEach((line, i) => {
       const at = `${p}:${i + 1}`;

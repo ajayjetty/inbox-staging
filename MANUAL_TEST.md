@@ -4,6 +4,8 @@ About ten minutes. Nothing here sends a real email or text.
 
 Start: `npm install`, then `npm run demo`. Open http://localhost:4100. The terminal prints the sign-in details. Stop with Ctrl+C.
 
+The demo shop has website chat auto-answers turned on so steps 8 to 11 can show them. A new account starts with them off, and every chat answer waits for a person. The demo reads messages with a stand-in word list, not a model, so step 13 shows the flow and says nothing about how well a real model reads.
+
 | # | Do this | You should see |
 |---|---|---|
 | 1 | Sign in as the first demo person | A list of six conversations: two website chats, two emails, two texts. The top right says "Catcher: nothing leaves this machine" |

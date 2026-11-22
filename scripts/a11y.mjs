@@ -7,6 +7,7 @@ const browser = await chromium.launch(); let failed = 0;
 for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 375, height: 812 }]]) {
   // The page's own script rules would block the injected checker, so they are bypassed for this test browser only.
   const page = await (await browser.newContext({ viewport, bypassCSP: true })).newPage();
+  page.on("pageerror", (e) => { failed++; console.log(`${label}: the page threw: ${e.message}`); });
   const check = async (name) => {
     await page.evaluate(axe);
     const r = await page.evaluate(() => globalThis.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag22aa"] }));
@@ -14,7 +15,7 @@ for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["ph
     failed += bad.length;
     console.log(`${label} ${name}: ${bad.length} serious or critical${bad.length ? ": " + bad.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target}`).join("; ") : ""}`);
   };
-  await page.goto(base); await check("sign-in");
+  await page.goto(base); await page.waitForSelector("#email", { state: "visible" }); await check("sign-in");
   await page.fill("#email", "maya@harborbikes.example"); await page.fill("#password", "demo-harbor-bikes"); await page.click("#signin-form button[type=submit]");
   await page.waitForSelector("#list li");
   for (const tab of ["conversations", "customers", "knowledge", "reports", "sent", "audit", "security", "setup"]) { await page.click(`.tab[data-tab="${tab}"]`); await page.waitForTimeout(700); await check(tab); }
