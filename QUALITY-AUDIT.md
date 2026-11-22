@@ -77,7 +77,7 @@ Result words: **Pass** has evidence at this commit. **Pass, limited** passes for
 | L3 | Pass | CI starts the quick start from a fresh checkout |
 | L4 | Pass | 38 settings, all documented |
 | L5 | Pass, limited | Links inside the repository are checked. Outside links are not |
-| L6 | **Blocked** | All files exist. No named maintainer |
+| L6 | Pass | All files exist. Maintainer named in `SUPPORT.md` on the owner's confirmation |
 | M1 | Pass, limited | axe: 24 screen checks at desktop and phone width, 0 serious or critical. No screen reader was used |
 | N1, N2, N4 | Pass, limited | `KNOWN_ISSUES.md` updated. Judged by its author |
 | N3 | **Blocked** | The owner must read the file |

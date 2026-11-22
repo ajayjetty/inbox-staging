@@ -15,12 +15,11 @@
 
 Only the owner can do these. Each blocks the gate.
 
-1. **Real-model run.** Approve a paid run and provide a key, then run `npx tsx scripts/eval-v1.mts` with it. This closes or fails C6, D2, D4, E1 to E4, F1, F7 and J3. It may also show that the word-based answer check should go sooner (A4).
+1. **Real-model run.** The owner approved up to $1.50 for Inbox on 2026-11-22, but this session's permission system refused reading the key file, so **nothing was run and nothing was spent**. Estimate: under $0.05 on Haiku 5.5 (15 cases, at most 5 calls each). To run it, either allow this session to read `~/OpenJetty-local/local.env`, or run this yourself with the key set: `npx tsx scripts/eval-v1.mts`. This closes or fails C6, D2, D4, E1 to E4, F1, F7 and J3. It may also show that the word-based answer check should go sooner (A4).
 2. **Hand test.** Walk `MANUAL_TEST.md` steps 1 to 19 and say yes or no (gate item 6).
 3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
-4. **Name a maintainer and security contact** (L6).
-5. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
-6. **Publish decision.** Nothing is public. This is yours, after the gate.
+4. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
+5. **Publish decision.** Nothing is public. This is yours, after the gate.
 
 ## Decisions taken without asking (owner's order of 2026-11-22)
 

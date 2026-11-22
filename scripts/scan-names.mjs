@@ -19,6 +19,7 @@ const SECRETS = [/sk-ant-[A-Za-z0-9_-]{20,}/, /sk_live_[A-Za-z0-9]{16,}/, /AKIA[
 const PARENT = ["openjetty" + ".ai", "jetty" + "harbor", "railway" + ".app"].map((h) => new RegExp(h.replace(".", "\\."), "i"));
 const PITCH = [/receptionist/i, /missed[- ]call/i, /chatbot/i];
 
+const MAINTAINER = "hello@" + "openjetty" + ".ai", MAINTAINER_FILES = new Set(["SUPPORT.md", "SECURITY.md"]);
 const found = [];
 function walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -26,7 +27,9 @@ function walk(dir) {
     if (statSync(p).isDirectory()) { if (!SKIP_DIRS.has(name)) walk(p); continue; }
     if (!TEXT.test(name) || name === "package-lock.json" || name === "THIRD_PARTY_NOTICES.md") continue;
     const lines = readFileSync(p, "utf8").split("\n");
-    lines.forEach((line, i) => {
+    lines.forEach((raw, i) => {
+      // The one real address allowed: the maintainer the owner named, in the files that exist to name them.
+      const line = MAINTAINER_FILES.has(p.replace(/^\.\//, "")) ? raw.replaceAll(MAINTAINER, "") : raw;
       const at = `${p}:${i + 1}`;
       if (line.includes(String.fromCharCode(0x2014))) found.push(`${at} a long dash`);
       for (const b of [...banned, ...extra]) if (line.toLowerCase().includes(b.toLowerCase())) found.push(`${at} a banned word or phrase`);

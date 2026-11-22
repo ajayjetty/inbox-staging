@@ -47,7 +47,7 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 
 31. **Real-name sweep.** `npm run scan` checks for secrets, real-looking addresses and phone numbers. It cannot know which names are real people. Put your own word list in `.scan-words` and run it before any release.
 32. **The name "Inbox" is a working name.**
-33. **No maintainer or security contact is named** in `SECURITY.md` yet.
+33. **Maintainer and security contact** are named in `SUPPORT.md` and `SECURITY.md`. No support promise is made.
 34. **Publishing is your yes.** Only the private backup exists.
 35. The planning note on file says the inbox is a module inside the CRM product and that only the owner names open-source projects. This repo was started on the order relayed to the build session. If that order was not yours, say so.
 
@@ -81,7 +81,7 @@ Three of the 200 tasks are not ticked. Each needs something the build session di
 
 54. Task 173 (not done): the Docker and compose files are written and tested against what the server reads, but there was no Docker on the build machine, so they have never been built or started. To finish it: `docker compose up -d`, then `curl localhost:4100/health`, and record the output in `docs/self-hosting.md`.
 55. Task 191 (not done): the full manual test has not been walked from a clean clone on a second machine, because the build had one laptop. A clean clone of the private repository on that same laptop was installed from the lock file, passed its tests (560 passed, 5 skipped: the two analysis notebook tests need the optional Python folder a fresh clone does not have, and three need a Postgres server or the network) and started its demo, at the release candidate commit; that is not a second machine, and the steps of `MANUAL_TEST.md` say at the end which of them the build session walked.
-56. Task 196 (not done): no maintainer is named and no support is promised, because a person's name and a promise are the owner's to give and cannot be made up. `SUPPORT.md` says so in plain words and lists what the owner would fill in.
+56. Task 196 (not done): a maintainer is named, but no support promise has been made, because a promise is the owner's to give. `SUPPORT.md` lists what the owner would fill in.
 
 ## Against the quality standard
 
@@ -94,7 +94,7 @@ Three of the 200 tasks are not ticked. Each needs something the build session di
 61. **CI** exists. Its latest result is recorded in `quality/EVIDENCE.md`.
 62. **Audit values and model timing** are recorded.
 63. **No real model has ever answered a question in this product.** The eval has written criteria, but only the stand-in has run it, which proves the graders and nothing about answers. Needs the owner's key.
-64. **README claims** are mapped to tests (`quality/CLAIMS.md`). `ARCHITECTURE.md` and `CODE_OF_CONDUCT.md` exist. **No maintainer is named.**
+64. **README claims** are mapped to tests (`quality/CLAIMS.md`). `ARCHITECTURE.md` and `CODE_OF_CONDUCT.md` exist, and a maintainer is named.
 65. **Tools.** Secret scan, dead-code, link and accessibility checks are in the build or CI. An SBOM (I4) is a V4 check.
 66. **Several tests only read the source text.** They are listed in `QUALITY-AUDIT.md` and are not counted as proof of behaviour.
 67. **Five December tasks** named proof files that did not exist. The task lines now name the real files.

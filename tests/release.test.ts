@@ -63,11 +63,11 @@ describe("the documentation site (task 187)", () => {
     } finally { rmSync(out, { recursive: true, force: true }); }
   });
 
-  it("the release files exist and say plainly that nothing is published and who has not been named", () => {
+  it("the release files exist and say plainly that nothing is published and who the maintainer is", () => {
     expect(readFileSync("CHANGELOG.md", "utf8")).toMatch(/Inbox has not been published/);
     expect(readFileSync("docs/release/1.0-rc.md", "utf8")).toMatch(/\*\*Nothing has been published\.\*\*/);
     expect(readFileSync("docs/release/1.0-release-note.md", "utf8")).toMatch(/It has not been\. This is release candidate 1/);
-    expect(readFileSync("SUPPORT.md", "utf8")).toMatch(/\*\*Not yet named\.\*\*/);
+    expect(readFileSync("SUPPORT.md", "utf8")).toMatch(/^Ajay, hello@/m);
     for (const draft of ["inbox-1-0", "a-year-of-building", "what-we-measured", "moving-off-a-paid-desk", "the-wall-between-accounts"]) expect(readFileSync(`docs/blog/${draft}.md`, "utf8"), draft).toMatch(/\*Draft\. Not published\./);
     // The comparison page says "unknown" where the research did, and names no figure of its own for another product.
     const cmp = readFileSync("docs/comparison.md", "utf8");

@@ -2,7 +2,7 @@
 
 ## Maintainer
 
-**Not yet named.** Inbox has not been published, and the person who will look after it in public is the owner's to name. Until this line carries a name and a way to reach them, treat the project as unmaintained outside its owner's own use. (Task 196 in `TASKS.md` stays open for this.)
+Ajay, hello@openjetty.ai. Inbox has not been published.
 
 ## What support there is
 
@@ -19,7 +19,7 @@ Writing a support promise that nobody keeps is worse than writing none, so none 
 
 ## Reporting a security problem
 
-Do not open a public issue. See `SECURITY.md`: until a contact is named, report it privately to the repository owner through the repository host.
+Do not open a public issue. See `SECURITY.md`: write to hello@openjetty.ai.
 
 ## Reporting anything else
 

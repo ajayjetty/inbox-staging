@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-Do not open a public issue for a security problem. Until this project is published and has a named maintainer and a contact address, report it privately to the repository owner through the repository host.
+Do not open a public issue for a security problem. Write to the maintainer, Ajay, at hello@openjetty.ai.
 
 ## What the code does today
 
