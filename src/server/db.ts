@@ -114,8 +114,10 @@ export function wallSql(): string {
       `CREATE POLICY owner_all ON ${t} TO CURRENT_USER USING (true) WITH CHECK (true);`,
     );
   }
+  // The test is on current_user, not "TO inbox_app": on a server the owner role is a member of inbox_app, and a policy
+  // "TO" a role also binds its members, which would stop the owner from erasing or purging.
   // A person being erased is invisible to the application from that moment, on every read path, by the database itself.
-  for (const t of HIDDEN_ON_ERASE) parts.push(`DROP POLICY IF EXISTS not_erased ON ${t};`, `CREATE POLICY not_erased ON ${t} AS RESTRICTIVE TO inbox_app USING (erased_at IS NULL) WITH CHECK (erased_at IS NULL);`);
+  for (const t of HIDDEN_ON_ERASE) parts.push(`DROP POLICY IF EXISTS not_erased ON ${t};`, `CREATE POLICY not_erased ON ${t} AS RESTRICTIVE USING (erased_at IS NULL OR current_user <> 'inbox_app') WITH CHECK (erased_at IS NULL OR current_user <> 'inbox_app');`);
   return parts.join("\n");
 }
 
