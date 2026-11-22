@@ -72,6 +72,16 @@ function say(message) {
   setTimeout(() => line.remove(), 12000);
 }
 
+// A table or code box that scrolls sideways on a narrow screen must be reachable by keyboard, or its hidden part cannot be read.
+function markScrollers() {
+  for (const box of document.querySelectorAll("#desk table, #desk pre.code")) {
+    if (box.scrollWidth > box.clientWidth + 1) { if (!box.hasAttribute("tabindex")) { box.setAttribute("tabindex", "0"); box.dataset.scrollStop = "1"; } }
+    else if (box.dataset.scrollStop) { box.removeAttribute("tabindex"); delete box.dataset.scrollStop; }
+  }
+}
+{ let waiting = false; const soon = () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; markScrollers(); }); };
+  new MutationObserver(soon).observe($("#desk"), { childList: true, subtree: true, attributeFilter: ["hidden"] }); addEventListener("resize", soon); }
+
 // The desk's own labels in the chosen language. Done once, before any customer data is on the page.
 translatePage();
 // A way past the header for someone using the keyboard: the first Tab stop on the page.
@@ -181,7 +191,7 @@ async function loadList(quiet) {
   listIds = conversations.map((c) => c.id);
   if (openId == null && !conversations.length && !filterQuery()) showFirstRun().catch(() => {});
   if (focusedId) { const again = list.querySelector(`li[data-id="${focusedId}"]`); if (again) again.focus({ preventScroll: true }); list.parentElement.scrollTop = scrolled; }
-  if (!conversations.length) list.append(el("li", { class: "muted", text: filterQuery() ? "Nothing matches." : "No conversations yet." }));
+  if (!conversations.length) list.append(el("li", { class: "muted", role: "note", text: filterQuery() ? "Nothing matches." : "No conversations yet." }));
   // On a wide screen the first conversation is opened for you. On a phone you start at the list.
   if (!quiet && openId == null && conversations[0]) { await openConversation(conversations[0].id); document.body.classList.remove("show-thread"); }
 }
