@@ -1,6 +1,5 @@
 {
   "entry": [
-    "src/server/main.ts",
     "scripts/*.{mjs,mts}",
     "tests/*.test.ts",
     "tools/*.mjs",
@@ -22,15 +21,15 @@
     "@types/js-yaml",
     "@types/mailparser",
     "@types/smtp-server",
-    "ajv"
+    "ajv",
+    "playwright"
   ],
   "ignore": [
     "clients/js/inbox-client.d.ts"
   ],
-  "ignoreUnresolved": [
-    "/chart.js",
-    "/i18n.js",
-    "/announce.js",
-    "playwright"
-  ]
+  "paths": {
+    "/*": [
+      "public/*"
+    ]
+  }
 }

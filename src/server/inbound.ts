@@ -134,7 +134,14 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     await makeDraft(account, c.id, reading);
     return out;
   }
-  const found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages, null, c.id);
+  // The model failed or timed out: the visitor is told a person will reply, never shown an error.
+  let found: Awaited<ReturnType<typeof answerFrom>>;
+  try { found = await answerFrom(account, "chat", message, promptTail(filed.rows as Row[] as Array<{ sender: string; body: string }>), filed.passages, null, c.id); }
+  catch (e) {
+    console.error(`[chat] account ${account.id}: no answer from the model, handed to a person: ${(e as Error)?.message ?? e}`);
+    await withAccount(account.id, (q) => auditIn(q, account.id, { kind: "system" }, "ai_answer_refused", c.id, { why: "the model failed or timed out" }));
+    return handOver("system", PERSON_WILL_REPLY, "answer_refused", false, "status_changed");
+  }
   if (found.refused) await withAccount(account.id, (q) => auditIn(q, account.id, { kind: "system" }, "ai_answer_refused", c.id, { why: found.refused, sentences: found.unsupported }));
   if (!found.answer.knew || !found.source) {
     const out = await handOver("ai", found.answer.text, found.refused ? "answer_refused" : "did_not_know", false, "ai_did_not_know");

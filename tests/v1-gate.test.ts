@@ -64,6 +64,42 @@ describe("every model call is recorded with size and time (J2)", () => {
   });
 });
 
+describe("a stuck model call (J5)", () => {
+  it("every model request carries a time limit, and when it runs out the visitor is told a person will reply", async () => {
+    const { setModelFetchForTests } = await import("../src/server/model");
+    process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
+    const signals: unknown[] = [];
+    setModelFetchForTests((async (_url: unknown, init?: RequestInit) => { signals.push(init?.signal); throw new DOMException("The operation timed out.", "TimeoutError"); }) as typeof fetch);
+    let said: any;
+    try { said = await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: "visitor-stuck-model-01", message: "What are your opening hours?" }); }
+    finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
+    expect(signals.length).toBeGreaterThan(0);
+    for (const s of signals) expect(s).toBeInstanceOf(AbortSignal);
+    expect(said.status).toBe(200);
+    expect(said.body.needsPerson).toBe(true);
+    expect(said.body.reply).toMatch(/person/i);
+    const row = (await t.rowsA<any>(`SELECT needs_person FROM conversations WHERE visitor_key = 'visitor-stuck-model-01'`))[0];
+    expect(row.needs_person).toBe(true);
+  });
+});
+
+describe("a failed model while drafting (J5)", () => {
+  it("email is still filed, gets no draft, and a person is told why", async () => {
+    const { setModelFetchForTests } = await import("../src/server/model");
+    const { NO_DRAFT_NOTE } = await import("../src/server/answerer");
+    process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
+    let calls = 0;
+    setModelFetchForTests((async () => { calls++; throw new DOMException("The operation timed out.", "TimeoutError"); }) as typeof fetch);
+    try { expect((await t.mailIn({ from: "stuck-draft@example.com", subject: "Returns", text: "Can I return an unused item within 30 days with the receipt?" })).status).toBe(200); }
+    finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
+    expect(calls).toBeGreaterThan(0);
+    const c = (await t.rowsA<any>(`SELECT id, needs_person FROM conversations WHERE visitor_email = 'stuck-draft@example.com'`))[0];
+    expect(c.needs_person).toBe(true);
+    expect((await t.rowsA(`SELECT 1 FROM drafts WHERE conversation_id = $1`, [c.id])).length).toBe(0);
+    expect((await t.rowsA<any>(`SELECT body FROM messages WHERE conversation_id = $1 AND sender = 'system'`, [c.id])).map((m) => m.body)).toContain(NO_DRAFT_NOTE);
+  });
+});
+
 describe("the build checks can fail (not only pass)", () => {
   it("word matching, single paths and deletes each catch a planted breach", async () => {
     const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");

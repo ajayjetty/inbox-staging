@@ -5,7 +5,7 @@
  */
 import { withAccount, type Row } from "./db";
 import { auditIn } from "./audit";
-import { conversationById, lastCustomerMessageId, messagesOf, promptTail } from "./conversations";
+import { conversationById, lastCustomerMessageId, messagesOf, promptTail, addMessage } from "./conversations";
 import { lexemesOf, MIN_SCORE, search, searchIn, sentencesOf, type Passage } from "./knowledge";
 import { askModel, standIn, translateText, type ModelAnswer } from "./model";
 import { ENV } from "./env";
@@ -101,6 +101,8 @@ export async function answerFrom(account: { id: number; name: string }, kind: "c
   return { answer, source: good[0] ?? null, ...(flags.length ? { unsupported: flags } : {}) };
 }
 
+export const NO_DRAFT_NOTE = "The AI could not write a draft because the model failed or timed out. Please reply yourself.";
+
 /** Write a draft reply to the last customer message. Any older waiting draft by the model is replaced. */
 export async function makeDraft(account: { id: number; name: string }, conversationId: number, given?: Reading): Promise<number | null> {
   const ctx = await withAccount(account.id, async (q) => {
@@ -143,7 +145,17 @@ export async function makeDraft(account: { id: number; name: string }, conversat
     const english = await translateText(ctx.question, "English", meter).catch((e) => { console.error("[translate] the question could not be translated:", (e as Error)?.message); return null; });
     if (english) { question = english; passages = await search(account.id, english); }
   }
-  const found = await answerFrom(account, "draft", question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), passages, ctx.c.visitor_name, conversationId);
+  let found: Awaited<ReturnType<typeof answerFrom>>;
+  try { found = await answerFrom(account, "draft", question, promptTail(ctx.rows as Row[] as Array<{ sender: string; body: string }>), passages, ctx.c.visitor_name, conversationId); }
+  catch (e) {
+    // The message is already filed. A model that failed or timed out leaves it with a person, who is told why there is no draft.
+    console.error(`[draft] account ${account.id}: no draft, the model failed: ${(e as Error)?.message ?? e}`);
+    await withAccount(account.id, async (q) => {
+      await q.query(`UPDATE conversations SET needs_person = true WHERE id = $1`, [conversationId]);
+      await addMessage(q, { id: conversationId, account_id: account.id }, "system", NO_DRAFT_NOTE);
+    });
+    return null;
+  }
   if (canTranslate && found.answer.knew) {
     const there = await translateText(found.answer.text, LANG_NAME[lang!], meter).catch((e) => { console.error("[translate] the answer could not be translated:", (e as Error)?.message); return null; });
     const numbers = (t: string) => (t.match(/\d+(?:[.,]\d+)?/g) ?? []).sort().join(" ");
