@@ -4,6 +4,14 @@
 
 Inbox has not been published. This file records what each stretch of the build added, in the order of the roadmap. The roadmap's months are targets on a plan; the work itself was done by a build session over a much shorter time, and every entry points at the tests that hold it. Nothing here has been used by a real team.
 
+## V1 quality work (not published, gate not passed)
+
+- Fixed: the desk page did not start after a dead-code cleanup. A build check now holds browser imports.
+- Fixed: a failed or stuck model showed a visitor an error. It now goes to a person, with a stated reason.
+- Fixed: the conversation list structure for screen readers, and keyboard reach of sideways-scrolling tables on a phone.
+- Changed by the owner's rulings: chat waits for a person by default; erase hides first and purges after a visible hold; no per-account daily cap; meaning is read by the model, with exact opt-out keywords as the exception.
+- Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
+
 ## 1.0.0, release candidate 1 (not published)
 
 Everything below, taken together. See `docs/release/1.0-rc.md` for the one-page summary and what is left for the owner.

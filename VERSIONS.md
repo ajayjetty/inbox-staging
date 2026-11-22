@@ -2,11 +2,11 @@
 
 Inbox moves version by version. A version is finished when its exit gate passes, with evidence in `quality/EVIDENCE.md`. No task of a later version is worked on before the gate of the one before it has passed. The standard the gates point at is `QUALITY.md` in the planning repo (levels 1, 2 and 3).
 
-**Where things stand (2026-11-21):** the V1 gate has **not** passed. Code for V2, V3 and V4 exists because all 200 tasks were worked through in hours; that code stays, but its ticks do not count. In `TASKS.md` those are marked `[~]`: built early, to be verified again when its version is reached.
+**Where things stand (2026-11-22):** the V1 gate has **not** passed; what remains is the owner list in `STATUS.md`. Code for V2, V3 and V4 exists because all 200 tasks were worked through in hours; that code stays, but its ticks do not count. In `TASKS.md` those are marked `[~]`: built early, to be verified again when its version is reached.
 
 | Version | Tasks | State |
 |---|---|---|
-| V1 | 1 to 24 | Built. Gate not passed. Being audited now: `QUALITY-AUDIT.md` |
+| V1 | 1 to 24 | Built. Gate not passed. Audit done, owner items remain: `QUALITY-AUDIT.md` |
 | V2 | 25 to 76 | Built early. Not verified. Does not count |
 | V3 | 77 to 156 | Built early. Not verified. Does not count |
 | V4 | 157 to 200 | Built early. Not verified. Does not count |
@@ -23,7 +23,7 @@ Inbox moves version by version. A version is finished when its exit gate passes,
   4. The answer flow has at least one recorded run against a real model (C6, D2). **Gate item: needs the owner's key.**
   5. Every README claim has a row in `quality/CLAIMS.md` (L1), and `KNOWN_ISSUES.md` lists every failing check (N1).
   6. The owner has walked `MANUAL_TEST.md` steps 1 to 19 and said yes (N3). **Gate item: needs the owner.**
-  7. The owner has ruled on the conflicts listed in `QUALITY-AUDIT.md` (word matching, deleting rows, hard limits, chat answers without a yes). **Gate item: needs the owner.**
+  7. The owner has ruled on the conflicts listed in `QUALITY-AUDIT.md` (word matching, deleting rows, hard limits, chat answers without a yes). **Done: rulings R1 to R4.**
 - **Tag when passed:** `v1`.
 
 ## V2: a working desk that answers well on realistic inputs
@@ -55,7 +55,7 @@ Inbox moves version by version. A version is finished when its exit gate passes,
 
 ## About the tag `v1.0.0-rc.1`
 
-It was put on the private repository before this plan existed, and it claims more than has been verified. It should be removed. It is left in place until the owner or the lead session says to delete it, because deleting a pushed tag is not something to do unasked.
+It claimed more than had been verified and was deleted on the owner's order.
 
 ## After the 200
 

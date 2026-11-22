@@ -2,7 +2,38 @@
 
 One entry per check of `QUALITY.md`: the id, the date, the commit, the command, and what it printed. Only checks that were actually run are here. A check with no entry has no evidence.
 
-There is no CI. Every run below was on the build laptop. That alone fails C2.
+The newest evidence is the section "V1 audit at e5a55c2". The table after it is the first audit, kept as history: it describes older commits and several of its failures are since fixed.
+
+## V1 audit at e5a55c2
+
+CI run (private): https://github.com/ajayjetty/inbox-staging/actions/runs/45055949923
+
+| Id | Where | Command | Output |
+|---|---|---|---|
+| B1 | CI | `npx tsc --noEmit` | success |
+| A2, A3, A4 list, A6, B3, B5, I2, L1, L4, L5, H4 scan | CI | `npm run quality` | success. 15 claims, 38 settings, 173 packages in the notices, scan clean |
+| C2 | CI, built-in database | test step | `55 files`, `600 passed, 5 skipped` |
+| C2, C7, K1 | CI, Postgres as a non-superuser | test step | `602 passed, 3 skipped` |
+| I1 | CI | `npm audit --omit=dev` | `found 0 vulnerabilities` |
+| H1 | CI | gitleaks 8.30.1 over all history with `.gitleaks.toml` | `no leaks found` |
+| L3, M1 | CI | quick start, then `scripts/a11y.mjs` | 24 screen checks at two widths, 0 serious or critical |
+| C1 | Laptop, clean clone | `npm ci`, `npx vitest run`, no key | `55 passed`, `600 passed, 5 skipped` |
+| B2 | Laptop | `git grep -c` of the pattern in the first audit, over `src/` | `1` |
+| D2 | Laptop | `npx tsx scripts/eval-v1.mts` | 15 of 15, **stand-in only**: proves the graders, not a model |
+
+C4, each rule broken on purpose, a named test run, the file restored:
+
+| Break | Test file | Result |
+|---|---|---|
+| Approval check removed | `no-send-without-yes` | 1 failed, 9 passed |
+| `draft.approved_by` guard removed | `no-send-without-yes` | 1 failed, 9 passed |
+| Approved-words guard removed | `no-send-without-yes` | 1 failed, 9 passed |
+| Send-once key made random | `send-once` | 4 failed, 3 passed |
+| Wall row rule opened | `wall` | 4 failed, 4 passed |
+| Opt-out refusal unreachable | `opt-out` | 2 failed, 5 passed |
+| Erase hide rule opened | `privacy` | 1 failed, 13 passed |
+
+## First audit (history)
 
 | Id | Date | Commit | Command | Output |
 |---|---|---|---|---|

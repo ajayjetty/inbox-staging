@@ -2,27 +2,38 @@
 
 ## Progress by version
 
-| Version | Tasks | Gate | State on 2026-11-21 |
+| Version | Tasks | Gate | State on 2026-11-22 |
 |---|---|---|---|
-| **V1** one command, honest, safe | 1 to 24 | QUALITY level 2 | **Built, gate NOT passed.** Level 1: 7 of 19 checks fail, 5 not verified. Audit: `QUALITY-AUDIT.md` |
+| **V1** one command, honest, safe | 1 to 24 | QUALITY level 2 | **Built. Gate NOT passed, no tag.** All work possible without the owner is done. CI green at `e5a55c2`. Audit: `QUALITY-AUDIT.md` |
 | V2 working desk, answer quality, hand-off | 25 to 76 | level 2 | Built early. Not verified. Does not count |
 | V3 channels, actions, analytics, controls | 77 to 156 | level 2, some of 3 | Built early. Not verified. Does not count |
 | V4 platform, scale, 1.0 | 157 to 200 | level 3 | Built early. Not verified. Does not count |
 
-**Counted as done: 24 tasks, all in V1, pending the gate.** No tag for a passed version exists. The tag `v1.0.0-rc.1` predates this plan and should be removed (see `VERSIONS.md`).
+**Counted as done: 24 tasks, all in V1, pending the gate.** The old tag `v1.0.0-rc.1` was deleted on the owner's order. No V2 work starts until V1 passes.
 
-**Now:** fixing V1's failures, worst first, in the order at the end of `QUALITY-AUDIT.md`. No V2 work and nothing from `TASKS-NEXT.md` until V1 passes.
+## Owner list for V1
 
-**Gate items for V1 (need the owner; not skipped, blocking):**
-1. Rulings on four conflicts between the product and the owner's rules: word matching (A4), deleting rows (K3), hard limits (J4), chat answers without a yes (F4). `QUALITY-AUDIT.md`, first table.
-2. A model key, for the first real-model run and an eval with written criteria.
-3. The owner's hand test of `MANUAL_TEST.md` steps 1 to 19.
-4. An owner's word list for the real-name sweep.
+Only the owner can do these. Each blocks the gate.
+
+1. **Real-model run.** Approve a paid run and provide a key, then run `npx tsx scripts/eval-v1.mts` with it. This closes or fails C6, D2, D4, E1 to E4, F1, F7 and J3. It may also show that the word-based answer check should go sooner (A4).
+2. **Hand test.** Walk `MANUAL_TEST.md` steps 1 to 19 and say yes or no (gate item 6).
+3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
+4. **Name a maintainer and security contact** (L6).
+5. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
+6. **Publish decision.** Nothing is public. This is yours, after the gate.
+
+## Decisions taken without asking (owner's order of 2026-11-22)
+
+- Erase hold defaults to 30 days, shown on screen and changeable per account (R2).
+- A model failure or timeout goes to a person with a stated reason. The visitor never sees an error.
+- Search scoring and the answer check stay word-based in V1 and are recorded as owed by V2, because replacing them cannot be proved without a real model. A4 is therefore marked "Partly", not passed.
+- The secret scan skips only exact, reviewed made-up test values.
+- The accessibility tool stays out of the package because its licence is MPL. CI installs it only for the check.
 
 Everything below this line was written before the version plan. Where it says "done" or "proven" for anything after task 24, read "built early, not verified".
 
 
-Last updated: 2026-11-21
+Last updated: 2026-11-22
 
 Inbox (working name) is an open-source (MIT) AI customer service desk: website chat, email and text in one list; the model drafts; a person sends. This file lets another person or AI continue from this repo alone. Private backup: `ajayjetty/inbox-staging` (checked PRIVATE). Nothing public exists; publishing is the owner's yes.
 
@@ -33,7 +44,7 @@ The desk needs only Node. The analysis notebooks need Python and are optional (`
 ```bash
 npm install
 npm run demo        # http://localhost:4100, sign-in details are printed; no keys needed
-npm test            # 587 tests, no key, no network, 2 workers at most
+npm test            # no key, no network, 2 workers at most
 npm run typecheck
 npm run eval        # scores the answerer on 40 fixed questions, writes docs/eval/latest.md
 npm run scan        # secrets, real-looking contact details, banned words

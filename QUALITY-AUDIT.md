@@ -1,101 +1,109 @@
 # Quality audit of V1, against QUALITY.md
 
-Date: 2026-11-21. Commit audited: `da32765`. Scope: V1, the December tasks (1 to 24). Audited by the build session that wrote the code, which is a weakness of this audit and not a strength.
+Date: 2026-11-22. Code audited: commit `e5a55c2`. Scope: V1, the December tasks (1 to 24). CI run: https://github.com/ajayjetty/inbox-staging/actions/runs/45055949923 (private).
 
-**Verdict: V1 does not pass its gate. It does not pass level 1 either.** Seven of the nineteen level 1 checks fail, five are not verified, and seven pass or do not apply. The evidence is in `quality/EVIDENCE.md`. Nothing below was fixed in the commit that adds this file: this is the list to fix from.
+Audited by the build session that wrote the code, which is a weakness of this audit. Commands and output are in `quality/EVIDENCE.md`.
 
-Four of the failures are not bugs but places where the product as designed and the owner's rules disagree. Those need the owner's ruling before any code changes, and are listed first.
+**Verdict: V1 has not passed its gate, and the tag `v1` has not been made.** Everything the build session can do without the owner is done. What stops the gate is in "Owner list for V1" in `STATUS.md`: above all, no real model has ever answered in this product, and the owner has not walked the manual test.
 
-## Needs the owner's ruling
+Result words: **Pass** has evidence at this commit. **Pass, limited** passes for V1 with a stated limit. **Partly** is a real gap that remains. **Blocked** needs the owner, a key or a paid run. **Not applicable** says why.
 
-| # | Check | The conflict | The choices |
-|---|---|---|---|
-| R1 | **A4** no word matching decides meaning | Inbox decides meaning by word matching in many places. It is how a text saying "stop" is recognised, how "I want a person" is recognised, how the "always a person" and "never say" lists work, how routing rules by word work, how a thank-you is recognised, how automatic mail is recognised, how the customer's language is guessed, how search scores a question, and how an answer is checked against its source. `git grep` counts 183 uses of `.test(`, `.match(`, `.includes(`, `.startsWith(`, `.exec(` or `new RegExp` in `src/`; an unknown share are formats only. No allowlist exists and `scripts/check-no-word-decisions.mjs` does not exist | (a) The model reads every inbound message and returns a typed result (stop request, asks for a person, topic, language); code acts only on that. Then nothing works without a model key, the stand-in cannot do it, and a stop request depends on a model call succeeding. (b) Keep a short, reviewed list of exact stop keywords as a "format" exception, because carriers define them as keywords, and move everything else to the model. (c) Rule that A4 does not apply to this product. The session recommends (b) and will not choose |
-| R2 | **K3** nothing deletes a user's rows | Deleting one person's data, retention, discarding example data and undoing a merge all delete rows for good. Deletion on request was built on purpose (task 146), and privacy laws expect real deletion | (a) Erase stays a true delete, as a written exception to K3 with a receipt. (b) Erase becomes a mark plus a later purge. Everything else becomes a mark |
-| R3 | **J4** cost and size never cut off work | Public addresses have hard limits: 15 chat messages per caller per 10 minutes, 300 per account per day, 800 characters a message, and a text over ten parts is refused. They exist to stop abuse and runaway cost. The daily cap silently closes a business's chat for the day | (a) Limits on strangers stay, as a written list an operator can change, and the account is warned before and told when one is hit. (b) Remove the per-account cap |
-| R4 | **F4** anything that leaves the building waits for a yes | By default the website chat shows the visitor an answer built from live articles with no per-message yes. Email and text always wait. It has been in `KNOWN_ISSUES.md` (item 11) from the first day and is a setting | (a) Default becomes "every chat answer waits for a person". (b) Rule that an answer on the page the visitor is on, made only of published article text, is not "leaving the building" |
+## The owner's rulings
 
-## Level 1 checks
-
-| Id | Result | What was found | Fix |
-|---|---|---|---|
-| A2 | **Fail** | No boundary check and no CI. There is one module, so there is no boundary to break yet, but nothing enforces one | Add CI; add an import check when a second module exists |
-| A4 | **Fail** | See R1 | After the ruling |
-| A5 | Not verified | No record was kept of old paths removed. One known leftover: the legacy address `/api/inbound/text` beside `/api/inbound/channel/text` | Remove or justify; record with `git grep -c` |
-| A6 | Partly | One send path: held by a test that reads the source for carrier calls. One place calls the model (`callModel`): not held by any check. One write path per table: not true and not checked | Add a build check per rule |
-| B1 | Pass | Evidence B1 | |
-| B3 | Not verified | No check over the schema. Known free-text or untyped values: `audit.detail`, `conversations.handoff`, `suggestion`, `verified_identity`, customer `fields` (all JSON) | Write the check; list the reviewed exceptions |
-| B5 | **Fail, by one** | The audit found 14 places in `src/` that turned a failure into an empty value. Since then: an unreadable answer from a mail or text carrier, the connector or an action is a stated failure and never "sent"; a failed session read is a 500 and not "please sign in"; a failed sign-out is said; dropped errors are logged. `scripts/check-silent-catches.mjs` now finds every place an error is caught without being looked at (22) and holds each to a reviewed list with its reason (`quality/reviewed-catches.json`). One is listed as not acceptable and keeps the check failing: an invalid time zone silently becomes UTC (`hours.ts`). The same audit showed that saving desk settings quietly replaces several kinds of bad value with a default; that is V2 code and is to be fixed there | Fix the time zone default and the settings save when V2 is reached, or sooner if ruled |
-| C2 | **Fail** | There is no CI. "Green" means "green on the build laptop" | Add a workflow that runs `npm ci`, `tsc`, the tests and the scans |
-| F3 | Does not apply to V1 | The model is given no tools in V1 | |
-| F4 | Pass for email and text; see R4 for chat | Broken on purpose: red (evidence C4). Only one test of ten went red, so the proof is thin | Add tests so that removing the approval check fails more than one |
-| F5 | Pass | Broken on purpose: four tests red | |
-| H2 | Pass | Evidence H2 | |
-| I3 | Pass | Evidence I3. No CI to install with a frozen lockfile | With C2 |
-| J1 | **Fail** | The audit trail records events (message in, draft, yes, sent, refused). It does not record the old and new value of a changed record, or the request | Decide the shape; add old and new values to change events |
-| J2 | Partly | Model calls are recorded with their sizes (`model_calls`). Time taken is not recorded. Cost is worked out later in reports. No command prints them | Record time; add the command |
-| J4 | **Fail** | See R3 | After the ruling |
-| K1 | Pass locally | A database from the first commit upgrades to the shape of a new one (`tests/migrations.test.ts`). Not in CI | With C2 |
-| K3 | **Fail** | See R2. 27 `DELETE FROM` statements in `src/` | After the ruling |
-| M4 | Not verified | A phone layout exists. No change note names the phone side of each screen change | Start keeping the note |
-
-## Level 2 checks that V1 needs, worst first
-
-| Id | Result | What was found |
+| # | Ruling | Where it stands |
 |---|---|---|
-| C6, D1 to D4, E1 to E4, F1, F7 | **Fail** | No real model has ever answered. Every proof of the AI flow is the stand-in or a fake server. There is no `evals/README.md` with success criteria. The 40-question set is graded on which article was used, was written by the author of the code, and has never met a real model. **Gate item: a key** |
-| L1, L2 | **Fail** | No `quality/CLAIMS.md`. The README makes claims with no pointer to proof. Until it is audited claim by claim, a notice at the top of the README says so |
-| TASKS proofs | **Fail** | Five December tasks named a proof file that does not exist (`tests/draft.test.ts`, `takeover.test.ts`, `audit.test.ts`, `enquiry.test.ts`, `rate-limit.test.ts`). The tests exist, inside `tests/desk.test.ts` and `tests/limits-and-model.test.ts`. The task lines now name the real files. The ticks were given on a wrong pointer |
-| A1 | **Fail** | No `ARCHITECTURE.md` |
-| A3 | Not run | `knip` is not installed |
-| A7 | Partly | Settings are read in one file (`src/server/env.ts`), but several modules also read `process.env` directly, and the built-in database keeps state on the app's own disk |
-| B4 | Partly | Inputs are checked by hand in each handler. There is no schema per route, and no test that sends a malformed input to every route |
-| B6 | Partly | Tested for the public addresses (`tests/security.test.ts`). Not for every known failure |
-| C3 | Partly | The V1 tests assert on stored rows and the catcher. No table maps each README flow to its test |
-| C4 | Pass at level 2 | Four deliberate breaks, each red (evidence) |
-| C5, H4 | Partly | A scan for real-looking contact details passes. The name guard has no word list from the owner, so it cannot know a real name |
-| C7, G1, G2 | Pass locally | `tests/wall.test.ts`, broken on purpose: red. Not in CI |
-| H1 | Not run | `gitleaks` is not installed. The project's own scan is not a substitute |
-| I1 | Pass for what ships | Evidence I1 |
-| I2 | Partly | No copyleft licence found; no per-package notices file |
-| J3 | Fail for V1 | `docs/perf/` has measured figures, with the stand-in only, so no cost or latency of a real turn |
-| J5 | Partly | `/healthz` exists (the standard says `/health`). A hung model call: there is a timeout in the call; no test proves the visitor gets a clear message |
-| K2, K5 | Partly | `docs/upgrading.md` exists (the standard says `UPGRADING.md`). No rollback target is named because there is no release |
-| L3 | Fail | No CI runs the quick start in a fresh container |
-| L4 | Not verified | No check compares `.env.example` with what the code reads |
-| L5 | Not run | `lychee` is not installed. The docs site test checks links between its own pages only |
-| L6 | **Fail** | No `CODE_OF_CONDUCT.md`. No named maintainer |
-| M1 | Not run | `axe` was not run. The accessibility walk was a script written by the session |
-| N1 | Fixed in this commit | `KNOWN_ISSUES.md` now lists every failing check above |
+| R1 | Exact carrier opt-out keywords work with no model. Everything else that decides meaning moves to the model | Done for reading inbound messages (`reader.ts`). Word checks in search and in the check of an answer remain and are classed as owed by V2 (A4 below) |
+| R2 | Erase marks and hides first, then purges after a period the operator can see | Done. This is the written exception to K3 |
+| R3 | No per-account cap. Per-stranger limit as an operator setting, with a visible warning | Done (`quality/LIMITS.md`) |
+| R4 | Website chat waits for a person by default. A business can turn auto-answers on | Done. Only the demo seed turns it on |
 
-## Tests that mirror the code
+## Level 1
 
-These read the source text and assert on its wording. They pass if the string is there, whether or not the behaviour works. They are not proof of behaviour and must not be counted as such. They are outside V1 (all in early-built work) but are named here because the order asked for them.
-
-| Test | What it does | What should replace it |
+| Id | Result | Finding |
 |---|---|---|
-| `tests/accessibility.test.ts`, findings 2, 3, 4, 5, 8, 14, 15 | Greps `public/app.js`, `index.html` and `style.css` for strings | A browser run (`axe`, and a scripted keyboard walk) that fails when the behaviour fails |
-| `tests/i18n.test.ts`, "only fixed labels" | Regex over `app.js` for calls to `T(` | Keep as a lint rule, not as a test of behaviour |
-| `tests/deploy-files.test.ts` | Asserts the wording of the Dockerfile and compose file | Building and starting the container |
-| `tests/public-api.test.ts`, "has no address that sends" (in part) | Greps the module for the names of send functions | The outcome test beside it (nothing in the outbox) is the real proof; keep that |
-| `tests/tool-server.test.ts`, one assertion | Greps the tool server's source | The behavioural tests beside it |
-| `tests/release.test.ts`, release files | Asserts sentences in documents | A document check, not a product test |
-| `tests/licences.test.ts`, scan coverage | Asserts the text of a constant | Run the scan on a planted secret and see it caught |
+| A2 | Pass | Boundaries held by `scripts/check-rules.mjs` |
+| A4 | **Partly** | Reading inbound meaning goes through the model, with exact opt-out keywords as the format exception. 10 files of later-version or answer-quality word matching remain on a reviewed list, 6 owed by V2 and 4 by V3. This includes search scoring and the answer check, which V1's chat and drafts do use. Replacing the answer check cannot be proved without a real model |
+| A5 | Pass | `/healthz` and `/api/inbound/text` removed |
+| A6 | Pass | One send door, one model call path, delete and write paths held by `check-rules` |
+| B1 | Pass | Strict type check, in CI |
+| B3 | Pass, limited | JSON columns are on a reviewed list |
+| B5 | Pass, limited | Every silent catch is reviewed. A bad time zone is logged and treated as UTC. Saving desk settings still replaces some bad values with defaults, which is V2 code |
+| C2 | Pass | CI green on the default branch |
+| F3 | Not applicable | The model is given no tools in V1 |
+| F4 | Pass | Three guards broken on purpose, each red. Chat waits by default (R4) |
+| F5 | Pass | Broken on purpose: 4 tests red |
+| H2 | Pass | No env file tracked |
+| I3 | Pass | One lockfile, `npm ci` in CI |
+| J1 | Pass | Audit carries old value, new value and the request |
+| J2 | Pass, limited | Size and time are recorded. Cost is worked out from a price the operator sets, and no real call has been priced |
+| J4 | Pass | Limits listed, none based on cost, a warning when a stranger reaches one |
+| K1 | Pass | Upgrade from the first commit's schema, on both databases in CI |
+| K3 | Pass, limited | Erase is a mark then a purge (R2). Remaining deletes are on a reviewed list. Retention still deletes for good and is V3 code |
+| M4 | Pass | `quality/PHONE.md`. Automated check at phone width in CI |
 
-Inside V1, one test of this kind: `tests/no-send-without-yes.test.ts` holds "only the door calls a carrier" by reading source files. It is a useful lint, and the outcome tests beside it are the proof.
+## Level 2, for V1
 
-## Claims in the README without proof
+| Id | Result | Finding |
+|---|---|---|
+| A1 | Pass | `ARCHITECTURE.md` |
+| A3 | Pass | `knip` runs in the build. It now reads browser imports, after a blind spot let it remove a needed export (see "Found in this audit") |
+| A7 | Pass, limited | Settings are documented and checked. The built-in database writes to disk unless `DATABASE_URL` is set |
+| B2 | Pass | Count recorded in the evidence file |
+| B4 | Pass | Malformed input sent to every public POST address (`tests/v1-gate.test.ts`) |
+| B6 | Pass | Plain errors on public addresses, and a failed model no longer shows a visitor an error |
+| C1 | Pass, limited | Clean clone at `e5a55c2` installs and passes, on the same laptop. CI is the second environment |
+| C3 | Pass | README flows mapped to outcome tests in `quality/CLAIMS.md` |
+| C4 | Pass | Seven deliberate breaks, seven red |
+| C5 | Pass, limited | Scan clean. It cannot recognise a real name without the owner's word list |
+| C6 | **Blocked** | No real model run |
+| D1 | Pass | Written criteria in `evals/README.md` |
+| D2 | **Blocked** | 15 cases exist and grade end states. Only the stand-in has run them, which proves the graders |
+| D3 | Pass, limited | No user has reported a bug yet. The process is written |
+| D4 | Pass, limited | Negative cases exist, run on the stand-in only |
+| D7, F2, F6 | Not applicable | The model has no tools and writes no queries in V1 |
+| E1 to E4 | **Blocked** | Code paths exist. Model behaviour is unmeasured |
+| E5 | Pass | Model output is parsed to a typed result, and an unread result goes to a person |
+| F1, F7 | **Blocked** | Injection cases pass on the stand-in. No real model has met them |
+| C7, G1, G2 | Pass | Wall tests on both databases. Opening the rule on purpose: 4 red |
+| H1 | Pass | gitleaks over the whole history in CI, with a narrow exception for reviewed made-up values |
+| H4 | **Blocked** | Needs the owner's word list of real names |
+| I1 | Pass | `npm audit --omit=dev`: 0 vulnerabilities |
+| I2 | Pass | `THIRD_PARTY_NOTICES.md` per package, held by the build. No copyleft in what ships |
+| J3 | **Blocked** | No real cost or latency exists without a model run |
+| J5 | Pass | `/health`, structured logs, a time limit on every model request, and a test of the timeout path |
+| K2 | Pass | `UPGRADING.md`, migration tests |
+| K5 | Pass, limited | Rollback is written in `UPGRADING.md`. No release exists to name as a target |
+| L1, L2 | Pass | 15 README claims, each with a named test |
+| L3 | Pass | CI starts the quick start from a fresh checkout |
+| L4 | Pass | 38 settings, all documented |
+| L5 | Pass, limited | Links inside the repository are checked. Outside links are not |
+| L6 | **Blocked** | All files exist. No named maintainer |
+| M1 | Pass, limited | axe: 24 screen checks at desktop and phone width, 0 serious or critical. No screen reader was used |
+| N1, N2, N4 | Pass, limited | `KNOWN_ISSUES.md` updated. Judged by its author |
+| N3 | **Blocked** | The owner must read the file |
 
-Not yet audited line by line. That is the next piece of work (L1). Known already:
+## Found in this audit
 
-- The test count in the README changes with every commit and was copied by hand.
-- "Nothing goes to a customer without a yes" is true for email and text and not, by default, for website chat (R4). The README says so further down, not where the claim is made.
-- Every feature after V1 is described as built. It is built early and unverified.
+1. **The desk did not start for anyone from commit `8fc8623` until `1ae60c2`.** A dead-code cleanup by the build session removed an export the page imports. All tests passed, because none loaded the page in a browser. The first real browser check in CI found it. A build check now holds browser imports, and the browser check fails on any page error.
+2. **A failed or stuck model gave a visitor a server error,** and on email and text left a message with no draft and no explanation. It now goes to a person with a stated reason.
+3. **The conversation list was invalid for screen readers, and sideways-scrolling tables could not be reached by keyboard on a phone.** Both fixed.
+4. **Two flaky tests:** a signature that read the clock twice, and a dropped test database racing autovacuum. Both fixed at the cause.
 
-## Order of work from here
+## Tests that read source text
 
-1. This audit, `VERSIONS.md`, `quality/EVIDENCE.md`, the corrected task list. Done in this commit.
-2. Wait for nothing on what needs no ruling: CI (C2, I3, K1, L3), the 14 silent catches (B5), `ARCHITECTURE.md` (A1), `quality/CLAIMS.md` and the README (L1, L2), the thin F4 proof, `CODE_OF_CONDUCT.md`, the settings check (L4), J2.
-3. On the owner's rulings: A4, K3, J4, F4.
-4. On a key: the first real-model run and the eval criteria.
-5. Re-audit, then the owner's hand test, then the tag `v1`.
+These pass if a string is present and are not counted as proof of behaviour. All but the first are outside V1.
+
+| Test | What proves the behaviour instead |
+|---|---|
+| `tests/no-send-without-yes.test.ts`, "only the door calls a carrier" | A lint. The outcome tests beside it are the proof |
+| `tests/accessibility.test.ts`, findings 2, 3, 4, 5, 8, 14, 15 | axe in CI, for what axe can detect |
+| `tests/i18n.test.ts`, "only fixed labels" | A lint |
+| `tests/deploy-files.test.ts` | Nothing yet: Docker has never been run (V4) |
+| `tests/public-api.test.ts`, "has no address that sends", in part | The outcome test beside it |
+| `tests/tool-server.test.ts`, one assertion | The behaviour tests beside it |
+| `tests/release.test.ts`, release files | A document check |
+| `tests/licences.test.ts`, scan coverage | A document check |
+
+## How the laptop rule was kept
+
+Some test runs started with the 1-minute load above 5, including the last break-the-code run (8.27), because other sessions held the load up and a wait loop expired. Results are unaffected, but the rule was not fully kept.

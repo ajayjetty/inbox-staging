@@ -72,3 +72,7 @@ Not tested: an upgrade of a large or long-lived database, an upgrade while reque
 ## For people changing the code
 
 `src/server/schema.ts` is frozen, and a test holds its fingerprint. To change the database, add a numbered step at the end of `MIGRATIONS` in `src/server/migrations.ts`. Never edit a step that has shipped: a database that has had it will not run it again.
+
+## Rolling back
+
+There is no step back down for a database. To go back: stop the server, get the earlier code and run `npm ci`, restore the backup made before the upgrade into an empty database (`scripts/restore.mts`), and start the server. Anything written after that backup is lost. No release has been published yet, so there is no named rollback target. Each release note will name one.
