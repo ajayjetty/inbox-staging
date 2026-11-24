@@ -4,7 +4,7 @@
 
 | Version | Tasks | Gate | State on 2026-11-22 |
 |---|---|---|---|
-| **V1** one command, honest, safe | 1 to 24 | QUALITY level 2 | **Built. Gate NOT passed, no tag.** All work possible without the owner is done. CI green at `e5a55c2`. Audit: `QUALITY-AUDIT.md` |
+| **V1** one command, honest, safe | 1 to 24 | QUALITY level 2 | **Built. Gate NOT passed, no tag.** All work possible without the owner is done. Real-model eval 15 of 15. Audit: `QUALITY-AUDIT.md` |
 | V2 working desk, answer quality, hand-off | 25 to 76 | level 2 | Built early. Not verified. Does not count |
 | V3 channels, actions, analytics, controls | 77 to 156 | level 2, some of 3 | Built early. Not verified. Does not count |
 | V4 platform, scale, 1.0 | 157 to 200 | level 3 | Built early. Not verified. Does not count |
@@ -15,16 +15,26 @@
 
 Only the owner can do these. Each blocks the gate.
 
-1. **Real-model re-run: READY.** The control session ran the eval once on `claude-haiku-5-5`: 14 of 15, 41 calls, 9,339 tokens in, 4,148 out, about $0.003 at $0.10 and $0.50 per million (`evals/latest-real.md`, which is that run, before the fixes below). Both faults are fixed and proved with free replayed replies in `tests/v1-gate.test.ts`, but **no paid call has confirmed the fixes**. The control session should run `npx tsx scripts/eval-v1.mts` once more. C6, D2, D4, E1 to E4, F1, F7 and J3 stay open until that result is read.
-2. **Hand test.** Walk `MANUAL_TEST.md` steps 1 to 19 and say yes or no (gate item 6).
+1. **Hand test.** `MANUAL_TEST.md` steps 1 to 19 are ready. Start with `npm install`, then `npm run demo`, and say yes or no.
+2. **Rule on check A4.** Search and the check of AI answers still use word matching, and A4 is a level 1 check. Either accept this in writing as owed by V2, or order it replaced before V1. V1 cannot pass without one of the two.
 3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
 4. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
 5. **Publish decision.** Nothing is public. This is yours, after the gate.
 
+## Real-model evidence
+
+- First run: 14 of 15, 41 calls, 9,339 tokens in, 4,148 out, about $0.003.
+- Re-run at `edfb7a4`: 15 of 15 on `claude-haiku-5-5`, 40 calls, 9,192 tokens in, 4,464 out, about $0.003, one run on made-up data (`evals/latest-real.md`). Run by the control session.
+- Total for both, about $0.006 at $0.10 and $0.50 per million tokens. Limit of this proof: 15 cases written by the project, one model, one passing run.
+
+## Hand-test readiness
+
+The build session walked steps 1 to 19 on a fresh demo in Chrome, by script, at the commit before this one: 19 of 19, no page errors. The website widget and the word-list part of step 8 were checked in the page. Chat in steps 9 to 11 and 15 was sent through the chat's public address. This does not replace the owner's hand test.
+
 ## Faults from the first real-model run
 
-- `answer-shipping`: the answer check counted a leading "No," as a second negative, so a correct "No, we do not ship complete bikes" was refused, and a false "No, we ship complete bikes" would have passed. Fixed. The run did not store the model's words, so this is the cause reproduced with that likely wording, to be confirmed by the re-run.
-- Nine unreadable suggestions: the request allowed 100 output tokens and the model thinks by default, so the likely cause is thinking using them all and leaving no text. The run did not record the stop reason, so the re-run must confirm it. Each request now has 1,024 more tokens of room. A reply that is cut off, refused or empty is now a failed call.
+- `answer-shipping` (passed on the re-run): the answer check counted a leading "No," as a second negative, so a correct "No, we do not ship complete bikes" was refused, and a false "No, we ship complete bikes" would have passed. Fixed. The run did not store the model's words, so the exact wording is inferred.
+- Nine unreadable suggestions: the request allowed 100 output tokens and the model thinks by default, so the likely cause is thinking using them all and leaving no text. The stop reason was not recorded, so that cause is inferred. Each request now has 1,024 more tokens of room. A reply that is cut off, refused or empty is now a failed call.
 - A stand-in never poses as the model: with a model set up, a suggestion holds only the model's values, and a failed one stores nothing. An older test had required the stand-in's tag under the model's label, and was corrected.
 
 ## Docs standard (2026-11-23)

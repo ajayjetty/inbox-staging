@@ -4,7 +4,7 @@ Honest list of what does not work, is not proven, or is missing. When a task lis
 
 ## Not proven
 
-1. **A real model has never been run.** The model call is tested against a fake server only. The request shape, the model name default (`INBOX_MODEL`) and the quality of real answers are unchecked.
+1. **A real model has barely been run.** The V1 eval ran twice on `claude-haiku-5-5` (14 of 15, then 15 of 15 after fixes): 15 made-up cases written by the project. No other model, and no real customer messages.
 2. **A real mail or text carrier has never been used.** Email sending through a connected mailbox is tested against a local test mail server with no encryption. The mail-service and text carriers in `src/server/carriers.ts` are untested code. Real sending is off by default for that reason.
 3. **No real mail provider has been connected.** Reading a mailbox (IMAP) is tested against a local test server only. Providers that allow sign-in only through their own consent screen (OAuth) are not supported. There are no ready-made adapters for particular mail services' inbound webhooks; the forwarding format is our own (`examples/forwarding/`).
 4. **The text signature check follows the carrier's published scheme but was only tested against our own implementation of it,** not against a real request from the carrier.
@@ -93,7 +93,7 @@ Three of the 200 tasks are not ticked. Each needs something the build session di
 60. **Failures shown as empty values.** Every place that catches an error is on a reviewed list. An invalid time zone is now logged and then treated as UTC. Saving desk settings still replaces some bad values with defaults; that is V2 code.
 61. **CI** exists. Its latest result is recorded in `quality/EVIDENCE.md`.
 62. **Audit values and model timing** are recorded.
-63. **No real model has ever answered a question in this product.** The eval has written criteria, but only the stand-in has run it, which proves the graders and nothing about answers. Needs the owner's key.
+63. **Real-model proof is small.** The eval has written criteria and passed 15 of 15 on one model in one run. That does not establish answer quality on real customer messages.
 64. **README claims** are mapped to tests (`quality/CLAIMS.md`). `ARCHITECTURE.md` and `CODE_OF_CONDUCT.md` exist, and a maintainer is named.
 65. **Tools.** Secret scan, dead-code, link and accessibility checks are in the build or CI. An SBOM (I4) is a V4 check.
 66. **Several tests only read the source text.** They are listed in `QUALITY-AUDIT.md` and are not counted as proof of behaviour.

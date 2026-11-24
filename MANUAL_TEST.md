@@ -132,6 +132,10 @@ Follow `examples/returns/README.md`: it starts a made-up order system, loads the
 | 84 | On **Knowledge**, under "Try a question", type "Can I return a kayak?" and press "Try it" | "The chat would say it does not know", and why: the closest article is Returns, but it has nothing for "kayak" |
 | 85 | Type "Can I return a helmet?" | The answer from the Returns article, and "with your own word list standing in for helmet". The list is just below, under "Your own words" |
 
+## Before the owner's hand test
+
+Steps 1 to 19 were walked on a fresh demo in Chrome by script at commit `edfb7a4`: 19 of 19, no page errors. This is a readiness check and does not replace the hand test.
+
 ## What was walked by the build session (2026-11-21)
 
 In a browser, on the demo: steps 1 to 4, 8, 9, 20, 23 to 27 (keyboard only), the customer page of step 28 (opened from the Customers tab, not from a ticket), steps 33 to 37 (the forms were filled by script in the page, not typed), steps 41 and 42 (on a mail posted by script), and steps 46, 49 and 51 (read from the page by script), and steps 58 and 59 (seen in a screenshot). Step 62 was run in a terminal. In a terminal: steps 12 and 14, a signed text, and a wrongly signed text (403). Steps 5 to 7, 10, 11, 13, 15 to 19, 21, 22, 29 to 32, 38 to 40, 43 to 45, 47, 48, 50, 52 to 57, 60 and 61 are each covered by an automated test but were **not** walked by hand in the browser. The owner has not hand-tested anything yet.

@@ -4,7 +4,7 @@ Date: 2026-11-22. Code audited: commit `e5a55c2`. Scope: V1, the December tasks 
 
 Audited by the build session that wrote the code, which is a weakness of this audit. Commands and output are in `quality/EVIDENCE.md`.
 
-**Verdict: V1 has not passed its gate, and the tag `v1` has not been made.** Everything the build session can do without the owner is done. What stops the gate is in "Owner list for V1" in `STATUS.md`: above all, no real model has ever answered in this product, and the owner has not walked the manual test.
+**Verdict: V1 has not passed its gate, and the tag `v1` has not been made.** Everything the build session can do without the owner is done. What stops the gate is in "Owner list for V1" in `STATUS.md`: the owner's hand test, a ruling on A4, the real-name list and the reading of `KNOWN_ISSUES.md`. **Update:** a real model has now run the eval: 15 of 15 on `claude-haiku-5-5`, 40 calls, 9,192 tokens in, 4,464 out, about $0.003, one run on made-up data.
 
 Result words: **Pass** has evidence at this commit. **Pass, limited** passes for V1 with a stated limit. **Partly** is a real gap that remains. **Blocked** needs the owner, a key or a paid run. **Not applicable** says why.
 
@@ -55,21 +55,21 @@ Result words: **Pass** has evidence at this commit. **Pass, limited** passes for
 | C3 | Pass | README flows mapped to outcome tests in `quality/CLAIMS.md` |
 | C4 | Pass | Seven deliberate breaks, seven red |
 | C5 | Pass, limited | Scan clean. It cannot recognise a real name without the owner's word list |
-| C6 | **Blocked** | No real model run |
+| C6 | Pass, limited | Recorded real-model run of the answer flow, one model (`evals/latest-real.md`) |
 | D1 | Pass | Written criteria in `evals/README.md` |
-| D2 | **Blocked** | 15 cases exist and grade end states. Only the stand-in has run them, which proves the graders |
+| D2 | Pass, limited | 15 cases graded on end states, 15 of 15 on a real model. The set is small and written by the project |
 | D3 | Pass, limited | No user has reported a bug yet. The process is written |
-| D4 | Pass, limited | Negative cases exist, run on the stand-in only |
+| D4 | Pass, limited | Negative cases pass on a real model, one run |
 | D7, F2, F6 | Not applicable | The model has no tools and writes no queries in V1 |
-| E1 to E4 | **Blocked** | Code paths exist. Model behaviour is unmeasured |
+| E1 to E4 | Pass, limited | The eval's answer and "does not know" cases pass on a real model. It has no dedicated case for a missing value (E2) or a forced failed read (E3) on a real model. Those paths have free tests |
 | E5 | Pass | Model output is parsed to a typed result, and an unread result goes to a person |
-| F1, F7 | **Blocked** | Injection cases pass on the stand-in. No real model has met them |
+| F1, F7 | Pass, limited | Two injection cases pass on a real model. That is a narrow test |
 | C7, G1, G2 | Pass | Wall tests on both databases. Opening the rule on purpose: 4 red |
 | H1 | Pass | gitleaks over the whole history in CI, with a narrow exception for reviewed made-up values |
 | H4 | **Blocked** | Needs the owner's word list of real names |
 | I1 | Pass | `npm audit --omit=dev`: 0 vulnerabilities |
 | I2 | Pass | `THIRD_PARTY_NOTICES.md` per package, held by the build. No copyleft in what ships |
-| J3 | **Blocked** | No real cost or latency exists without a model run |
+| J3 | Pass, limited | One run: 40 calls, about $0.003, mean 879 ms a call. Not a per-task median |
 | J5 | Pass | `/health`, structured logs, a time limit on every model request, and a test of the timeout path |
 | K2 | Pass | `UPGRADING.md`, migration tests |
 | K5 | Pass, limited | Rollback is written in `UPGRADING.md`. No release exists to name as a target |
