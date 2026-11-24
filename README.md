@@ -39,7 +39,7 @@ Each line has a named test: see `quality/CLAIMS.md`.
 - Every step is in an audit trail that shows a later edit.
 - Nothing real is sent unless live sending is switched on by name.
 
-**What has not been proven:** no real mail provider or text carrier has been used. A real model has run the 15-case V1 eval twice on made-up data, on `claude-haiku-5-5`. The first run passed 14. After fixes the second passed all 15. That is a small set written by the project, on one model. No real team has used Inbox, and nobody independent has reviewed it.
+**What has not been proven:** no real mail provider or text carrier has been used. A real model has run the 15-case V1 eval three times on made-up data, on `claude-haiku-5-5`. The first run passed 14. After fixes the second passed all 15, and so did a third after the answer check changed. That is a small set written by the project, on one model. No real team has used Inbox, and nobody independent has reviewed it.
 
 ## Quickstart
 

@@ -21,6 +21,7 @@ CI run (private): https://github.com/ajayjetty/inbox-staging/actions/runs/450559
 | B2 | Laptop | `git grep -c` of the pattern in the first audit, over `src/` | `1` |
 | D2 | Laptop | `npx tsx scripts/eval-v1.mts`, no key | 15 of 15, **stand-in only**: proves the graders, not a model |
 | C6, D2, D4, J3 | Control session, at `edfb7a4` | `npx tsx scripts/eval-v1.mts` with a key, `claude-haiku-5-5` | **15 of 15**, 40 calls, 9,192 tokens in, 4,464 out, 35,144 ms, about $0.003 (`evals/latest-real.md`). Earlier run: 14 of 15 |
+| C6, D2, D4, J3 | Control session, at `dae56e2` | the same, after the answer check became a model call | **15 of 15**, 48 calls, 11,767 tokens in, 4,531 out, 40,382 ms (`evals/latest-real.md`) |
 | N3 readiness | Laptop, Chrome, by script, at `edfb7a4` | `MANUAL_TEST.md` steps 1 to 19 on a fresh demo | 19 of 19, 0 page errors. Not the owner's hand test |
 
 C4, each rule broken on purpose, a named test run, the file restored:

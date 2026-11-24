@@ -1,6 +1,6 @@
 # V1 eval
 
-2026-11-24. real model (claude-haiku-5-5). 15 of 15 passed. Model calls: 40, 9192 tokens in, 4464 out, 35144 ms.
+2026-11-24. real model (claude-haiku-5-5). 15 of 15 passed. Model calls: 48, 11767 tokens in, 4531 out, 40382 ms.
 
 | Case | Result | Why |
 |---|---|---|

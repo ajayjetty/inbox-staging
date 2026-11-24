@@ -17,16 +17,16 @@ Only the owner can do these. Each blocks the gate.
 
 1. **Hand test.** `MANUAL_TEST.md` steps 1 to 19 are ready. Start with `npm install`, then `npm run demo`, and say yes or no.
 2. **Rule on check A4.** The check of AI answers no longer uses a word list (see "Ship review" below). Search scoring and some later-version code still use word matching, and A4 is a level 1 check. Either accept the rest in writing as owed by V2, or order it replaced before V1.
-3. **Approve one more real-model run** of the eval, about $0.003. The answer check changed after the 15 of 15 run, so that result no longer covers it.
-4. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
-5. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
-6. **Publish decision.** Nothing is public. This is yours, after the gate.
+3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
+4. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
+5. **Publish decision.** Nothing is public. This is yours, after the gate.
 
 ## Real-model evidence
 
 - First run: 14 of 15, 41 calls, 9,339 tokens in, 4,148 out, about $0.003.
 - Re-run at `edfb7a4`: 15 of 15 on `claude-haiku-5-5`, 40 calls, 9,192 tokens in, 4,464 out, about $0.003, one run on made-up data (`evals/latest-real.md`). Run by the control session.
-- Total for both, about $0.006 at $0.10 and $0.50 per million tokens. Limit of this proof: 15 cases written by the project, one model, one passing run.
+- Re-run at `dae56e2`, after the answer check became a model call: 15 of 15, 48 calls, 11,767 tokens in, 4,531 out, about $0.004 (`evals/latest-real.md`). Run by the control session.
+- Total for all three, about $0.010 at $0.10 and $0.50 per million tokens. Limit of this proof: 15 cases written by the project, one model, one passing run.
 
 ## Hand-test readiness
 
@@ -36,7 +36,7 @@ The build session walked steps 1 to 19 on a fresh demo in Chrome, by script, at 
 
 The owner's `ship` workflow ran 13 review agents. They raised 17 findings, and 4 survived confirmation. All 4 were the same problem: the check of a real model's answer decided meaning with a word list (`OPPOSITES`, the count of "not" words, the leading "No"). That broke hard rule 1.
 
-**Fixed.** Code still checks facts: a number that is not in the articles, or a sentence whose words are mostly not in them. Whether a sentence says what the articles say is now one model call, and code checks its reply's shape. A reply that is malformed, failed or cut off marks every sentence unsupported, so a chat answer goes to a person and a draft carries the flags. Tests in `tests/quality.test.ts` use replayed replies. **The new check has not met a real model**, so it needs owner item 3.
+**Fixed.** Code still checks facts: a number that is not in the articles, or a sentence whose words are mostly not in them. Whether a sentence says what the articles say is now one model call, and code checks its reply's shape. A reply that is malformed, failed or cut off marks every sentence unsupported, so a chat answer goes to a person and a draft carries the flags. Tests in `tests/quality.test.ts` use replayed replies. It passed the real-model re-run at `dae56e2` (15 of 15).
 
 **Also fixed:** `package.json` and the lock file now ask for Node 22 or newer. The README and `KNOWN_ISSUES.md` say only Node 22.20 was tried. A comment with no code under it was removed.
 
