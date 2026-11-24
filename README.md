@@ -1,10 +1,23 @@
 # Inbox
 
-> **Status: private, not released.** Version 1 is being verified against a written quality standard (`QUALITY-AUDIT.md`, `VERSIONS.md`). The repository also holds code for later versions. It was built early, has not been verified, and is **not** claimed below.
+**An open-source, self-hosted customer service desk where AI drafts and a person decides.** MIT licensed. "Inbox" is a working name.
 
-An open-source AI customer service desk. MIT licensed. Working name.
+> **Status: private, not released.** Version 1 has not passed its quality gate. See [Limits](#limits-and-known-issues) before relying on it.
 
-One place for customer conversations from **website chat, email and text**. The model drafts a reply from your own knowledge articles, and a person sends it.
+![The Inbox desk: a list of conversations from chat, email and text, with an AI draft waiting for a person](docs/img/readme-desk.jpg)
+
+*The demo, running from a clean clone with made-up data and no key.*
+
+## What it is
+
+Inbox puts **website chat, email and text** in one list. A model drafts replies from your own knowledge articles, and a person sends, edits or discards them.
+
+## Who it is for
+
+- Teams that answer customers and want AI help without letting it send on its own.
+- Developers and service firms who want a desk they can read, run and change themselves.
+
+It is not a voice system, and it is not an autonomous agent.
 
 ## What V1 does
 
@@ -26,58 +39,81 @@ Each line has a named test: see `quality/CLAIMS.md`.
 - Every step is in an audit trail that shows a later edit.
 - Nothing real is sent unless live sending is switched on by name.
 
-**What has not been proven:** no real model, mail provider or text carrier has been used. Every AI flow has run only against a stand-in or a fake server. No real team has used it, and nobody independent has reviewed it. `KNOWN_ISSUES.md` has the full list.
+**What has not been proven:** no real mail provider or text carrier has been used. A real model has run the 15-case V1 eval once, on `claude-haiku-5-5`, and passed 14. Fixes for what that run found have been tested only with replayed replies, and the re-run is pending. No real team has used Inbox, and nobody independent has reviewed it.
 
-## Try it in one command
+## Quickstart
 
-You need Node 20 or newer. No database to install, no Docker, no keys.
+You need Node 22, the version CI and the clean-clone check use. `package.json` allows Node 20, but that has not been tried. No database, Docker or keys are needed.
 
 ```bash
+git clone <this repository>
+cd inbox-staging
 npm install
 npm run demo
 ```
 
-Open http://localhost:4100 and sign in with the details printed in the terminal. The demo loads two made-up shops with conversations on all three channels.
+Open http://localhost:4100 and sign in with the details printed in the terminal. The demo loads two made-up shops.
 
-- **Stand-in model.** With no key set, a stand-in answers. It makes no network call and only repeats what your articles say, or says it does not know. It reads messages with crude word lists, for the demo only.
+- **Stand-in model.** With no key, a stand-in repeats what your articles say, or says it does not know. It makes no network call.
 - **Auto-answers are on in the demo** to show the chat. A new account starts with them off.
-- **Local catcher.** Approved messages are written to the Sent tab. Nothing leaves your machine.
-- **Pretend to be a customer:** `node scripts/simulate.mjs email` or `node scripts/simulate.mjs text`, or open http://localhost:4100/demo-site.html and use the chat.
+- **Local catcher.** Approved messages go to the Sent tab. Nothing leaves your machine.
+- **Act as a customer:** open http://localhost:4100/demo-site.html, or run `node scripts/simulate.mjs email`.
 
-`MANUAL_TEST.md` walks through everything in about ten minutes.
+[MANUAL_TEST.md](MANUAL_TEST.md) walks through the product by hand.
 
-## Your own keys
+## Configuration
 
-One file. Copy `.env.example` to `.env`.
+Copy `.env.example` to `.env`. It documents every setting, and a build check holds that list to the code.
 
 | Setting | What it does |
 |---|---|
-| `ANTHROPIC_API_KEY`, `INBOX_MODEL` | Use a real model for wording. It is still given only the passages found in your articles, and its answer is checked against them in code |
-| `MODEL_BASE_URL`, `MODEL_API_KEY` | Or any server that speaks the chat completions shape, including a local model server |
-| `EMBEDDINGS_BASE_URL` and friends | Optional meaning search on top of word search |
-| `INBOX_DATA_DIR` | Keep the database on disk (the demo keeps it in memory) |
-| `INBOX_SECRET` | Signs forwarding addresses and inbound mail. Set a long random value |
-| `INBOX_LIVE_SEND=yes` plus a connected mailbox (Setup tab), or `RESEND_API_KEY` and `INBOX_FROM_EMAIL`; `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` for text | Real sending. Off unless switched on by name. **Not yet run against a live carrier or mail provider, see `KNOWN_ISSUES.md`** |
+| `ANTHROPIC_API_KEY`, `INBOX_MODEL` | Use a real model. It sees only passages from your articles, and its answer is checked against them in code |
+| `MODEL_BASE_URL`, `MODEL_API_KEY` | Or a server that speaks the chat completions shape, including a local one |
+| `EMBEDDINGS_BASE_URL` and related | Optional meaning search on top of word search |
+| `DATABASE_URL` | Use a Postgres server instead of the built-in database |
+| `INBOX_DATA_DIR` | Keep the built-in database on disk. The demo keeps it in memory |
+| `INBOX_SECRET` | Signs forwarding addresses and inbound mail. Required when data is kept |
+| `INBOX_LIMIT_CHAT_PER_10_MIN` | Chat messages allowed per caller. [All limits](quality/LIMITS.md) |
+| `INBOX_LIVE_SEND=yes`, plus carrier settings | Real sending. Off unless switched on by name, and **never yet run against a live carrier** |
 
-## How it works
+Hosting is covered in [docs/self-hosting.md](docs/self-hosting.md). The Docker files there have never been built or run.
 
-One page: `ARCHITECTURE.md`.
+## Architecture
 
-## Tests
+Node 22 and TypeScript, Express, and Postgres or the built-in PGlite. Row rules in the database keep accounts apart, every outgoing message passes through one send door, and the model returns typed readings that code acts on. One page: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Also in the repository
+
+Single sign-on, two-step sign-in, roles, audit export, retention, routing, reports, a public API, importers and more are included under the same MIT licence. They have automated tests but were built ahead of the version plan, so **they are not covered by the V1 claims above** and will be verified version by version ([VERSIONS.md](VERSIONS.md)).
+
+## Use cases
+
+Written examples, none of them a real deployment: [shop](docs/use-cases/shop.md), [software support](docs/use-cases/software-support.md), [clinic](docs/use-cases/clinic.md), [repair](docs/use-cases/repair.md), [agency](docs/use-cases/agency.md), [freelancer](docs/use-cases/freelancer.md), [your own servers](docs/use-cases/own-servers.md), [regulated teams](docs/use-cases/regulated.md).
+
+## Limits and known issues
+
+- No real carrier, mail provider or customer has used it.
+- Search and the check of AI answers still rely on word matching.
+- Rate limits are kept in memory for each process.
+- Accessibility was checked with automated tools, not with a screen reader.
+- Docker has never been run, and it has run on one laptop and in CI only.
+
+The full list is in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). The check-by-check audit is in [QUALITY-AUDIT.md](QUALITY-AUDIT.md).
+
+## Development
 
 ```bash
-npm test
+npm test            # no key, no network
+npm run typecheck
+npm run quality     # build checks: rules, claims, settings, links, licences, scan
 ```
 
-The tests need no key and no network. `npm run eval` scores the answerer on a fixed question set and writes `docs/eval/latest.md`. `INBOX_TEST_DATABASE_URL=postgres://... npm run test:server` runs the same tests against a Postgres server (each test file gets its own new database there). `npm run scan` checks the repo for secrets and real-looking contact details. `npm run typecheck` checks types.
+CI runs these on both databases, plus a dependency audit, a secret scan over the whole history, the quick start and an accessibility check.
 
-## Where to read next
+## Project
 
-- `VERSIONS.md`: what each version solves and its pass or fail gate.
-- `KNOWN_ISSUES.md`: what does not work. Read it before relying on anything.
-- `QUALITY-AUDIT.md` and `quality/EVIDENCE.md`: the audit, and the commands behind it.
-- `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `UPGRADING.md`, `CHANGELOG.md`.
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md) · [Upgrading](UPGRADING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## What Inbox is not
+## Licence
 
-It does not send on its own. It is a desk for people who answer customers, with a model that helps them. Voice calls are out of scope.
+[MIT](LICENSE)

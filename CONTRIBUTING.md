@@ -21,8 +21,14 @@ npm run scan
 npm run demo
 ```
 
-Pick a task from `TASKS.md`. A task is done when its proof exists: a passing test, a document, or a recorded manual walk. Tick it in `TASKS.md`, add anything that does not work to `KNOWN_ISSUES.md`, and update `STATUS.md`.
+`npm run quality` runs the build checks. CI also runs the tests on Postgres, a dependency audit, a secret scan and an accessibility check.
+
+Work goes version by version (`VERSIONS.md`). A task is done when its proof exists: a passing test, a document, or a recorded manual walk. Add anything that does not work to `KNOWN_ISSUES.md`. A new README claim needs a row in `quality/CLAIMS.md` naming its test.
+
+## Reporting
+
+Use the issue templates for bugs and ideas. **Never report a security problem in a public issue:** see `SECURITY.md`.
 
 ## Pull requests
 
-Say what changed, how you proved it, and what you did not check. A change to the send door, the ledger, opt-outs or the wall needs a test that fails without the change.
+Use the pull request template. Say what changed, how you proved it, and what you did not check. A change to the send door, the ledger, opt-outs or the wall needs a test that fails without the change.

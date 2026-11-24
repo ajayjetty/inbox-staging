@@ -1,0 +1,24 @@
+name: Idea or feature request
+description: A problem Inbox could solve
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who has it, and what do they do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you suggest
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: The project's rules
+      options:
+        - label: This keeps a person's yes before anything is sent to a customer
+          required: true

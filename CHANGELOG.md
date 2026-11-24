@@ -10,6 +10,8 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: a failed or stuck model showed a visitor an error. It now goes to a person, with a stated reason.
 - Fixed: the conversation list structure for screen readers, and keyboard reach of sideways-scrolling tables on a phone.
 - Changed by the owner's rulings: chat waits for a person by default; erase hides first and purges after a visible hold; no per-account daily cap; meaning is read by the model, with exact opt-out keywords as the exception.
+- Fixed after the first real-model run: a leading "No" was counted as a second negative; replies have room for thinking; a stand-in suggestion is never shown as the model's.
+- Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 
 ## 1.0.0, release candidate 1 (not published)

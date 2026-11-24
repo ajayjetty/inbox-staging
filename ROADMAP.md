@@ -2,6 +2,8 @@
 
 Everything here is a **target**, not a promise. The owner adapts it as the build goes. Each month has a theme, outcomes a user can see, and the proof that counts as "done". The 200 tasks behind it are in `TASKS.md`. The research behind it is in `docs/STATE-OF-THE-ART.md`.
 
+**Where it stands:** code for every theme below exists, but only version 1 is being verified, and it has not passed its gate. A month in this table is a target, and "built" does not mean "proven". `VERSIONS.md` has each version's gate and `STATUS.md` the current state.
+
 Three promises hold in every month, each kept by a test:
 
 1. Nothing goes to a customer without a person's yes.

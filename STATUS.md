@@ -27,6 +27,10 @@ Only the owner can do these. Each blocks the gate.
 - Nine unreadable suggestions: the request allowed 100 output tokens and the model thinks by default, so the likely cause is thinking using them all and leaving no text. The run did not record the stop reason, so the re-run must confirm it. Each request now has 1,024 more tokens of room. A reply that is cut off, refused or empty is now a failed call.
 - A stand-in never poses as the model: with a model set up, a suggestion holds only the model's values, and a failed one stores nothing. An older test had required the stand-in's tag under the model's label, and was corrected.
 
+## Docs standard (2026-11-23)
+
+README rebuilt: what it is, who it is for, screenshot, quickstart, configuration, architecture, use cases, limits. Issue and pull request templates added. The quickstart and screenshot were run from a clean clone of `a0047e2` on Node 22; later commits change docs only. Inbox stays open as built, with sign-on and roles included (owner's correction). No enterprise split was made.
+
 ## Decisions taken without asking (owner's order of 2026-11-22)
 
 - Erase hold defaults to 30 days, shown on screen and changeable per account (R2).
