@@ -15,11 +15,17 @@
 
 Only the owner can do these. Each blocks the gate.
 
-1. **Real-model run.** The owner approved up to $1.50 for Inbox on 2026-11-22, but this session's permission system refused reading the key file, so **nothing was run and nothing was spent**. Estimate: under $0.05 on Haiku 5.5 (15 cases, at most 5 calls each). To run it, either allow this session to read `~/OpenJetty-local/local.env`, or run this yourself with the key set: `npx tsx scripts/eval-v1.mts`. This closes or fails C6, D2, D4, E1 to E4, F1, F7 and J3. It may also show that the word-based answer check should go sooner (A4).
+1. **Real-model re-run: READY.** The control session ran the eval once on `claude-haiku-5-5`: 14 of 15, 41 calls, 9,339 tokens in, 4,148 out, about $0.003 at $0.10 and $0.50 per million (`evals/latest-real.md`, which is that run, before the fixes below). Both faults are fixed and proved with free replayed replies in `tests/v1-gate.test.ts`, but **no paid call has confirmed the fixes**. The control session should run `npx tsx scripts/eval-v1.mts` once more. C6, D2, D4, E1 to E4, F1, F7 and J3 stay open until that result is read.
 2. **Hand test.** Walk `MANUAL_TEST.md` steps 1 to 19 and say yes or no (gate item 6).
 3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
 4. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
 5. **Publish decision.** Nothing is public. This is yours, after the gate.
+
+## Faults from the first real-model run
+
+- `answer-shipping`: the answer check counted a leading "No," as a second negative, so a correct "No, we do not ship complete bikes" was refused, and a false "No, we ship complete bikes" would have passed. Fixed. The run did not store the model's words, so this is the cause reproduced with that likely wording, to be confirmed by the re-run.
+- Nine unreadable suggestions: the request allowed 100 output tokens and the model thinks by default, so the likely cause is thinking using them all and leaving no text. The run did not record the stop reason, so the re-run must confirm it. Each request now has 1,024 more tokens of room. A reply that is cut off, refused or empty is now a failed call.
+- A stand-in never poses as the model: with a model set up, a suggestion holds only the model's values, and a failed one stores nothing. An older test had required the stand-in's tag under the model's label, and was corrected.
 
 ## Decisions taken without asking (owner's order of 2026-11-22)
 

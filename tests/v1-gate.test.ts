@@ -100,6 +100,51 @@ describe("a failed model while drafting (J5)", () => {
   });
 });
 
+describe("real-model faults, replayed for free", () => {
+  const withReply = async <T>(reply: object, run: () => Promise<T>, bodies: any[] = []): Promise<T> => {
+    const { setModelFetchForTests } = await import("../src/server/model");
+    process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
+    setModelFetchForTests((async (_u: unknown, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify(reply), { status: 200 }); }) as typeof fetch);
+    try { return await run(); } finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
+  };
+  const thinkingOnly = { stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "" }], usage: { input_tokens: 50, output_tokens: 100 } };
+  const passage = [{ title: "Shipping", passage: "We do not ship complete bikes. Bikes are collected from the shop.", articleId: 1, score: 1 }] as any[];
+
+  it("a leading No is not counted as a second negative, in either direction", async () => {
+    const { unsupportedSentences } = await import("../src/server/answerer");
+    expect(await unsupportedSentences(t.accountA, "No, we do not ship complete bikes.", passage)).toEqual([]);
+    expect((await unsupportedSentences(t.accountA, "No, we ship complete bikes.", passage)).length).toBe(1);
+    expect((await unsupportedSentences(t.accountA, "Yes, we ship complete bikes.", passage)).length).toBe(1);
+  });
+
+  it("a reply that is only thinking is a failed call, and each request leaves room for thinking", async () => {
+    const { callModel, THINKING_ROOM } = await import("../src/server/model");
+    const bodies: any[] = [];
+    await expect(withReply(thinkingOnly, () => callModel("s", [{ role: "user", content: "x" }], 100), bodies)).rejects.toThrow(/cut off/);
+    expect(bodies[0].max_tokens).toBe(100 + THINKING_ROOM);
+  });
+
+  it("when the model's suggestion cannot be read, no suggestion is stored, and the stand-in's guess is not shown", async () => {
+    const { suggestFor } = await import("../src/server/suggest");
+    const account = { id: t.accountA, name: "Harbor Bikes" } as any;
+    const { id } = (await t.rowsA<any>(`SELECT id FROM conversations ORDER BY id LIMIT 1`))[0];
+    const reading = { read: true, by: "stand-in", stop: false, wantsPerson: false, upset: true, thanks: false, language: null, topics: [] } as any;
+    expect(await withReply(thinkingOnly, () => suggestFor(account, id, "This is ridiculous, where is my warranty?", reading))).toBeNull();
+    expect((await t.rowsA<any>(`SELECT suggestion FROM conversations WHERE id = $1`, [id]))[0].suggestion).toBeNull();
+  });
+
+  it("a model's suggestion carries only the model's values", async () => {
+    const { suggestFor } = await import("../src/server/suggest");
+    const account = { id: t.accountA, name: "Harbor Bikes" } as any;
+    const { id } = (await t.rowsA<any>(`SELECT id FROM conversations ORDER BY id LIMIT 1 OFFSET 1`))[0];
+    const reading = { read: true, by: "stand-in", stop: false, wantsPerson: false, upset: true, thanks: false, language: null, topics: [] } as any;
+    const reply = { stop_reason: "end_turn", content: [{ type: "text", text: '{"tag":"","priority":"urgent","team":""}' }], usage: { input_tokens: 5, output_tokens: 5 } };
+    const got = await withReply(reply, () => suggestFor(account, id, "Where is my warranty?", reading));
+    expect(got).toMatchObject({ by: "model", priority: "urgent" });
+    expect(got?.tag).toBeUndefined();
+  });
+});
+
 describe("the build checks can fail (not only pass)", () => {
   it("word matching, single paths and deletes each catch a planted breach", async () => {
     const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");

@@ -38,7 +38,9 @@ const OPPOSITES: Array<[RegExp, RegExp]> = [
   [/\binclud(?:e|es|ed|ing)\b/i, /\bexclud(?:e|es|ed|ing)\b/i], [/\baccept(?:s|ed)?\b/i, /\b(?:refus|reject)(?:e|es|ed)?\b/i], [/\ballow(?:s|ed)?\b/i, /\b(?:forbid(?:s|den)?|prohibit(?:s|ed)?)\b/i],
   [/\bmore\b/i, /\b(?:less|fewer)\b/i], [/\bearlier\b/i, /\blater\b/i], [/\bat least\b/i, /\bat most\b/i], [/\bmaximum\b/i, /\bminimum\b/i], [/\bfree\b/i, /\b(?:charged?|fee)\b/i],
 ];
-const isNot = (text: string): boolean => (text.match(NOT_WORDS) ?? []).length % 2 === 1;
+// A leading "No," or "Yes," answers the question and is not part of the claim: "No, we do not ship bikes" says one "not".
+const claimOf = (text: string): string => text.replace(/^\s*(?:no|yes)\b\s*[,.:;!-]+\s*/i, "");
+const isNot = (text: string): boolean => (claimOf(text).match(NOT_WORDS) ?? []).length % 2 === 1;
 const opposed = (a: string, b: string): boolean => OPPOSITES.some(([x, y]) => (x.test(a) && !y.test(a) && y.test(b) && !x.test(b)) || (y.test(a) && !x.test(a) && x.test(b) && !y.test(b)));
 /** How much of a sentence's claim words a source sentence must share before the two are compared. */
 const RESEMBLES = 0.6;

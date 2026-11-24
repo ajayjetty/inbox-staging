@@ -70,6 +70,17 @@ async function record(meter: Meter | undefined, input: unknown, output: unknown,
   } catch (e) { console.error(`[model] the call's size could not be recorded: ${(e as Error)?.message}`); }
 }
 
+/** Models that think spend output tokens before they write, so the limit a caller asks for is the room for the written answer. */
+export const THINKING_ROOM = 1024;
+
+/** A reply that was cut off, refused or empty is a failed call. It is never treated as an answer. */
+function usable(text: string, stop: unknown): string {
+  if (stop === "max_tokens" || stop === "length") throw new Error("the model's reply was cut off at its length limit");
+  if (stop === "refusal" || stop === "content_filter") throw new Error("the model declined to reply");
+  if (!text) throw new Error("the model's reply had no text");
+  return text;
+}
+
 export async function callModel(system: string, messages: Array<{ role: "user" | "assistant"; content: string }>, maxTokens: number, meter?: Meter): Promise<string> {
   const f = fetchForTests ?? fetch, began = Date.now();
   // A second net: nothing shaped like a card, bank account or ID number goes to a model, wherever the text came from.
@@ -80,12 +91,12 @@ export async function callModel(system: string, messages: Array<{ role: "user" |
     const resp = await f("https://api.anthropic.com/v1/messages", {
       method: "POST", signal: AbortSignal.timeout(60_000),
       headers: { "x-api-key": ENV.anthropicKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: ENV.model, max_tokens: maxTokens, system, messages }),
+      body: JSON.stringify({ model: ENV.model, max_tokens: maxTokens + THINKING_ROOM, system, messages }),
     });
     if (!resp.ok) throw new Error(`the model answered ${resp.status}`);
-    const data = (await resp.json()) as { content?: Array<{ type: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number } };
+    const data = (await resp.json()) as { stop_reason?: string; content?: Array<{ type: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number } };
     await record(meter, data.usage?.input_tokens, data.usage?.output_tokens, began);
-    return (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
+    return usable((data.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim(), data.stop_reason);
   }
   if (ENV.modelProvider === "compatible") {
     const resp = await f(`${ENV.openaiCompatUrl}/chat/completions`, {
@@ -94,9 +105,9 @@ export async function callModel(system: string, messages: Array<{ role: "user" |
       body: JSON.stringify({ model: ENV.model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages] }),
     });
     if (!resp.ok) throw new Error(`the model answered ${resp.status}`);
-    const data = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+    const data = (await resp.json()) as { choices?: Array<{ finish_reason?: string; message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
     await record(meter, data.usage?.prompt_tokens, data.usage?.completion_tokens, began);
-    return String(data.choices?.[0]?.message?.content ?? "").trim();
+    return usable(String(data.choices?.[0]?.message?.content ?? "").trim(), data.choices?.[0]?.finish_reason);
   }
   throw new Error("no model is set up");
 }
@@ -108,7 +119,7 @@ export async function askModel(ask: ModelAsk): Promise<ModelAnswer> {
   // Nothing found: do not spend a call asking the model to say it does not know.
   if (!ask.passages.length) return { ...standIn(ask), by: "model" };
   const text = await callModel(systemPrompt(ask), [...ask.history.slice(0, -1), { role: "user", content: ask.question }], 600, ask.meter);
-  if (!text || /^UNKNOWN\b/i.test(text)) return { ...standIn({ ...ask, passages: [] }), by: "model" };
+  if (/^UNKNOWN\b/i.test(text)) return { ...standIn({ ...ask, passages: [] }), by: "model" };
   return { text: noLongDash(text), knew: true, by: "model" };
 }
 
