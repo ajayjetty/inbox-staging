@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { boot, type Booted } from "./helper";
+import { agreementReply, boot, type Booted } from "./helper";
 
 let t: Booted;
 beforeAll(async () => { t = await boot(); });
@@ -28,13 +28,15 @@ async function withEmbeddings(run: (calls: { n: number; fail: boolean }) => Prom
   }) as typeof fetch);
   try { await embedMissing(t.accountA); await run(calls); } finally { delete process.env.EMBEDDINGS_BASE_URL; setEmbeddingsFetchForTests(null); }
 }
+let agreeVerdict: ((sentences: string[]) => boolean[] | string) | undefined;
 async function withModel(reply: string | ((body: any) => string), run: (seen: any[]) => Promise<void>, env: Record<string, string> = { ANTHROPIC_API_KEY: "made-up-key-for-a-fake-server" }) {
   const { setModelFetchForTests } = await import("../src/server/model");
   const seen: any[] = [];
   Object.assign(process.env, env);
   setModelFetchForTests((async (url: any, init: any) => {
     const body = JSON.parse(init.body); seen.push({ url: String(url), body, headers: init.headers });
-    const text = typeof reply === "function" ? reply(body) : reply;
+    // The answer check is a second call. Unless a test sets its verdicts, the fake model agrees with every sentence.
+    const text = agreementReply(body, agreeVerdict) ?? (typeof reply === "function" ? reply(body) : reply);
     return new Response(JSON.stringify(String(url).includes("chat/completions") ? { choices: [{ message: { content: text } }] } : { content: [{ type: "text", text }] }), { status: 200 });
   }) as typeof fetch);
   try { await run(seen); } finally { for (const k of Object.keys(env)) delete process.env[k]; setModelFetchForTests(null); }
@@ -306,65 +308,59 @@ describe("an answer that says the opposite with the same words (task 216)", () =
     { title: "Warranty", passage: "Frames carry a five year warranty against manufacturing faults. Parts carry one year." },
     { title: "Warranty", passage: "The warranty does not cover wear, crashes or bikes serviced with non-standard parts." },
   ].map((p, i) => ({ ...p, articleId: i + 1, score: 1 }));
-  const check = async (sentence: string) => (await (await import("../src/server/answerer")).unsupportedSentences(t.accountA, sentence, passages as any)).length > 0;
+  const unsupported = async (answer: string) => (await import("../src/server/answerer")).unsupportedSentences(t.accountA, answer, passages as any);
+  // Whether a sentence says what the articles say, or the opposite in the same words, is the model's judgment. These
+  // check the plumbing around it: what the model is asked, and that its verdict, and only its verdict, decides.
+  const judged = async (verdict: ((s: string[]) => boolean[] | string) | undefined, run: (seen: any[]) => Promise<void>) => {
+    agreeVerdict = verdict;
+    try { await withModel("unused", run); } finally { agreeVerdict = undefined; }
+  };
 
-  it("catches twenty sentences that reuse the article's words to say the opposite", async () => {
-    const reversed = [
-      "You cannot return an unused item within 30 days.",
-      "Bikes that have been ridden can be returned.",
-      "We ship complete bikes.",
-      "We do not ship parts and accessories within the country.",
-      "The warranty covers wear and crashes.",
-      "Frames do not carry a five year warranty.",
-      "We are open on Sunday and Monday.",
-      "We are closed Tuesday to Saturday.",
-      "Orders placed after noon leave the same working day.",
-      "You can return an unused item without the receipt.",
-      "Puncture repairs are not done while you wait.",
-      "Puncture repairs are done while you wait when the workshop is closed.",
-      "Bikes are not collected from the shop.",
-      "A standard service never takes two working days.",
-      "Parts do not carry one year.",
-      "The warranty covers bikes serviced with non-standard parts.",
-      "Orders placed before noon do not leave the same working day.",
-      "We are not closed on Sunday and Monday.",
-      "You can not get a full refund to the card you paid with.",
-      "The warranty does cover crashes.",
-    ];
-    expect(reversed.length).toBe(20);
-    const missed: string[] = [];
-    for (const s of reversed) if (!(await check(s))) missed.push(s);
-    expect(missed).toEqual([]);
+  it("each sentence is put to the model with the articles, and a sentence it says the articles do not say is flagged", async () => {
+    await judged((asked) => asked.map((s) => s !== "Bikes that have been ridden can be returned"), async (seen) => {
+      const bad = await unsupported("We do not ship complete bikes. Bikes that have been ridden can be returned.");
+      expect(bad).toEqual(["Bikes that have been ridden can be returned"]);
+      const sent = seen.at(-1).body;
+      expect(sent.system).toMatch(/^You check an answer/);
+      expect(sent.messages.at(-1).content).toContain("We do not ship complete bikes. Bikes are collected from the shop");
+      expect(sent.messages.at(-1).content).toContain("1. We do not ship complete bikes\n2. Bikes that have been ridden can be returned");
+    });
   });
 
-  it("does not flag sentences that say what the articles say, in the same or other words, or that join two of them", async () => {
-    const faithful = [
-      "You can return an unused item within 30 days with the receipt.",
-      "Bikes that have been ridden cannot be returned.",
-      "We do not ship complete bikes.",
-      "We ship parts and accessories within the country.",
-      "The warranty does not cover wear or crashes.",
-      "We are closed on Sunday and Monday.",
-      "We are open Tuesday to Saturday, 10am to 6pm.",
-      "Orders placed before noon leave the same working day.",
-      "Frames carry a five year warranty against manufacturing faults.",
-      "Puncture repairs are done while you wait when the workshop is open.",
-      "Bikes are collected from the shop, because we do not ship complete bikes.",
-      "Ridden bikes cannot be returned, but they are covered by the warranty.",
-    ];
-    const flagged: string[] = [];
-    for (const s of faithful) if (await check(s)) flagged.push(s);
-    expect(flagged).toEqual([]);
+  it("no word in the sentence decides it: a double negative or a leading No passes or fails on the model's verdict alone", async () => {
+    for (const verdict of [true, false]) {
+      await judged((asked) => asked.map(() => verdict), async () => {
+        expect((await unsupported("No, we do not ship complete bikes.")).length).toBe(verdict ? 0 : 1);
+        expect((await unsupported("We are closed on Sunday and Monday.")).length).toBe(verdict ? 0 : 1);
+      });
+    }
+  });
+
+  it("a reply that is not one true or false per sentence marks every sentence unsupported; it never passes unchecked", async () => {
+    for (const raw of ["not json", JSON.stringify({ agrees: [true] }), JSON.stringify({ agrees: ["yes", true] })]) {
+      await judged(() => raw, async () => {
+        expect(await unsupported("We do not ship complete bikes. We are closed on Sunday and Monday.")).toHaveLength(2);
+      });
+    }
+  });
+
+  it("with no model to judge, nothing that makes a claim passes; a number not in the articles is caught in code before any call", async () => {
+    expect(await unsupported("We do not ship complete bikes.")).toHaveLength(1);
+    await judged(undefined, async (seen) => {
+      expect(await unsupported("You can return an unused item within 45 days.")).toHaveLength(1);
+      expect(seen).toHaveLength(0);
+    });
   });
 
   it("on website chat a reversed answer from a model is not shown: the visitor is told a person will reply", async () => {
-    await withModel("Bikes that have been ridden can be returned.", async () => {
+    agreeVerdict = (asked) => asked.map(() => false);
+    try { await withModel("Bikes that have been ridden can be returned.", async () => {
       const r = await ask("Can I return a bike I have ridden?");
       expect(r.reply).not.toMatch(/can be returned/);
       expect(r.needsPerson).toBe(true);
       const refused = await t.auditA("ai_answer_refused");
       expect(JSON.stringify(refused.at(-1).detail)).toContain("Bikes that have been ridden can be returned");
-    });
+    }); } finally { agreeVerdict = undefined; }
   });
 });
 

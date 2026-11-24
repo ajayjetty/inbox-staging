@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { boot, type Booted } from "./helper";
+import { agreementReply, boot, type Booted } from "./helper";
 
 let t: Booted;
 beforeAll(async () => { t = await boot(); });
@@ -195,19 +195,19 @@ describe("model cost per conversation and per month, from recorded token counts 
   it("records the size of each model call against its ticket, and shows token counts only until the builder sets prices", async () => {
     const { setModelFetchForTests } = await import("../src/server/model");
     process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
-    setModelFetchForTests((async (_u: any, init: any) => { const sys = JSON.parse(init.body).system as string; const text = sys.includes("You sort customer service tickets") ? "{}" : "You can return an unused item within 30 days with the receipt."; return new Response(JSON.stringify({ content: [{ type: "text", text }], usage: { input_tokens: 1000, output_tokens: 200 } }), { status: 200 }); }) as typeof fetch);
+    setModelFetchForTests((async (_u: any, init: any) => { const sys = JSON.parse(init.body).system as string; const text = agreementReply(JSON.parse(init.body)) ?? (sys.includes("You sort customer service tickets") ? "{}" : "You can return an unused item within 30 days with the receipt."); return new Response(JSON.stringify({ content: [{ type: "text", text }], usage: { input_tokens: 1000, output_tokens: 200 } }), { status: 200 }); }) as typeof fetch);
     let a = 0, b = 0;
     try { a = await mail("cost-a@example.com"); b = await mail("cost-b@example.com"); await t.mailIn({ from: "cost-b@example.com", text: "And can I return an unused helmet with the receipt?" }); await post(`/api/desk/conversations/${a}/summary`, {}); }
     finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
     const calls = await t.rowsA(`SELECT conversation_id, kind, input_tokens, output_tokens FROM model_calls ORDER BY id`);
-    expect(calls.map((c) => [c.conversation_id, c.kind])).toEqual([[a, "suggestion"], [a, "draft"], [b, "suggestion"], [b, "draft"], [b, "suggestion"], [b, "draft"], [a, "summary"]]);
+    expect(calls.map((c) => [c.conversation_id, c.kind])).toEqual([[a, "suggestion"], [a, "draft"], [a, "check"], [b, "suggestion"], [b, "draft"], [b, "check"], [b, "suggestion"], [b, "draft"], [b, "check"], [a, "summary"]]);
     const now = new Date(), q = `from=${new Date(now.getTime() - 86400_000).toISOString()}&to=${new Date(now.getTime() + 86400_000).toISOString()}`;
     const cost = (await t.call(t.cookieA, `/api/desk/reports?${q}`)).body.cost;
-    expect(cost.total).toEqual({ calls: 7, inputTokens: 7000, outputTokens: 1400, cost: null });
+    expect(cost.total).toEqual({ calls: 10, inputTokens: 10000, outputTokens: 2000, cost: null });
     expect(cost.pricesSet).toBe(false);
-    expect(cost.perConversation).toEqual({ conversations: 2, calls: 3.5, inputTokens: 3500, outputTokens: 700, cost: null });
-    expect(cost.byMonth).toEqual([{ month: now.toISOString().slice(0, 7), calls: 7, inputTokens: 7000, outputTokens: 1400, cost: null }]);
-    expect(cost.byKind.map((k: any) => [k.kind, k.calls])).toEqual([["draft", 3], ["suggestion", 3], ["summary", 1]]);
+    expect(cost.perConversation).toEqual({ conversations: 2, calls: 5, inputTokens: 5000, outputTokens: 1000, cost: null });
+    expect(cost.byMonth).toEqual([{ month: now.toISOString().slice(0, 7), calls: 10, inputTokens: 10000, outputTokens: 2000, cost: null }]);
+    expect(cost.byKind.map((k: any) => [k.kind, k.calls])).toEqual([["check", 3], ["draft", 3], ["suggestion", 3], ["summary", 1]]);
     expect((await t.call(t.cookieB, `/api/desk/reports?${q}`)).body.cost.total.calls).toBe(0);
   });
 
@@ -216,8 +216,8 @@ describe("model cost per conversation and per month, from recorded token counts 
     try {
       const now = new Date(), q = `from=${new Date(now.getTime() - 86400_000).toISOString()}&to=${new Date(now.getTime() + 86400_000).toISOString()}`;
       const cost = (await t.call(t.cookieA, `/api/desk/reports?${q}`)).body.cost;
-      // 7000 in at 2 per million is 0.014; 1400 out at 10 per million is 0.014.
-      expect(cost.total.cost).toBe(0.028); expect(cost.perConversation.cost).toBe(0.014); expect(cost.pricesSet).toBe(true);
+      // Each draft is followed by the agreement check, so 10000 in at 2 per million is 0.02; 2000 out at 10 per million is 0.02.
+      expect(cost.total.cost).toBe(0.04); expect(cost.perConversation.cost).toBe(0.02); expect(cost.pricesSet).toBe(true);
     } finally { delete process.env.INBOX_PRICE_IN_PER_MTOK; delete process.env.INBOX_PRICE_OUT_PER_MTOK; }
   });
 

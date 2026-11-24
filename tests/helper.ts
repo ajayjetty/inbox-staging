@@ -92,3 +92,18 @@ export async function boot() {
   const stop = async () => { await new Promise((r) => server.close(() => r(null))); await dropServerDb(); };
   return { base, accountA, accountB, cookieA, cookieB, call, pub, mailIn, textIn, rowsA, rowsB, auditA, waitingDraft, addressA, userA, DEMO, stop, limiters };
 }
+
+/**
+ * A real-model answer is followed by a second call: the model judges whether each sentence agrees with the articles.
+ * A fake model that returns one fixed text would fail that call's shape and every answer would be refused. So a fake
+ * passes each request through this first: for the agreement call it returns a verdict, agreeing with every sentence
+ * unless the test gives its own. The sentences arrive as the answerer splits them, without their closing stop.
+ */
+export function agreementReply(body: any, verdict?: (sentences: string[]) => boolean[] | string): string | null {
+  const system = String(body?.system ?? body?.messages?.[0]?.content ?? "");
+  if (!system.startsWith("You check an answer")) return null;
+  const asked = String(body.messages.at(-1).content).split("Answer sentences:\n")[1].split("\n").map((l: string) => l.replace(/^\d+\. /, ""));
+  const v = verdict ? verdict(asked) : asked.map(() => true);
+  // A string is sent as the model's raw reply, so a test can give a malformed one.
+  return typeof v === "string" ? v : JSON.stringify({ agrees: v });
+}

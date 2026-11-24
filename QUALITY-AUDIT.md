@@ -22,7 +22,7 @@ Result words: **Pass** has evidence at this commit. **Pass, limited** passes for
 | Id | Result | Finding |
 |---|---|---|
 | A2 | Pass | Boundaries held by `scripts/check-rules.mjs` |
-| A4 | **Partly** | Reading inbound meaning goes through the model, with exact opt-out keywords as the format exception. 10 files of later-version or answer-quality word matching remain on a reviewed list, 6 owed by V2 and 4 by V3. This includes search scoring and the answer check, which V1's chat and drafts do use. Replacing the answer check cannot be proved without a real model |
+| A4 | **Partly** | Reading inbound meaning, and whether an answer agrees with its articles, go through the model, with exact opt-out keywords as the format exception. Search scoring and some later-version code still use word matching, on a reviewed list owed by V2 and V3 |
 | A5 | Pass | `/healthz` and `/api/inbound/text` removed |
 | A6 | Pass | One send door, one model call path, delete and write paths held by `check-rules` |
 | B1 | Pass | Strict type check, in CI |

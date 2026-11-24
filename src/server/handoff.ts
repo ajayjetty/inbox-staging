@@ -18,11 +18,6 @@ const REASON_TEXT: Record<HandoffReason, string> = {
   approval_mode: "Your account approves every chat answer.",
 };
 
-/**
- * A customer who sounds upset. Narrow on purpose: it looks for plain words of anger or complaint, and for shouting.
- * A miss is not a failure: the message still reaches the inbox, and the AI still may not say anything unsupported.
- */
-
 /** The line added to what the customer is told when the desk is closed. It names the next opening, not a reply time. */
 export function closedLine(s: Schedule, now: Date): string {
   if (isOpen(s, now)) return "";

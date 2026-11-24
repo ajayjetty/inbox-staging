@@ -98,5 +98,10 @@
     "file": "reader.ts",
     "has": "catch { return failed; }",
     "why": "A model reply that is not JSON is a failed reading: the message goes to a person with a note and the AI does nothing. Tested."
+  },
+  {
+    "file": "answerer.ts",
+    "has": "catch { return null; }",
+    "why": "A reply to the agreement check that is not JSON is no verdict: every sentence it was asked about is marked unsupported, so a chat answer goes to a person and a draft carries the flags. Tested."
   }
 ]

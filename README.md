@@ -43,7 +43,7 @@ Each line has a named test: see `quality/CLAIMS.md`.
 
 ## Quickstart
 
-You need Node 22, the version CI and the clean-clone check use. `package.json` allows Node 20, but that has not been tried. No database, Docker or keys are needed.
+You need Node 22, the version CI and the clean-clone check use. Only Node 22.20 has been tried. `package.json` asks for Node 22 or newer, and npm only warns on an older version. No database, Docker or keys are needed.
 
 ```bash
 git clone <this repository>

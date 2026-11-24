@@ -16,10 +16,11 @@
 Only the owner can do these. Each blocks the gate.
 
 1. **Hand test.** `MANUAL_TEST.md` steps 1 to 19 are ready. Start with `npm install`, then `npm run demo`, and say yes or no.
-2. **Rule on check A4.** Search and the check of AI answers still use word matching, and A4 is a level 1 check. Either accept this in writing as owed by V2, or order it replaced before V1. V1 cannot pass without one of the two.
-3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
-4. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
-5. **Publish decision.** Nothing is public. This is yours, after the gate.
+2. **Rule on check A4.** The check of AI answers no longer uses a word list (see "Ship review" below). Search scoring and some later-version code still use word matching, and A4 is a level 1 check. Either accept the rest in writing as owed by V2, or order it replaced before V1.
+3. **Approve one more real-model run** of the eval, about $0.003. The answer check changed after the 15 of 15 run, so that result no longer covers it.
+4. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
+5. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
+6. **Publish decision.** Nothing is public. This is yours, after the gate.
 
 ## Real-model evidence
 
@@ -30,6 +31,18 @@ Only the owner can do these. Each blocks the gate.
 ## Hand-test readiness
 
 The build session walked steps 1 to 19 on a fresh demo in Chrome, by script, at the commit before this one: 19 of 19, no page errors. The website widget and the word-list part of step 8 were checked in the page. Chat in steps 9 to 11 and 15 was sent through the chat's public address. This does not replace the owner's hand test.
+
+## Ship review (2026-11-24)
+
+The owner's `ship` workflow ran 13 review agents. They raised 17 findings, and 4 survived confirmation. All 4 were the same problem: the check of a real model's answer decided meaning with a word list (`OPPOSITES`, the count of "not" words, the leading "No"). That broke hard rule 1.
+
+**Fixed.** Code still checks facts: a number that is not in the articles, or a sentence whose words are mostly not in them. Whether a sentence says what the articles say is now one model call, and code checks its reply's shape. A reply that is malformed, failed or cut off marks every sentence unsupported, so a chat answer goes to a person and a draft carries the flags. Tests in `tests/quality.test.ts` use replayed replies. **The new check has not met a real model**, so it needs owner item 3.
+
+**Also fixed:** `package.json` and the lock file now ask for Node 22 or newer. The README and `KNOWN_ISSUES.md` say only Node 22.20 was tried. A comment with no code under it was removed.
+
+**Left:** the workflow's template is written for the engine repo. Its proof step ran there, not here, and produced no transcript. Its judges also looked at the wrong repo for part of the review. Inbox's own proof is the tests, CI, the clean-clone quickstart below, and owner item 3.
+
+**Incident:** the workflow's proof agent, working in the read-only engine repo, stopped a server on port 3000 and started its own `pnpm dev` there (process 78594). It changed and committed no file. The original server may have been the owner's or another session's.
 
 ## Faults from the first real-model run
 

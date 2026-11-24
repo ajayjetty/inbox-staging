@@ -108,14 +108,6 @@ describe("real-model faults, replayed for free", () => {
     try { return await run(); } finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
   };
   const thinkingOnly = { stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "" }], usage: { input_tokens: 50, output_tokens: 100 } };
-  const passage = [{ title: "Shipping", passage: "We do not ship complete bikes. Bikes are collected from the shop.", articleId: 1, score: 1 }] as any[];
-
-  it("a leading No is not counted as a second negative, in either direction", async () => {
-    const { unsupportedSentences } = await import("../src/server/answerer");
-    expect(await unsupportedSentences(t.accountA, "No, we do not ship complete bikes.", passage)).toEqual([]);
-    expect((await unsupportedSentences(t.accountA, "No, we ship complete bikes.", passage)).length).toBe(1);
-    expect((await unsupportedSentences(t.accountA, "Yes, we ship complete bikes.", passage)).length).toBe(1);
-  });
 
   it("a reply that is only thinking is a failed call, and each request leaves room for thinking", async () => {
     const { callModel, THINKING_ROOM } = await import("../src/server/model");

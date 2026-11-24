@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { boot, type Booted } from "./helper";
+import { agreementReply, boot, type Booted } from "./helper";
 
 let t: Booted;
 let pages: http.Server, pagesBase = "";
@@ -209,7 +209,7 @@ describe("an answer the articles do not back is refused (task 49)", () => {
   const withModel = async (reply: string, run: () => Promise<void>) => {
     const { setModelFetchForTests } = await import("../src/server/model");
     process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
-    setModelFetchForTests((async () => new Response(JSON.stringify({ content: [{ type: "text", text: reply }] }), { status: 200 })) as typeof fetch);
+    setModelFetchForTests((async (_u: unknown, init?: RequestInit) => new Response(JSON.stringify({ content: [{ type: "text", text: agreementReply(JSON.parse(String(init?.body))) ?? reply }] }), { status: 200 })) as typeof fetch);
     try { await run(); } finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
   };
   const ask = async (v: string, message: string) => (await t.pub("/api/public/chat", { key: KEY, visitorKey: v, message })).body;

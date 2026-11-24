@@ -13,9 +13,9 @@
  },
  {
   "file": "answerer.ts",
-  "class": "owed-V2",
-  "hits": 4,
-  "why": "The check of an answer against its article compares words and a list of opposites. V1 only uses it on a real model's answer. To be moved to a model check at V2 (answer quality)."
+  "class": "format",
+  "hits": 3,
+  "why": "Shapes only: digits in a sentence, a code fence around the model's JSON, list membership. Whether an answer agrees with its article is the model's judgment, not a word list."
  },
  {
   "file": "api.ts",
