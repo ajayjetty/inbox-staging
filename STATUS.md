@@ -40,7 +40,9 @@ The owner's `ship` workflow ran 13 review agents. They raised 17 findings, and 4
 
 **Also fixed:** `package.json` and the lock file now ask for Node 22 or newer. The README and `KNOWN_ISSUES.md` say only Node 22.20 was tried. A comment with no code under it was removed.
 
-**Left:** the workflow's template is written for the engine repo. Its proof step ran there, not here, and produced no transcript. Its judges also looked at the wrong repo for part of the review. Inbox's own proof is the tests, CI, the clean-clone quickstart below, and owner item 3.
+**Left:** the workflow's template is written for the engine repo. Its proof step ran there, not here, and produced no transcript. Its judges also looked at the wrong repo for part of the review. Inbox's own proof is the tests, CI, the clean-clone quickstart and owner item 3.
+
+**Verified at `3fec9dc`:** CI green, and a clean clone passed 605 tests (5 skipped) and ran the quickstart: health ok, the desk page loads, and a simulated email was drafted.
 
 **Incident:** the workflow's proof agent, working in the read-only engine repo, stopped a server on port 3000 and started its own `pnpm dev` there (process 78594). It changed and committed no file. The original server may have been the owner's or another session's.
 
