@@ -15,7 +15,7 @@
 
 Only the owner can do these. Each blocks the gate.
 
-1. **Hand test.** `MANUAL_TEST.md` steps 1 to 19 are ready. Start with `npm install`, then `npm run demo`, and say yes or no.
+1. **Hand test.** `HAND-TEST.md`: five cases, about 15 minutes, with exact steps and expected results. Reply with five PASS or FAIL results.
 2. **Rule on check A4.** The check of AI answers no longer uses a word list (see "Ship review" below). Search scoring and some later-version code still use word matching, and A4 is a level 1 check. Either accept the rest in writing as owed by V2, or order it replaced before V1.
 3. **Real-name word list.** Put the words in `.scan-words` (git-ignored) and run `npm run scan` (H4).
 4. **Read `KNOWN_ISSUES.md`** against your private issue list (N3).
@@ -28,7 +28,25 @@ Only the owner can do these. Each blocks the gate.
 - Re-run at `dae56e2`, after the answer check became a model call: 15 of 15, 48 calls, 11,767 tokens in, 4,531 out, about $0.004 (`evals/latest-real.md`). Run by the control session.
 - Total for all three, about $0.010 at $0.10 and $0.50 per million tokens. Limit of this proof: 15 cases written by the project, one model, one passing run.
 
+## Broad real-model eval (for the desk to run)
+
+`scripts/eval-broad.mts` runs the 49 cases in `evals/broad-cases.json` on Haiku 5.5, Sonnet 5.5 and Opus 5.5, three times each, in fresh in-memory desks of made-up data. It sends nothing, and it stops before any run that would pass the spending cap (default $25). It writes `evals/latest-broad.md` with pass rates, flaky cases, tokens and cost.
+
+Command for the desk, with the key in the environment:
+
+```bash
+nice -n 10 npx tsx scripts/eval-broad.mts --max-usd 25
+```
+
+Estimate: about $0.01 per Haiku run, $0.25 per Sonnet run and $0.50 per Opus run, so roughly $2.50 for all nine. The estimate is scaled from the 15-case runs.
+
+Proved free with the stand-in: two runs, 40 of 49 each (`evals/latest-broad-stand-in.md`). The 9 misses are the stand-in's word lists, for example stops in Spanish, French and German. The free run also caught and fixed a grading bug in the script.
+
 ## Hand-test readiness
+
+`HAND-TEST.md` (five cases) was walked by script on fresh demos on 2026-11-27: every step passed, including the real chat widget, with no page errors.
+
+## Hand-test readiness (MANUAL_TEST.md)
 
 The build session walked steps 1 to 19 on a fresh demo in Chrome, by script, at the commit before this one: 19 of 19, no page errors. The website widget and the word-list part of step 8 were checked in the page. Chat in steps 9 to 11 and 15 was sent through the chat's public address. This does not replace the owner's hand test.
 
