@@ -72,6 +72,17 @@ describe("the model reads, and code acts on its typed result (ruling R1)", () =>
     expect((await conv("+12025550183")).team_id).toBeNull();
   });
 
+  it("a routing subject is not an always-a-person topic, and the other way round", async () => {
+    const { readMessage } = await import("../src/server/reader");
+    const { saveRules } = await import("../src/server/rules");
+    await saveRules(t.accountA, { alwaysPerson: ["legal threats"] });
+    reply = reading({ topics: ["puncture", "legal threats"] });
+    expect(await readMessage(t.accountA, "x")).toMatchObject({ read: true, topics: ["legal threats"], about: ["puncture"] });
+    reply = reading({ topics: ["puncture"] });
+    expect(await readMessage(t.accountA, "x")).toMatchObject({ topics: [], about: ["puncture"] });
+    await saveRules(t.accountA, { alwaysPerson: [] });
+  });
+
   it("on chat, an unread message gets no AI answer; a person is told", async () => {
     reply = null;
     const out = (await t.pub("/api/public/chat", { key: t.DEMO.a.chatKey, visitorKey: "reader-visitor-000001", message: "What are your opening hours?" })).body;

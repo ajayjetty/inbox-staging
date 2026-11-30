@@ -51,6 +51,16 @@ describe("articles with versions (task 43)", () => {
     expect(versions.map((v) => [v.version, v.state, v.saved_by, v.body])).toEqual([[2, "live", "Maya", "We hire city bikes for 30 dollars a day."], [1, "draft", "Maya", "We hire city bikes for 25 dollars a day."]]);
   });
 
+  it("restoring a version that was a draft leaves the article a draft, so nothing goes public by a restore", async () => {
+    const { saveArticle, restoreVersion, publicArticles } = await import("../src/server/knowledge");
+    const id = await saveArticle(t.accountA, { title: "Quokka hire", body: "Quokka hire is planned.", state: "draft" });
+    await saveArticle(t.accountA, { id, title: "Quokka hire", body: "Quokka hire is here.", state: "live" });
+    expect((await publicArticles(t.accountA)).some((a: any) => a.id === id)).toBe(true);
+    await restoreVersion(t.accountA, id, 1, "Maya");
+    expect((await t.rowsA(`SELECT state FROM articles WHERE id = $1`, [id]))[0].state).toBe("draft");
+    expect((await publicArticles(t.accountA)).some((a: any) => a.id === id)).toBe(false);
+  });
+
   it("restoring an old version makes a new version, the search uses the restored words, and nothing is lost", async () => {
     const id = (await articleByTitle("Bike hire")).id;
     await t.call(t.cookieA, "/api/desk/articles", { id, title: "Bike hire", body: "We no longer hire bikes.", state: "live" });

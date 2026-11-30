@@ -70,6 +70,25 @@ describe("meaning search is optional and falls back to words (task 47)", () => {
     });
   });
 
+  it("a passage below the bar is not a match, and an answer with too few vectors is refused and stores none", async () => {
+    const { setEmbeddingsFetchForTests, withMeaning, embed, embedMissing } = await import("../src/server/embeddings");
+    const was = await t.rowsA<{ id: number; embedding: number[] | null }>(`SELECT id, embedding FROM passages ORDER BY id`);
+    process.env.EMBEDDINGS_BASE_URL = "http://embeddings.invalid/v1";
+    let give: number[][] = [[1, 0]];
+    setEmbeddingsFetchForTests((async () => new Response(JSON.stringify({ data: give.map((embedding, index) => ({ index, embedding })) }), { status: 200 })) as unknown as typeof fetch);
+    try {
+      for (const p of was) await t.rowsA(`UPDATE passages SET embedding = $2 WHERE id = $1 RETURNING id`, [p.id, [0, 1]]);
+      expect(await withMeaning(t.accountA, "anything", [])).toEqual([]);
+      await expect(embed(["one", "two"])).rejects.toThrow(/wrong number of vectors/);
+      await t.rowsA(`UPDATE passages SET embedding = NULL RETURNING id`);
+      expect(await embedMissing(t.accountA)).toBe(0);
+      expect((await t.rowsA(`SELECT count(*)::int n FROM passages WHERE embedding IS NOT NULL`))[0].n).toBe(0);
+    } finally {
+      delete process.env.EMBEDDINGS_BASE_URL; setEmbeddingsFetchForTests(null);
+      await t.rowsA(`UPDATE passages SET embedding = NULL RETURNING id`);
+    }
+  });
+
   it("when the embeddings server is down, search falls back to words and nothing breaks", async () => {
     await withEmbeddings(async (calls) => {
       calls.fail = true;

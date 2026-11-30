@@ -43,7 +43,23 @@ On `v2` so far:
 
 Load note: two batches started with the 1-minute load near 16, because other sessions held it there and the five-minute wait ran out.
 
-**Next on `v2`, in order:** break-the-code for what is left of tasks 29, 32, 34, 36, 38, 43, 46 to 48, 53, 66, 68; replace the phrase grouping of knowledge gaps (`reviews.ts`) and review search ranking and "never say" against A4; write realistic made-up V2 eval inputs for the desk to run. **Needs the desk or owner:** real-model run of the new routing, a ruling on "never say" exact phrases (operator's own words, checked literally), V1 owner list.
+5. Knowledge gaps are grouped by the model's judgment when staff open the list (migration step 10). A bad or failed answer groups nothing. Free tests only.
+6. V2 verification, third batch: 18 rules broken, 12 red. Five gaps (restoring a draft, the meaning-search bar, missing vectors, a hand-off's mark, routing subjects kept apart from "always a person" topics) now have tests that go red. The sixth was a duplicate guard. In all, 56 rules broken: 43 red at once, 11 gaps closed (of 13 green; 2 were duplicate guards).
+7. `scripts/eval-v2.mts` with `evals/v2-cases.json` (15 routing, 4 gap groups, nothing sent). Stand-in: 9 of 20, which proves the script only.
+8. `HAND-TEST.md` case 4 now quotes the whole chat reply. On `main` it leaves out "If you leave your email, they can reach you there too." **Do not mark case 4 FAIL for that sentence.**
+
+**A4 review.** Search (`knowledge.ts`): word stems choose which passages the model may see, and the score bar can hand a question to a person before the model is asked. That is a decision made by words: a question in other words or another language is refused even when an article answers it. It is safe (a person gets it) but breaks A4. Proposed fix: send the best passages below the bar to the model too, and let it say UNKNOWN. This costs more calls, so it needs a measured run. "Never say" (`rules.ts`): the operator's own phrases, checked literally in the AI's answer. It misses other wordings. Proposed: keep it as an exact filter and add a model check beside it. **Both need a ruling.**
+
+## Branch `fix-f24` (security fix only, not merged)
+
+Off `main` at `ea55f99`: commit `17192ac`, the F24 fix, its tests and its line in the security review, nothing else. 607 tests passed, 5 skipped, on the built-in database; build checks pass. No CI and no Postgres run on this branch; the same code passed both on `v2`. All five `HAND-TEST.md` cases walked in a browser on it on 2026-11-29: pass, no page errors. Waiting for the owner.
+
+**Proposed next items (the V2 list is done except what needs a ruling or a paid run):**
+
+1. Desk: `nice -n 10 npx tsx scripts/eval-v2.mts` with a key (Haiku, under 100 calls), and `scripts/eval-broad.mts` on `v2`.
+2. Owner: `fix-f24` into `main`; the two A4 rulings; the V1 owner list.
+3. Build, if ruled: model-judged search and "never say".
+4. Then V3 break-the-code batches (channels, actions, privacy), starting with sending and opt-outs, and the V3 word-matching list (`actions.ts`, `analytics.ts`, `emailEvents.ts`, `emailParse.ts`).
 
 ## Broad real-model eval (for the desk to run)
 

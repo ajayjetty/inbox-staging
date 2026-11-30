@@ -242,6 +242,18 @@ describe("suggested tag, priority and team (task 69)", () => {
   });
 });
 
+describe("a hand-off marks the ticket (task 66)", () => {
+  it("recording one marks the ticket as needing a person by itself, whoever called it", async () => {
+    const { recordHandoff } = await import("../src/server/handoff");
+    const { withAccount } = await import("../src/server/db");
+    const id = (await t.mailIn({ from: "mark@example.com", text: "Do you ship parts?" })).body.conversationId as number;
+    await t.rowsA(`UPDATE conversations SET needs_person = false WHERE id = $1 RETURNING id`, [id]);
+    await withAccount(t.accountA, (q) => recordHandoff(q, t.accountA, { id } as never, "topic", "Do you ship parts?", [], new Date()));
+    const c = (await t.rowsA(`SELECT needs_person, handoff FROM conversations WHERE id = $1`, [id]))[0];
+    expect(c.needs_person).toBe(true); expect(c.handoff.reason).toBe("topic");
+  });
+});
+
 describe("the satisfaction question (task 71)", () => {
   it("a ticket already asked, or already rated, is not asked again even when no question draft is left", async () => {
     const { prepareQuestion } = await import("../src/server/satisfaction");
