@@ -1,5 +1,9 @@
 # STATUS
 
+## Standing rule: no GitHub Actions (owner, 2026-11-30, permanent)
+
+Trigger no workflow, add no workflow file, never turn Actions back on, never wait for or cite CI. Run the same checks on the laptop and report the command and its result: one heavy job at a time, 3 cores, `nice -n 19`, 4 GB. Private commits and pushes continue. Pass this to any lane started. CI results named in this file are from before the rule; new work is not checked by CI. The check list is in `.github/workflows/ci.yml`, kept as a record.
+
 ## Progress by version
 
 | Version | Tasks | Gate | State on 2026-11-22 |
