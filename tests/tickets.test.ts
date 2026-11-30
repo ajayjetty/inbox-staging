@@ -55,6 +55,20 @@ describe("ticket status (task 25)", () => {
       expect(await statusOf(id), end).toBe("waiting_us");
     }
   });
+
+  it("a reopened ticket is no longer solved: its solved time is cleared, and solving again sets a new one", async () => {
+    const id = (await t.mailIn({ from: "reopen@example.com", text: "My gears slip." })).body.conversationId as number;
+    const { setStatus } = await import("../src/server/tickets");
+    const staff = { userId: t.userA, accountId: t.accountA, name: "Maya", email: "", role: "owner", accountName: "Harbor Bikes", textLine: null } as never;
+    const at = async () => (await t.rowsA<{ solved_at: Date | null }>(`SELECT solved_at FROM conversations WHERE id = $1`, [id]))[0].solved_at;
+    await setStatus(staff, id, "solved");
+    expect(await at()).not.toBeNull();
+    await t.rowsA(`UPDATE conversations SET solved_at = '2020-01-01' WHERE id = $1 RETURNING id`, [id]);
+    expect((await setStatus(staff, id, "open")).ok).toBe(true);
+    expect(await at()).toBeNull();
+    await setStatus(staff, id, "solved");
+    expect(new Date((await at())!).getFullYear()).toBeGreaterThan(2020);
+  });
 });
 
 describe("assignment (task 26)", () => {
