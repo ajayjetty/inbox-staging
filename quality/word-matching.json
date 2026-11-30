@@ -176,7 +176,7 @@
  {
   "file": "migrations.ts",
   "class": "format",
-  "hits": 23,
+  "hits": 24,
   "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
  },
  {
@@ -223,9 +223,9 @@
  },
  {
   "file": "reviews.ts",
-  "class": "owed-V2",
+  "class": "format",
   "hits": 2,
-  "why": "Knowledge gaps. V2 feature."
+  "why": "A code fence around the model's JSON, spaces and case in identical text, and list membership. Which questions are the same is the model's judgment."
  },
  {
   "file": "roles.ts",

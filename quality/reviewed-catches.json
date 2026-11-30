@@ -103,5 +103,10 @@
     "file": "answerer.ts",
     "has": "catch { return null; }",
     "why": "A reply to the agreement check that is not JSON is no verdict: every sentence it was asked about is marked unsupported, so a chat answer goes to a person and a draft carries the flags. Tested."
+  },
+  {
+    "file": "reviews.ts",
+    "has": "catch { return null; }",
+    "why": "A grouping that is not JSON is no grouping: it is logged and every question stays in its own group. Tested."
   }
 ]

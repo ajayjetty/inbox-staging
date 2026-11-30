@@ -201,18 +201,42 @@ describe("'this answer was wrong' (task 51)", () => {
 });
 
 describe("knowledge gaps (task 52)", () => {
-  it("groups the questions nothing could answer, most asked first, whatever the wording of the same words", async () => {
-    const before = ((await t.call(t.cookieA, "/api/desk/gaps")).body.gaps as Array<any>).find((g) => g.key === "kayak rent")?.count ?? 0;
-    const vs: string[] = [];
-    for (const qn of ["Do you rent kayaks?", "do you rent kayaks", "Do you rent a kayak?", "Is there a cafe nearby?"]) vs.push((await ask(qn)).v);
-    await t.mailIn({ from: "gap@example.com", text: "Do you rent kayaks?" });
+  it("with no model, only the same text is one group, most asked first, and it stays inside the account", async () => {
+    for (const qn of ["Do you lease trailers?", "do you  lease trailers?", "Do you lease a trailer?"]) await ask(qn);
     const all = (await t.call(t.cookieA, "/api/desk/gaps")).body.gaps as Array<any>;
-    const kayak = all.find((g) => g.key === "kayak rent");
-    expect(kayak.count).toBe(before + 4);
-    expect(kayak.questions).toEqual(expect.arrayContaining(["Do you rent kayaks?", "do you rent kayaks", "Do you rent a kayak?"]));
-    expect(all.find((g) => g.key === "cafe nearbi")?.count).toBe(1);
-    expect(all.indexOf(kayak)).toBeLessThan(all.findIndex((g) => g.key === "cafe nearbi"));
+    expect(all.find((g) => g.key === "do you lease trailers?")?.count).toBe(2);
+    expect(all.find((g) => g.key === "do you lease a trailer?")?.count).toBe(1);
+    expect(all.map((g) => g.count)).toEqual([...all.map((g) => g.count)].sort((a, b) => b - a));
     expect((await t.call(t.cookieB, "/api/desk/gaps")).body.gaps).toEqual([]);
+  });
+
+  it("the model says which questions are the same, whatever the words; it is asked once, and a bad or failed answer groups nothing", async () => {
+    const { setModelFetchForTests } = await import("../src/server/model");
+    const { gaps, parseSame } = await import("../src/server/reviews");
+    const staff = { userId: t.userA, accountId: t.accountA, name: "Maya", email: "", role: "owner", accountName: "Harbor Bikes", textLine: null } as any;
+    for (const bad of ["no", "[]", '{"same":[0]}', '{"same":[0,9]}', '{"same":[0,"1"]}', '{"same":[0,-1]}', '{"same":[1,0]}']) expect(parseSame(bad, 0, 2)).toBeNull();
+    expect(parseSame('{"same":[0,1]}', 0, 2)).toEqual([0, 1]);
+    await t.rowsA(`UPDATE answer_reviews SET status = 'done' WHERE kind = 'gap' RETURNING id`);
+    const conv = (await t.rowsA<{ id: number }>(`SELECT id FROM conversations ORDER BY id LIMIT 1`))[0].id;
+    const add = (question: string) => t.rowsA(`INSERT INTO answer_reviews (account_id, conversation_id, question, answer, kind, created_by) VALUES ($1,$2,$3,'','gap','system') RETURNING id`, [t.accountA, conv, question]);
+    await add("Can I hire a kayak?"); await add("Alquilan canoas?"); await add("Is there a cafe nearby?");
+    let calls = 0, reply: string | null = "not json";
+    process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
+    setModelFetchForTests((async () => { calls++; return reply === null ? new Response("down", { status: 503 }) : new Response(JSON.stringify({ content: [{ type: "text", text: reply }] }), { status: 200 }); }) as unknown as typeof fetch);
+    try {
+      expect((await gaps(staff)).map((g) => g.count)).toEqual([1, 1, 1]);
+      reply = null;
+      expect((await gaps(staff)).map((g) => g.count)).toEqual([1, 1, 1]);
+      reply = '{"same":[0,1,0]}';
+      expect((await gaps(staff)).map((g) => [g.count, g.example])).toEqual([[2, "Can I hire a kayak?"], [1, "Is there a cafe nearby?"]]);
+      expect(calls).toBe(3);
+      await gaps(staff);
+      expect(calls).toBe(3);
+      // A later question joins a group already known.
+      await add("Any boats to rent?"); reply = '{"same":[1]}';
+      expect((await gaps(staff))[0]).toMatchObject({ count: 3, questions: ["Can I hire a kayak?", "Alquilan canoas?", "Any boats to rent?"] });
+      expect(calls).toBe(4);
+    } finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
   });
 
   it("a ticket a person answered becomes a draft article, the gap is closed, and once live the next visitor is answered", async () => {

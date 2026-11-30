@@ -214,6 +214,11 @@ async function traceColumns(db: Raw): Promise<void> {
   await db.exec(`ALTER TABLE audit ADD COLUMN request_id text; ALTER TABLE model_calls ADD COLUMN duration_ms int;`);
 }
 
+/** Step 10: which earlier open question a knowledge gap repeats, as the model judged it. Its own id when it repeats none. */
+async function gapGroups(db: Raw): Promise<void> {
+  await db.exec(`ALTER TABLE answer_reviews ADD COLUMN gap_group int`);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
@@ -224,6 +229,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 7, name: "website chat waits for a person unless the business turns answers on", up: chatWaitsByDefault },
   { version: 8, name: "erasing a person hides them first and purges after a set hold", up: eraseWithHold },
   { version: 9, name: "the request behind each audit row, and the time each model call took", up: traceColumns },
+  { version: 10, name: "which earlier question a knowledge gap repeats", up: gapGroups },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 

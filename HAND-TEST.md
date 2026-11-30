@@ -48,7 +48,7 @@ Wait for the line `Inbox demo is running with made-up data.`. Leave the terminal
 4. Go back to the desk tab. Open the **Conversations** tab. The chat you just used is at the top of the list with the tag "Needs a person". Open it, type `Yes, we can help with that.` and press **Send**.
 5. Go back to the demo site tab and wait up to ten seconds.
 
-**Expected:** at step 2 the chat answers that an unused item can be returned within 30 days with the receipt. At step 3 it says "I do not know that yet, and I will not guess. A person on the team will reply here." At step 5 your reply "Yes, we can help with that." appears in the chat.
+**Expected:** at step 2 the chat answers that an unused item can be returned within 30 days with the receipt. At step 3 it says "I do not know that yet, and I will not guess. A person on the team will reply here. If you leave your email, they can reach you there too." At step 5 your reply "Yes, we can help with that." appears in the chat.
 
 ## Case 5. One shop cannot see another (2 minutes)
 
