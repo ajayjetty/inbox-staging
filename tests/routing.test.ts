@@ -41,19 +41,19 @@ describe("routing rules (task 62)", () => {
   it("each kind of condition matches only what it should", async () => {
     const { whyMatches } = await import("../src/server/routing");
     const tk = { channel: "email", visitor_email: "amy@bigco.example", visitor_name: "Amy Stone", tags: ["vip"] };
-    expect(whyMatches({ channel: "email" }, tk, "hi")).toBe("it came by email");
-    expect(whyMatches({ channel: "text" }, tk, "hi")).toBeNull();
-    expect(whyMatches({ words: ["invoice", "refund"] }, tk, "Where is my REFUND?")).toBe('the message says "refund"');
-    expect(whyMatches({ words: ["fund"] }, tk, "Where is my refund?")).toBeNull();
-    expect(whyMatches({ words: ["charged twice"] }, tk, "I was charged   twice!")).toBe('the message says "charged twice"');
-    expect(whyMatches({ tag: "VIP" }, tk, "hi")).toBe("it has the tag vip");
-    expect(whyMatches({ tag: "trade" }, tk, "hi")).toBeNull();
-    expect(whyMatches({ emailDomain: "@bigco.example" }, tk, "hi")).toBe("the customer's email is at bigco.example");
-    expect(whyMatches({ emailDomain: "co.example" }, tk, "hi")).toBeNull();
-    expect(whyMatches({ nameContains: "stone" }, tk, "hi")).toBe('the customer\'s name contains "stone"');
-    expect(whyMatches({ channel: "email", words: ["invoice"] }, tk, "refund please")).toBeNull();
-    expect(whyMatches({ channel: "email", words: ["refund"] }, tk, "refund please")).toBe('it came by email and the message says "refund"');
-    expect(whyMatches({}, tk, "anything")).toBe("it is the rule for everything else");
+    expect(whyMatches({ channel: "email" }, tk, [])).toBe("it came by email");
+    expect(whyMatches({ channel: "text" }, tk, [])).toBeNull();
+    expect(whyMatches({ words: ["invoice", "refund"] }, tk, ["refund"])).toBe('the message is about "refund"');
+    expect(whyMatches({ words: ["fund"] }, tk, ["refund"])).toBeNull();
+    expect(whyMatches({ words: ["charged twice"] }, tk, ["charged twice"])).toBe('the message is about "charged twice"');
+    expect(whyMatches({ tag: "VIP" }, tk, [])).toBe("it has the tag vip");
+    expect(whyMatches({ tag: "trade" }, tk, [])).toBeNull();
+    expect(whyMatches({ emailDomain: "@bigco.example" }, tk, [])).toBe("the customer's email is at bigco.example");
+    expect(whyMatches({ emailDomain: "co.example" }, tk, [])).toBeNull();
+    expect(whyMatches({ nameContains: "stone" }, tk, [])).toBe('the customer\'s name contains "stone"');
+    expect(whyMatches({ channel: "email", words: ["invoice"] }, tk, ["refund"])).toBeNull();
+    expect(whyMatches({ channel: "email", words: ["refund"] }, tk, ["refund"])).toBe('it came by email and the message is about "refund"');
+    expect(whyMatches({}, tk, [])).toBe("it is the rule for everything else");
   });
 
   it("each kind of action does what it says, in rule order, and the rule log says why", async () => {
@@ -66,7 +66,7 @@ describe("routing rules (task 62)", () => {
     expect(await ticket(a)).toEqual({ team_id: billing, assigned_to: null, priority: "urgent", tags: ["money", "trade"] });
     const log = (await t.call(t.cookieA, `/api/desk/conversations/${a}`)).body.ruleLog as Array<any>;
     expect(log.map((l) => [l.rule_name, l.because, l.did])).toEqual([
-      ["Money words go to Billing", 'the message says "invoice"', "added the tag money; raised the priority to high; sent it to the team Billing"],
+      ["Money words go to Billing", 'the message is about "invoice"', "added the tag money; raised the priority to high; sent it to the team Billing"],
       ["Trade customers are urgent", "the customer's email is at bigco.example", "added the tag trade; raised the priority to urgent"],
     ]);
 

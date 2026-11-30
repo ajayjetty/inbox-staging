@@ -21,7 +21,7 @@ Rules are read in order, on every customer message. A rule has a **when** and a 
 **When** (all the conditions you set must hold):
 
 - the channel is website chat, email or text;
-- the message says one of a list of words or phrases (whole words: "fund" does not match "refund");
+- the message is about one of a list of subjects you name. The model reads each message and says which apply, so a customer need not use your words. With no model, or when a message cannot be read, rules stop at the first one that names subjects and a person routes the ticket, so a catch-all does not take it;
 - the ticket has a tag;
 - the customer's email is at a domain;
 - the customer's name contains some text.
@@ -39,7 +39,7 @@ Three things a rule never does: take a ticket from the team or person that alrea
 
 ## "Why did it land here?"
 
-Every rule that did something is written to the ticket's rule log, with the reason in words: *Money words go to Billing: because the message says "invoice", it added the tag billing and sent it to the team Billing.* A move made by hand is logged with who made it. Open "Why it landed here" on a ticket.
+Every rule that did something is written to the ticket's rule log, with the reason in words: *Money words go to Billing: because the message is about "invoice", it added the tag billing and sent it to the team Billing.* A move made by hand is logged with who made it. Open "Why it landed here" on a ticket.
 
 ## Hours
 
@@ -68,7 +68,7 @@ On the website chat the AI hands a conversation to a person when:
 
 - no article covers the question;
 - the visitor asks for a person;
-- the visitor sounds upset (plain words of anger or complaint, or shouting);
+- the model reads the visitor as upset;
 - the message mentions a topic on your "Always a person" list;
 - the AI's answer did not pass the checks.
 

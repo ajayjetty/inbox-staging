@@ -9,6 +9,7 @@ import { ENV } from "./env";
 import { readMessage, type Reading } from "./reader";
 import { MIN_SCORE, searchIn } from "./knowledge";
 import { callModel } from "./model";
+import { phrasesIn } from "./rules";
 import { cleanTag, PRIORITIES } from "./tickets";
 import type { Staff } from "./auth";
 
@@ -23,14 +24,13 @@ export async function suggestFor(account: { id: number; name: string }, conversa
   }));
   if (!ctx.ticket) return null;
   let s: Suggestion = { by: "stand-in" };
-  const flat = ` ${message.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
-  if (ctx.top && ctx.top.score >= MIN_SCORE) s.tag = cleanTag(ctx.top.title);
-  const read = given ?? await readMessage(account.id, message, conversationId);
-  if (read.read && read.upset) s.priority = "high";
-  const team = ctx.teams.find((t) => flat.includes(` ${t.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `));
-  if (team) { s.teamId = team.id; s.teamName = team.name; }
-
-  if (ENV.modelProvider !== "stand-in") {
+  if (ENV.modelProvider === "stand-in" && ctx.top && ctx.top.score >= MIN_SCORE) s.tag = cleanTag(ctx.top.title);
+  if (ENV.modelProvider === "stand-in") {
+    const read = given ?? await readMessage(account.id, message, conversationId);
+    if (read.read && read.upset) s.priority = "high";
+    const name = phrasesIn(message, ctx.teams.map((t) => t.name))[0], team = ctx.teams.find((t) => t.name === name);
+    if (team) { s.teamId = team.id; s.teamName = team.name; }
+  } else {
     try {
       const raw = await callModel(
         `You sort customer service tickets for ${account.name}. Reply with ONLY a JSON object: {"tag": "", "priority": "", "team": ""}.

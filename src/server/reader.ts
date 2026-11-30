@@ -18,9 +18,10 @@ import { addMessage } from "./conversations";
 import { rulesOf } from "./rules";
 import { CUSTOMER_LANGS, type CustomerLang } from "./language";
 import { standInReading } from "./standInReader";
+import { ruleSubjects } from "./routing";
 
 export type Reading =
-  | { read: true; by: "model" | "stand-in"; stop: boolean; wantsPerson: boolean; upset: boolean; thanks: boolean; language: CustomerLang | null; topics: string[] }
+  | { read: true; by: "model" | "stand-in"; stop: boolean; wantsPerson: boolean; upset: boolean; thanks: boolean; language: CustomerLang | null; topics: string[]; about: string[] }
   | { read: false; why: string };
 
 export const UNREAD_NOTE = "Nothing could read this message, so the AI did not answer or draft. Please read it yourself, and check whether the customer is asking not to be contacted.";
@@ -43,15 +44,23 @@ export function parseReading(text: string, allowedTopics: string[]): Reading {
   for (const k of ["stop", "wants_person", "upset", "thanks"]) if (typeof v[k] !== "boolean") return failed;
   if (v.language !== null && !(CUSTOMER_LANGS as readonly unknown[]).includes(v.language)) return failed;
   if (!Array.isArray(v.topics) || v.topics.some((t) => !allowedTopics.includes(t as string))) return failed;
-  return { read: true, by: "model", stop: v.stop as boolean, wantsPerson: v.wants_person as boolean, upset: v.upset as boolean, thanks: v.thanks as boolean, language: v.language as CustomerLang | null, topics: v.topics as string[] };
+  return { read: true, by: "model", stop: v.stop as boolean, wantsPerson: v.wants_person as boolean, upset: v.upset as boolean, thanks: v.thanks as boolean, language: v.language as CustomerLang | null, topics: v.topics as string[], about: [] };
 }
 
-export async function readMessage(accountId: number, text: string, conversationId: number | null = null): Promise<Reading> {
+/**
+ * Read one message. `topics` are the account's "always a person" subjects it is about; `about` are the subjects its
+ * routing rules name. Both are asked for in the one call. An email's subject line is shown to the model as context.
+ */
+export async function readMessage(accountId: number, text: string, conversationId: number | null = null, subject?: string | null): Promise<Reading> {
   const { alwaysPerson } = await rulesOf(accountId);
-  if (process.env.INBOX_READER === "stand-in") return standInReading(text, alwaysPerson);
+  const wanted = await ruleSubjects(accountId);
+  if (process.env.INBOX_READER === "stand-in") return standInReading(text, alwaysPerson, wanted, subject ?? "");
   if (ENV.modelProvider === "stand-in") return { read: false, why: "no model is set up" };
   try {
-    return parseReading(await callModel(system(alwaysPerson), [{ role: "user", content: text.slice(0, 6000) }], 200, { accountId, conversationId, kind: "read" }), alwaysPerson);
+    const asked = [...new Set([...alwaysPerson, ...wanted])];
+    const content = (subject?.trim() ? `Subject: ${subject.trim().slice(0, 300)}\n\n${text}` : text).slice(0, 6000);
+    const r = parseReading(await callModel(system(asked), [{ role: "user", content }], 200 + asked.length * 10, { accountId, conversationId, kind: "read" }), asked);
+    return r.read ? { ...r, topics: r.topics.filter((x) => alwaysPerson.includes(x)), about: r.topics.filter((x) => wanted.includes(x)) } : r;
   } catch (e) {
     console.error("[reader]", (e as Error)?.message);
     return { read: false, why: "the model could not be reached" };

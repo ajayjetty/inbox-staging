@@ -18,6 +18,7 @@ import { phoneKey } from "./phone";
 import { makeLimiter } from "./rateLimit";
 import { listArticles, saveArticle } from "./knowledge";
 import { route as routeConversation } from "./routing";
+import { applyReading, readMessage } from "./reader";
 import { raiseAlert } from "./alerts";
 import { makeDraft } from "./answerer";
 import { emitLater } from "./events";
@@ -164,13 +165,15 @@ export const API_ROUTES: ApiRoute[] = [
         await noteContact(q, key.accountId, conversation.id, { name: name || null, email: email || null, phone: channel === "text" ? line : phone || null });
         const messageId = await addMessage(q, conversation, "customer", message, { note: `Filed through the API by the key "${key.name}".` });
         await q.query(`UPDATE inbound_seen SET conversation_id = $2 WHERE id = $1`, [first.id, conversation.id]);
-        await routeConversation(q, key.accountId, conversation.id, messageId, message);
         await auditIn(q, key.accountId, { kind: "customer" }, "message_in", conversation.id, { channel, via: "api", keyId: key.id });
         if (!conversation.junk) await raiseAlert(q, key.accountId, started ? "new_conversation" : "new_message", `${name || email || phone} (through the API): ${message.slice(0, 120)}`, conversation.id);
         return { id: conversation.id as number, filed: true, started, messageId };
       });
       if (out.filed) {
-        await makeDraft({ id: key.accountId, name: await accountName(key.accountId) }, out.id).catch((e) => console.error("[api] draft:", (e as Error)?.message));
+        const reading = await readMessage(key.accountId, message, out.id, subject);
+        await applyReading(key.accountId, out.id, reading);
+        await withAccount(key.accountId, (q) => routeConversation(q, key.accountId, out.id, out.messageId, reading.read ? reading.about : null));
+        await makeDraft({ id: key.accountId, name: await accountName(key.accountId) }, out.id, reading).catch((e) => console.error("[api] draft:", (e as Error)?.message));
         const from = name || email || phone;
         if (out.started) emitLater(key.accountId, "ticket.created", { ticket: out.id, channel, from });
         emitLater(key.accountId, "message.received", { ticket: out.id, channel, from, body: message.slice(0, 4000) });

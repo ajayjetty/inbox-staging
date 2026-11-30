@@ -55,6 +55,23 @@ describe("the model reads, and code acts on its typed result (ruling R1)", () =>
     expect(parseReading(reading({ topics: ["legal"], upset: true }), ["legal"])).toMatchObject({ read: true, upset: true, topics: ["legal"] });
   });
 
+  it("a routing rule follows what the model read, not the words; unread, a catch-all does not take the ticket", async () => {
+    const post = async (path: string, body: unknown) => (await t.call(t.cookieA, path, body)).body;
+    const workshop = (await post("/api/desk/teams", { name: "Reader workshop", assignMethod: "none", members: [] })).id as number;
+    const rest = (await post("/api/desk/teams", { name: "Reader rest", assignMethod: "none", members: [] })).id as number;
+    await post("/api/desk/routing-rules", { name: "Flat tyres", ord: 1, conditions: { words: ["puncture"] }, actions: { teamId: workshop } });
+    await post("/api/desk/routing-rules", { name: "Everything else", ord: 9, conditions: {}, actions: { teamId: rest } });
+    reply = reading({ topics: ["puncture"] });
+    await t.textIn({ From: "+12025550181", Body: "a nail went through my back wheel" });
+    expect((await conv("+12025550181")).team_id).toBe(workshop);
+    reply = reading();
+    await t.textIn({ From: "+12025550182", Body: "I am not writing about a puncture, where are you?" });
+    expect((await conv("+12025550182")).team_id).toBe(rest);
+    reply = null;
+    await t.textIn({ From: "+12025550183", Body: "puncture" });
+    expect((await conv("+12025550183")).team_id).toBeNull();
+  });
+
   it("on chat, an unread message gets no AI answer; a person is told", async () => {
     reply = null;
     const out = (await t.pub("/api/public/chat", { key: t.DEMO.a.chatKey, visitorKey: "reader-visitor-000001", message: "What are your opening hours?" })).body;

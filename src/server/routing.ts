@@ -12,17 +12,21 @@ import type { Staff } from "./auth";
 export type Conditions = { channel?: "web" | "email" | "text"; words?: string[]; tag?: string; emailDomain?: string; nameContains?: string };
 type Actions = { teamId?: number; assignTo?: number; addTag?: string; priority?: string };
 const person = (s: Staff) => ({ kind: "person" as const, userId: s.userId });
-const flat = (t: string): string => ` ${t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+/** The subjects the account's active rules name. The reader is asked which of them a message is about. */
+export async function ruleSubjects(accountId: number): Promise<string[]> {
+  const rows = (await withAccount(accountId, (q) => q.query<{ conditions: Conditions }>(`SELECT conditions FROM routing_rules WHERE active ORDER BY ord, id`))).rows;
+  return [...new Set(rows.flatMap((r) => r.conditions?.words ?? []).map((w) => w.trim()).filter(Boolean))];
+}
 
 /** Why a rule matches this message and ticket, in words, or null when it does not. Every condition set must hold. */
-export function whyMatches(c: Conditions, ticket: { channel: string; visitor_email?: string | null; visitor_name?: string | null; tags: string[] }, message: string): string | null {
+export function whyMatches(c: Conditions, ticket: { channel: string; visitor_email?: string | null; visitor_name?: string | null; tags: string[] }, about: string[]): string | null {
   const why: string[] = [];
   if (c.channel) { if (ticket.channel !== c.channel) return null; why.push(`it came by ${c.channel === "web" ? "website chat" : c.channel}`); }
   if (c.words?.length) {
-    const hay = flat(message);
-    const hit = c.words.find((w) => w.trim() && hay.includes(flat(w)));
+    const hit = c.words.map((w) => w.trim()).find((w) => w && about.includes(w));
     if (!hit) return null;
-    why.push(`the message says "${hit.trim()}"`);
+    why.push(`the message is about "${hit}"`);
   }
   if (c.tag) { if (!ticket.tags.includes(cleanTag(c.tag))) return null; why.push(`it has the tag ${cleanTag(c.tag)}`); }
   if (c.emailDomain) {
@@ -52,15 +56,20 @@ export async function pickAssignee(q: Q, team: Row): Promise<number | null> {
   return [...members].sort((a, b) => of(a) - of(b) || a - b)[0];
 }
 
-/** Run the rules for one new customer message. Called inside the same transaction that files the message. */
-export async function route(q: Q, accountId: number, conversationId: number, messageId: number | null, message: string): Promise<number> {
+/**
+ * Run the rules for one customer message. `about` is what the reader says it is about, or null when nothing read it.
+ * Unread, the rules run only up to the first that needs reading: going on would let a catch-all take a ticket that an
+ * earlier rule may have wanted. A person routes it instead.
+ */
+export async function route(q: Q, accountId: number, conversationId: number, messageId: number | null, about: string[] | null): Promise<number> {
   const rules = (await q.query(`SELECT * FROM routing_rules WHERE active ORDER BY ord, id`)).rows;
   if (!rules.length) return 0;
   let fired = 0;
   for (const rule of rules) {
     const t = (await q.query(`SELECT c.*, ARRAY(SELECT tag FROM conversation_tags x WHERE x.conversation_id = c.id) AS tags FROM conversations c WHERE c.id = $1`, [conversationId])).rows[0];
     if (!t || t.junk) return fired;
-    const because = whyMatches(rule.conditions as Conditions, t as never, message);
+    if (about === null && (rule.conditions as Conditions)?.words?.length) return fired;
+    const because = whyMatches(rule.conditions as Conditions, t as never, about ?? []);
     if (!because) continue;
     const a = rule.actions as Actions, did: string[] = [];
     if (a.addTag && cleanTag(a.addTag) && !t.tags.includes(cleanTag(a.addTag))) {

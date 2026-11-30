@@ -53,4 +53,4 @@ function asksForPerson(text: string): boolean {
   return /\b(human|real person|a person|an agent|someone (real|on your team)|representative|speak (to|with) (someone|somebody|a manager)|talk (to|with) (someone|somebody|a manager))\b/i.test(text);
 }
 
-export const standInReading = (text: string, topics: string[]): Reading => ({ read: true, by: "stand-in", stop: isOptOutRequest(text), wantsPerson: asksForPerson(text), upset: isUpset(text), thanks: confirms(text), language: detectLanguage(text), topics: phrasesIn(text, topics) });
+export const standInReading = (text: string, topics: string[], subjects: string[] = [], subject = ""): Reading => ({ read: true, by: "stand-in", stop: isOptOutRequest(text), wantsPerson: asksForPerson(text), upset: isUpset(text), thanks: confirms(text), language: detectLanguage(text), topics: phrasesIn(text, topics), about: phrasesIn(`${subject} ${text}`, subjects) });

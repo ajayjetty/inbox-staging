@@ -28,6 +28,14 @@ Only the owner can do these. Each blocks the gate.
 - Re-run at `dae56e2`, after the answer check became a model call: 15 of 15, 48 calls, 11,767 tokens in, 4,531 out, about $0.004 (`evals/latest-real.md`). Run by the control session.
 - Total for all three, about $0.010 at $0.10 and $0.50 per million tokens. Limit of this proof: 15 cases written by the project, one model, one passing run.
 
+## Branches
+
+`main` is the hand-test build and is not changed. New work is on the branch `v2` (desk's order of 2026-11-29, which sets aside "no V2 work before V1's gate" for work on a branch). V2 tasks stay uncounted until V1 passes.
+
+On `v2` so far:
+
+1. Routing rules follow what the model read, in the same call that already reads a message. Unread, rules stop at the first that names subjects, so a catch-all cannot take the ticket. Suggestions make stand-in guesses only with no model. Free tests only; not run on a real model.
+
 ## Broad real-model eval (for the desk to run)
 
 `scripts/eval-broad.mts` runs the 49 cases in `evals/broad-cases.json` on Haiku 5.5, Sonnet 5.5 and Opus 5.5, three times each, in fresh in-memory desks of made-up data. It sends nothing, and it stops before any run that would pass the spending cap (default $25). It writes `evals/latest-broad.md` with pass rates, flaky cases, tokens and cost.

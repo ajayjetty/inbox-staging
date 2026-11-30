@@ -820,13 +820,13 @@ async function loadSetup() {
     el("div", { class: "row", style: "margin-top:10px" }, tname, tmethod), tchecks.map((x) => x.row),
     el("button", { text: T("Add team"), onclick: async () => { const out = await api("/api/desk/teams", { name: tname.value, assignMethod: tmethod.value, members: tchecks.filter((x) => x.c.checked).map((x) => Number(x.c.value)) }); if (!out.ok) return say(out.why); await loadSetup(); } }));
   const allRules = (await api("/api/desk/routing-rules")).rules;
-  const rname = el("input", { placeholder: T("Rule name"), "aria-label": T("Rule name") }), rwords = el("input", { placeholder: T("Words, comma separated (any one matches)"), "aria-label": T("Words") });
+  const rname = el("input", { placeholder: T("Rule name"), "aria-label": T("Rule name") }), rwords = el("input", { placeholder: T("Subjects, comma separated (the model reads which a message is about)"), "aria-label": T("Words") });
   const rchannel = el("select", { "aria-label": T("Channel") }, el("option", { value: "", text: T("Any channel") }), el("option", { value: "web", text: T("Website chat") }), el("option", { value: "email", text: T("Email") }), el("option", { value: "text", text: T("Text") }));
   const rdomain = el("input", { placeholder: T("Customer email domain, for example bigco.example"), "aria-label": T("Email domain") });
   const rteam = el("select", { "aria-label": T("Send to team") }, el("option", { value: "", text: T("No team") }), allTeams.map((t) => el("option", { value: t.id, text: `Send to ${t.name}` })));
   const rprio = el("select", { "aria-label": T("Set priority") }, el("option", { value: "", text: T("Leave priority") }), ["high", "urgent"].map((p) => el("option", { value: p, text: `Raise to ${p}` })));
   const rtag = el("input", { placeholder: T("Add tag"), "aria-label": T("Add tag"), size: "10" });
-  const say = (r) => { const c = r.conditions, a = r.actions; const when_ = [c.channel && `by ${c.channel}`, c.words && `says ${c.words.join(" or ")}`, c.tag && `tagged ${c.tag}`, c.emailDomain && `from ${c.emailDomain}`, c.nameContains && `name has ${c.nameContains}`].filter(Boolean).join(" and ") || "everything else";
+  const say = (r) => { const c = r.conditions, a = r.actions; const when_ = [c.channel && `by ${c.channel}`, c.words && `is about ${c.words.join(" or ")}`, c.tag && `tagged ${c.tag}`, c.emailDomain && `from ${c.emailDomain}`, c.nameContains && `name has ${c.nameContains}`].filter(Boolean).join(" and ") || "everything else";
     const then = [a.teamId && `team ${allTeams.find((t) => t.id === a.teamId)?.name || a.teamId}`, a.assignTo && `person ${people.find((u) => u.id === a.assignTo)?.name || a.assignTo}`, a.addTag && `tag ${a.addTag}`, a.priority && `priority ${a.priority}`].filter(Boolean).join(", ");
     return `${r.ord}. ${r.name}: when ${when_}, then ${then}${r.active ? "" : " (off)"}`; };
   const rulesBox = el("div", { class: "card wide" },

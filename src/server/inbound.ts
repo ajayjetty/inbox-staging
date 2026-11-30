@@ -80,11 +80,10 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
     const mid = await addMessage(q, conversation, "customer", message);
     const email = contact.email || EMAIL_RE.exec(message)?.[0];
     if (email || contact.name) await noteContact(q, account.id, conversation.id, { name: contact.name, email });
-    await route(q, account.id, conversation.id, mid, message);
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "web" });
     if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website chat: ${message.slice(0, 120)}`, conversation.id);
     const rows = await messagesOf(q, conversation.id);
-    return { conversation, rows, passages: await searchIn(q, message) };
+    return { conversation, mid, rows, passages: await searchIn(q, message) };
   });
   const c = filed.conversation;
   const say = async (sender: "ai" | "system", text: string, patch: { needsPerson?: boolean; pause?: boolean }, action: "ai_answered" | "ai_did_not_know" | "status_changed" | "thanked", src?: { articleId: number; passage: string }) =>
@@ -100,8 +99,12 @@ export async function takeChatMessage(account: Account, visitorKey: string, mess
   // The language the visitor is writing in, when it can be told: the chat's own fixed lines are said in it.
   let lang = (await withAccount(account.id, (q) => q.query<{ language: string | null }>(`SELECT language FROM conversations WHERE id = $1`, [c.id]))).rows[0]?.language ?? null;
   // A person has taken this chat, or the visitor asked for one: the AI stays quiet.
-  if (c.taken_over_by != null || c.ai_paused) return { reply: "", by: "system", needsPerson: true, conversationId: c.id };
+  if (c.taken_over_by != null || c.ai_paused) {
+    await withAccount(account.id, (q) => route(q, account.id, c.id, filed.mid, null));
+    return { reply: "", by: "system", needsPerson: true, conversationId: c.id };
+  }
   const reading = await readMessage(account.id, message, c.id);
+  await withAccount(account.id, (q) => route(q, account.id, c.id, filed.mid, reading.read ? reading.about : null));
   await applyReading(account.id, c.id, reading);
   if (reading.read) lang = reading.language ?? lang;
 
@@ -210,7 +213,7 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
   // An exact keyword needs no reading. Anything else that is a person writing is read by the model.
   // In a subject only "unsubscribe" counts: a subject of "Cancel" is usually about an order.
   const keyword = isStopWord(body) || /^\s*unsubscribe\s*$/i.test(mail.subject ?? "");
-  const reading: Reading | null = quietHeader || keyword ? null : await readMessage(account.id, body);
+  const reading: Reading | null = quietHeader || keyword ? null : await readMessage(account.id, body, null, mail.subject);
   const wantsOut = !quietHeader && (keyword || (reading?.read === true && reading.stop));
   const ownId = messageIds(mail.messageId)[0] ?? null;
   const cc = (Array.isArray(mail.cc) ? mail.cc : String(mail.cc ?? "").split(",")).map((a) => bareAddress(a)).filter((a) => a.includes("@") && a !== from).slice(0, 20);
@@ -247,7 +250,7 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", quiet: quiet ?? undefined, files: files.length || undefined });
     if (refusedFiles.length) await auditIn(q, account.id, { kind: "system" }, "attachment_refused", conversation.id, { files: refusedFiles });
     if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true, quiet }; }
-    if (!quiet && !wantsOut) await route(q, account.id, conversation.id, mid, `${mail.subject ?? ""} ${body}`);
+    if (!quiet && !wantsOut) await route(q, account.id, conversation.id, mid, reading?.read ? reading.about : null);
     if (wantsOut) {
       await recordOptOut(q, account.id, "email", from, conversation.id, body);
       await addMessage(q, conversation, "system", "This person asked not to be emailed. Nothing more will be sent to this address.");
@@ -357,7 +360,7 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
     // Writing to us is agreeing to be answered here.
     // A message nothing could read might be a request to stop, so it is not taken as agreement.
     if (!wantsOut && reading?.read !== false) await consentByWriting(q, account.id, channel, from, msg.body);
-    if (!wantsOut) await route(q, account.id, conversation.id, mid, msg.body);
+    if (!wantsOut) await route(q, account.id, conversation.id, mid, reading?.read ? reading.about : null);
     if (wantsOut) {
       if (plugin.addressKind === "phone") await recordOptOut(q, account.id, "text", from, conversation.id, msg.body);
       else { await q.query(`INSERT INTO channel_optouts (account_id, channel, address) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [account.id, channel, from]); await auditIn(q, account.id, { kind: "customer" }, "opted_out", conversation.id, { channel, words: msg.body.slice(0, 200) }); }
@@ -546,17 +549,19 @@ ${said ? `<p role="alert" style="color:#b42318">${esc(said)}</p>` : ""}
       const name = clean(req.body?.name, 120), email = clean(req.body?.email, 320).toLowerCase(), message = clean(req.body?.message, 4000);
       if (!EMAIL_RE.test(email) || !message) return res.status(400).json({ error: "Please give an email address and a message." });
       if (!limiters.enquiry.allow(ipOf(req), account.id)) return res.status(429).json({ error: "Too many enquiries just now. Please try again later." });
-      const conversationId = await withAccount(account.id, async (q) => {
+      const filed = await withAccount(account.id, async (q) => {
         const { conversation, started } = await conversationFor(q, account.id, "email", senderKey(email));
         if (!conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, "Website enquiry"]);
         await noteContact(q, account.id, conversation.id, { name, email });
         const mid = await addMessage(q, conversation, "customer", message, { note: "From the website enquiry form." });
-        await route(q, account.id, conversation.id, mid, message);
         await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", via: "enquiry form" });
         if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website enquiry from ${name || email}: ${message.slice(0, 120)}`, conversation.id);
-        return conversation.id as number;
+        return { id: conversation.id as number, mid };
       });
-      await makeDraft(account, conversationId);
+      const reading = await readMessage(account.id, message, filed.id);
+      await applyReading(account.id, filed.id, reading);
+      await withAccount(account.id, (q) => route(q, account.id, filed.id, filed.mid, reading.read ? reading.about : null));
+      await makeDraft(account, filed.id, reading);
       res.json({ ok: true });
     } catch (e) {
       console.error("[enquiry]", (e as Error)?.message);

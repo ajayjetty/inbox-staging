@@ -218,8 +218,8 @@
  {
   "file": "reader.ts",
   "class": "format",
-  "hits": 2,
-  "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
+  "hits": 3,
+  "why": "A code fence around the model's JSON, and list membership of the values the model chose."
  },
  {
   "file": "reviews.ts",
@@ -235,9 +235,9 @@
  },
  {
   "file": "routing.ts",
-  "class": "owed-V2",
+  "class": "format",
   "hits": 9,
-  "why": "Routing rules match words the operator wrote. V2 feature."
+  "why": "An email domain, part of a stored name and a database error: exact fields the operator filters on. What a message is about comes from the reader."
  },
  {
   "file": "rules.ts",
@@ -283,9 +283,9 @@
  },
  {
   "file": "suggest.ts",
-  "class": "owed-V2",
+  "class": "format",
   "hits": 4,
-  "why": "Suggests a team when its name appears in the message. V2 feature; a suggestion needs a person to accept."
+  "why": "List membership of the values the model chose. The stand-in's guess uses the stand-in phrase check and runs only with no model."
  },
  {
   "file": "targets.ts",
