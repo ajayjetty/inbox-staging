@@ -14,6 +14,7 @@ import { withAccount } from "./db";
 import { auditIn } from "./audit";
 import { ENV } from "./env";
 import { assertPublicUrl } from "./imports";
+import { publicFetch } from "./publicFetch";
 import { decrypt, encrypt } from "./secrets";
 import type { Staff } from "./auth";
 
@@ -37,7 +38,7 @@ export function httpConnector(baseUrl: string, secret: string): Connector {
   const base = baseUrl.replace(/\/+$/, "");
   const call = async (method: string, path: string, payload?: unknown): Promise<any> => {
     const body = payload === undefined ? "" : JSON.stringify(payload);
-    const resp = await fetch(`${base}${path}`, { method, redirect: "manual", signal: AbortSignal.timeout(20_000), headers: signedRequest(secret, body), ...(payload === undefined ? {} : { body }) });
+    const resp = await publicFetch(`${base}${path}`, { method, signal: AbortSignal.timeout(20_000), headers: signedRequest(secret, body), ...(payload === undefined ? {} : { body }) });
     const data = await readJson<Record<string, unknown>>(resp);
     if (resp.status === 404) return null;
     if (resp.status >= 400 && resp.status < 500) throw new SystemRefused(String((data as { message?: string }).message ?? `the system answered ${resp.status}`));

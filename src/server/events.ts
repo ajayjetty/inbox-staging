@@ -8,6 +8,7 @@ import { auditIn } from "./audit";
 import { signedRequest } from "./connector";
 import { ENV } from "./env";
 import { assertPublicUrl } from "./imports";
+import { publicFetch } from "./publicFetch";
 import { decrypt, encrypt } from "./secrets";
 import type { Staff } from "./auth";
 
@@ -22,7 +23,7 @@ export async function emit(accountId: number, event: EventName, data: Record<str
     let status: number | null = null, error: string | null = null;
     try {
       const url = await assertPublicUrl(h.url, { allowPrivateForTests: ENV.allowPrivateTargetsForTests });
-      const resp = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(5_000), headers: signedRequest(decrypt(h.secret_enc), body), body });
+      const resp = await publicFetch(url, { method: "POST", signal: AbortSignal.timeout(5_000), headers: signedRequest(decrypt(h.secret_enc), body), body });
       status = resp.status;
       if (resp.ok) ok++; else error = `it answered ${resp.status}`;
     } catch (e) { error = String((e as Error)?.message ?? e).slice(0, 200); }

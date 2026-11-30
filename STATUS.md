@@ -38,9 +38,12 @@ On `v2` so far:
 
 2. V2 verification, first batch: 16 rules broken on purpose. 12 turned a test red. 4 stayed green: three were missing proofs (merging an already merged ticket, undoing a customer merge with followers, least-busy counting finished tickets), now tested and red when broken. The fourth is a duplicate guard: an invented priority is dropped again later.
 
+3. V2 verification, second batch: 22 rules broken. 19 red. Three gaps (a reopened ticket's solved time, an import of unstated size, asking the satisfaction question twice) now have tests that go red when broken.
+4. Security finding F24, fixed on `v2`: an outside address could pass the private-network check and then connect somewhere private. **`main`, the hand-test build, still has it.** It matters only once a signed-in person on a real install points the desk at a hostile host, or such a host is imported from. **For the desk or owner:** bring this fix to `main` before anything is published.
+
 Load note: two batches started with the 1-minute load near 16, because other sessions held it there and the five-minute wait ran out.
 
-**Next on `v2`, in order:** break-the-code batches for tasks 25 to 32, 34, 36 to 38 (tickets, search, snooze), then 43 to 48 and 53 (knowledge), then 64 to 66, 68, 70, 71 (hours, targets, hand-off); replace the phrase grouping of knowledge gaps (`reviews.ts`) and review search ranking and "never say" against A4; write realistic made-up V2 eval inputs for the desk to run. **Needs the desk or owner:** real-model run of the new routing, a ruling on "never say" exact phrases (operator's own words, checked literally), V1 owner list.
+**Next on `v2`, in order:** break-the-code for what is left of tasks 29, 32, 34, 36, 38, 43, 46 to 48, 53, 66, 68; replace the phrase grouping of knowledge gaps (`reviews.ts`) and review search ranking and "never say" against A4; write realistic made-up V2 eval inputs for the desk to run. **Needs the desk or owner:** real-model run of the new routing, a ruling on "never say" exact phrases (operator's own words, checked literally), V1 owner list.
 
 ## Broad real-model eval (for the desk to run)
 

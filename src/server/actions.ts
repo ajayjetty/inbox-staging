@@ -12,6 +12,7 @@ import { auditIn } from "./audit";
 import { connectorFor, signedRequest, SystemRefused } from "./connector";
 import { ENV } from "./env";
 import { assertPublicUrl } from "./imports";
+import { publicFetch } from "./publicFetch";
 import { phoneKey } from "./phone";
 import type { Staff } from "./auth";
 
@@ -95,7 +96,7 @@ function customDef(row: Row): ActionDef {
       const url = await assertPublicUrl(row.url, { allowPrivateForTests: ENV.allowPrivateTargetsForTests });
       const secret = await hookSecret(ctx.accountId);
       const body = JSON.stringify({ action: row.name, input: i, ticket: ctx.conversationId, customer: ctx.customer ? { name: ctx.customer.name, email: ctx.customer.email, phone: ctx.customer.phone } : null, idempotencyKey: ctx.key });
-      const resp = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(20_000), headers: signedRequest(secret, body), body });
+      const resp = await publicFetch(url, { method: "POST", signal: AbortSignal.timeout(20_000), headers: signedRequest(secret, body), body });
       const data = await readJson<{ ok?: boolean }>(resp);
       if (resp.status >= 400 && resp.status < 500) throw new SystemRefused(String(data.message ?? `it answered ${resp.status}`));
       if (!resp.ok) throw new Error(`it answered ${resp.status}`);
