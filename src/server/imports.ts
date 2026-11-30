@@ -2,6 +2,7 @@
  * Bringing articles in: from Markdown, plain text and PDF files, and from a web page the builder owns.
  * An imported article arrives as a DRAFT, so a person reads it before the answerer may use it.
  */
+import { publicFetch } from "./publicFetch";
 import dns from "node:dns/promises";
 import net from "node:net";
 import { htmlToText } from "./emailAddress";
@@ -111,7 +112,8 @@ export async function fromUrl(raw: string, opts: UrlOptions = {}): Promise<Impor
     if (!ips.length) throw new Error("That host could not be found.");
     if (!ips.every(isPublicIp)) throw new Error("That address is on a private network, so it was not fetched.");
   }
-  const resp = await (opts.fetchImpl ?? fetch)(url, { redirect: "manual", signal: AbortSignal.timeout(15_000), headers: { accept: "text/html,text/plain;q=0.9", "user-agent": "inbox-article-import" } });
+  const go = opts.fetchImpl ? (u: URL, i: Parameters<typeof publicFetch>[1]) => opts.fetchImpl!(u, { ...i, redirect: "manual" } as RequestInit) : publicFetch;
+  const resp = await go(url, { allowPrivate: opts.allowPrivateForTests, lookup: opts.lookup, signal: AbortSignal.timeout(15_000), headers: { accept: "text/html,text/plain;q=0.9", "user-agent": "inbox-article-import" } });
   if (resp.status >= 300 && resp.status < 400) throw new Error("That address redirects somewhere else. Give the final address.");
   if (!resp.ok) throw new Error(`That page answered ${resp.status}.`);
   const type = (resp.headers.get("content-type") ?? "").toLowerCase();

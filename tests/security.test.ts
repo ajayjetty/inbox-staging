@@ -130,3 +130,36 @@ describe("findings from the security review stay fixed (task 151)", () => {
     expect(seen.size).toBeGreaterThan(12);
   });
 });
+
+describe("the address called is the address checked", () => {
+  it("a host that answers the check with a public address and the connection with a private one is refused, and nothing arrives", async () => {
+    const http = await import("node:http");
+    const { fromUrl, assertPublicUrl } = await import("../src/server/imports");
+    const { publicFetch } = await import("../src/server/publicFetch");
+    let hits = 0;
+    const server = http.createServer((_q, r) => { hits++; r.setHeader("content-type", "text/plain"); r.end("inside"); });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const port = (server.address() as { port: number }).port;
+    let asked = 0;
+    const changing = async () => (asked++ === 0 ? ["93.184.216.34"] : ["127.0.0.1"]);
+    await expect(fromUrl(`http://docs.example.com:${port}/x`, { lookup: changing })).rejects.toThrow(/private network/);
+    expect(asked).toBe(2);
+    await expect(publicFetch(`http://127.0.0.1:${port}/`, { allowPrivate: false })).rejects.toThrow(/private network/);
+    await expect(publicFetch(`http://[::1]:${port}/`, { allowPrivate: false })).rejects.toThrow(/private network/);
+    await expect(publicFetch("file:///etc/hosts")).rejects.toThrow(/http and https/);
+    await expect(assertPublicUrl(`http://127.0.0.1:${port}/`)).rejects.toThrow(/private network/);
+    expect(hits).toBe(0);
+    // Where private addresses are allowed, the same call goes through: the refusals above are the check, not a dead path.
+    expect(await (await publicFetch(`http://docs.example.com:${port}/`, { allowPrivate: true, lookup: async () => ["127.0.0.1"] })).text()).toBe("inside");
+    expect(hits).toBe(1);
+    await new Promise((ok) => server.close(ok));
+  });
+
+  it("the outside system is checked on every call, not only when it is saved", async () => {
+    const { httpConnector } = await import("../src/server/connector");
+    const before = process.env.INBOX_TEST_PRIVATE_TARGETS;
+    delete process.env.INBOX_TEST_PRIVATE_TARGETS;
+    try { await expect(httpConnector("http://127.0.0.1:9", "s").lookupOrder("1")).rejects.toThrow(/private network/); }
+    finally { if (before !== undefined) process.env.INBOX_TEST_PRIVATE_TARGETS = before; }
+  });
+});
