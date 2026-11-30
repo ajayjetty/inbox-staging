@@ -143,6 +143,12 @@ describe("import from a web address (task 45)", () => {
     await expect(fromUrl(`${pagesBase}/image`, { allowPrivateForTests: true })).rejects.toThrow(/not a web page/);
     await expect(fromUrl(`${pagesBase}/big`, { allowPrivateForTests: true })).rejects.toThrow(/too large/);
     await expect(fromUrl(`${pagesBase}/missing`, { allowPrivateForTests: true })).rejects.toThrow(/answered 404/);
+    // A page that does not state its length is stopped while it is read, not after it has all been taken in.
+    let given = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull(c) { given += 100_000; if (given > 20_000_000) c.close(); else c.enqueue(new Uint8Array(100_000).fill(121)); } });
+    const fetchImpl = (async () => new Response(endless, { status: 200, headers: { "content-type": "text/plain" } })) as unknown as typeof fetch;
+    await expect(fromUrl("http://docs.example.com/x", { allowPrivateForTests: true, fetchImpl })).rejects.toThrow(/too large/);
+    expect(given).toBeLessThan(3_000_000);
   });
 
   it("the staff API has no way to switch the private-address check off", async () => {

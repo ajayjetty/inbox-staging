@@ -243,6 +243,21 @@ describe("suggested tag, priority and team (task 69)", () => {
 });
 
 describe("the satisfaction question (task 71)", () => {
+  it("a ticket already asked, or already rated, is not asked again even when no question draft is left", async () => {
+    const { prepareQuestion } = await import("../src/server/satisfaction");
+    const { withAccount } = await import("../src/server/db");
+    await t.rowsA(`INSERT INTO account_settings (account_id, ask_satisfaction) VALUES ($1, true) ON CONFLICT (account_id) DO UPDATE SET ask_satisfaction = true RETURNING account_id`, [t.accountA]);
+    const ask = (id: number) => withAccount(t.accountA, (q) => prepareQuestion(q, t.accountA, "Harbor Bikes", id));
+    const fresh = async (n: string) => (await t.mailIn({ from: `${n}@example.com`, text: "Thanks for the repair." })).body.conversationId as number;
+    expect(await ask(await fresh("again0"))).not.toBeNull();
+    const asked = await fresh("again1"), rated = await fresh("again2");
+    await t.rowsA(`UPDATE conversations SET csat_asked_at = now() WHERE id = $1 RETURNING id`, [asked]);
+    await t.rowsA(`UPDATE conversations SET csat = 5 WHERE id = $1 RETURNING id`, [rated]);
+    expect(await ask(asked)).toBeNull();
+    expect(await ask(rated)).toBeNull();
+    await t.rowsA(`UPDATE account_settings SET ask_satisfaction = false WHERE account_id = $1 RETURNING account_id`, [t.accountA]);
+  });
+
   it("is off by default: solving a ticket prepares nothing", async () => {
     const id = (await t.mailIn({ from: "sat0@example.com", text: "Do you ship parts?" })).body.conversationId as number;
     await post(`/api/desk/conversations/${id}/status`, { status: "solved" });
