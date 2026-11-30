@@ -135,6 +135,23 @@ describe("round-robin and least-busy assignment (task 63)", () => {
     expect((await ticket(await mail("lb2@example.com", "Another puncture."))).assigned_to).toBe(more);
   });
 
+  it("least busy: solved, closed and junk tickets are not work", async () => {
+    const { pickAssignee } = await import("../src/server/routing");
+    const { withAccount } = await import("../src/server/db");
+    const team = (await post("/api/desk/teams", { name: "Load check", assignMethod: "least_busy", members: [t.userA, leo] })).id;
+    const pick = () => withAccount(t.accountA, (q) => pickAssignee(q, { id: team, assign_method: "least_busy" } as never));
+    await t.rowsA(`UPDATE conversations SET assigned_to = NULL RETURNING id`);
+    const ids: number[] = [];
+    for (let i = 0; i < 4; i++) ids.push(await mail(`load${i}@example.com`, "My gears slip."));
+    await t.rowsA(`UPDATE conversations SET assigned_to = NULL RETURNING id`);
+    // Maya holds three that are not work, Leo one that is: Maya is the less busy.
+    await t.rowsA(`UPDATE conversations SET assigned_to = $1, status = 'solved' WHERE id = $2 RETURNING id`, [t.userA, ids[0]]);
+    await t.rowsA(`UPDATE conversations SET assigned_to = $1, status = 'closed' WHERE id = $2 RETURNING id`, [t.userA, ids[1]]);
+    await t.rowsA(`UPDATE conversations SET assigned_to = $1, junk = true WHERE id = $2 RETURNING id`, [t.userA, ids[2]]);
+    await t.rowsA(`UPDATE conversations SET assigned_to = $1, status = 'open' WHERE id = $2 RETURNING id`, [leo, ids[3]]);
+    expect(await pick()).toBe(t.userA);
+  });
+
   it("a team with no method, or with no members, assigns nobody", async () => {
     const { pickAssignee } = await import("../src/server/routing");
     const { withAccount } = await import("../src/server/db");

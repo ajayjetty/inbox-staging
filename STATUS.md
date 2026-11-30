@@ -36,6 +36,12 @@ On `v2` so far:
 
 1. Routing rules follow what the model read, in the same call that already reads a message. Unread, rules stop at the first that names subjects, so a catch-all cannot take the ticket. Suggestions make stand-in guesses only with no model. Free tests only; not run on a real model.
 
+2. V2 verification, first batch: 16 rules broken on purpose. 12 turned a test red. 4 stayed green: three were missing proofs (merging an already merged ticket, undoing a customer merge with followers, least-busy counting finished tickets), now tested and red when broken. The fourth is a duplicate guard: an invented priority is dropped again later.
+
+Load note: two batches started with the 1-minute load near 16, because other sessions held it there and the five-minute wait ran out.
+
+**Next on `v2`, in order:** break-the-code batches for tasks 25 to 32, 34, 36 to 38 (tickets, search, snooze), then 43 to 48 and 53 (knowledge), then 64 to 66, 68, 70, 71 (hours, targets, hand-off); replace the phrase grouping of knowledge gaps (`reviews.ts`) and review search ranking and "never say" against A4; write realistic made-up V2 eval inputs for the desk to run. **Needs the desk or owner:** real-model run of the new routing, a ruling on "never say" exact phrases (operator's own words, checked literally), V1 owner list.
+
 ## Broad real-model eval (for the desk to run)
 
 `scripts/eval-broad.mts` runs the 49 cases in `evals/broad-cases.json` on Haiku 5.5, Sonnet 5.5 and Opus 5.5, three times each, in fresh in-memory desks of made-up data. It sends nothing, and it stops before any run that would pass the spending cap (default $25). It writes `evals/latest-broad.md` with pass rates, flaky cases, tokens and cost.

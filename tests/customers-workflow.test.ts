@@ -96,9 +96,29 @@ describe("merge two customers, with undo (task 33)", () => {
     expect((await t.call(t.cookieA, `/api/desk/customers/${m3}/merge`, { into: theirs })).body.ok).toBe(false);
     expect((await t.call(t.cookieB, `/api/desk/customers/${m3}/merge`, { into: theirs })).body.ok).toBe(false);
   });
+
+  it("undoing a merge of a person who had others merged in brings those others back with them", async () => {
+    for (const n of ["f1", "f2", "f3"]) await t.mailIn({ from: `${n}@example.com`, text: n });
+    const [f1, f2, f3] = [await customerId("email", "f1@example.com"), await customerId("email", "f2@example.com"), await customerId("email", "f3@example.com")];
+    const into = async (id: number) => (await t.rowsA<{ merged_into: number | null }>(`SELECT merged_into FROM customers WHERE id = $1`, [id]))[0].merged_into;
+    expect((await t.call(t.cookieA, `/api/desk/customers/${f1}/merge`, { into: f2 })).body.ok).toBe(true);
+    const second = (await t.call(t.cookieA, `/api/desk/customers/${f2}/merge`, { into: f3 })).body;
+    expect([await into(f1), await into(f2)]).toEqual([f3, f3]);
+    expect((await t.call(t.cookieA, `/api/desk/merges/${second.mergeId}/undo`, {})).body.ok).toBe(true);
+    expect([await into(f1), await into(f2)]).toEqual([f2, null]);
+  });
 });
 
 describe("merge two tickets, with undo (task 33)", () => {
+  it("a ticket already merged cannot be merged again, or be merged into", async () => {
+    const id = async (n: string) => (await t.mailIn({ from: `${n}@example.com`, text: n })).body.conversationId as number;
+    const [a, b, c] = [await id("tm1"), await id("tm2"), await id("tm3")];
+    expect((await t.call(t.cookieA, `/api/desk/conversations/${a}/merge`, { into: b })).body.ok).toBe(true);
+    expect((await t.call(t.cookieA, `/api/desk/conversations/${a}/merge`, { into: c })).body).toMatchObject({ ok: false, why: "One of those tickets is already merged into another." });
+    expect((await t.call(t.cookieA, `/api/desk/conversations/${c}/merge`, { into: a })).body.ok).toBe(false);
+    expect((await t.rowsA(`SELECT merged_into FROM conversations WHERE id = $1`, [a]))[0].merged_into).toBe(b);
+  });
+
   it("moves messages, notes and tags, sets the old draft aside, closes the old ticket, and undo restores each", async () => {
     const a = (await t.mailIn({ from: "pair-a@example.com", text: "Our tandem has a flat tyre." })).body.conversationId as number;
     const b = (await t.mailIn({ from: "pair-b@example.com", text: "Same tandem, my partner already wrote." })).body.conversationId as number;
