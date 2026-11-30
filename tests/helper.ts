@@ -102,8 +102,14 @@ export async function boot() {
 export function agreementReply(body: any, verdict?: (sentences: string[]) => boolean[] | string): string | null {
   const system = String(body?.system ?? body?.messages?.[0]?.content ?? "");
   if (!system.startsWith("You check an answer")) return null;
-  const asked = String(body.messages.at(-1).content).split("Answer sentences:\n")[1].split("\n").map((l: string) => l.replace(/^\d+\. /, ""));
+  const content = String(body.messages.at(-1).content);
+  const asked = content.split("Answer sentences:\n")[1].split("\n").map((l: string) => l.replace(/^\d+\. /, ""));
+  const lines = content.split("\n\nAnswer sentences:")[0].split("\n").slice(1);
   const v = verdict ? verdict(asked) : asked.map(() => true);
   // A string is sent as the model's raw reply, so a test can give a malformed one.
-  return typeof v === "string" ? v : JSON.stringify({ agrees: v });
+  if (typeof v === "string") return v;
+  // "Yes" names the passage that shares most words with the sentence, as a reader would point to it.
+  const stems = (x: string) => new Set(x.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []);
+  const nearest = (x: string) => { const w = stems(x); let at = 0, best = -1; lines.forEach((l: string, i: number) => { const n = [...stems(l)].filter((y) => w.has(y)).length; if (n > best) { best = n; at = i; } }); return at + 1; };
+  return JSON.stringify({ article: asked.map((x: string, i: number) => (v[i] ? nearest(x) : 0)) });
 }

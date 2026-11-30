@@ -137,6 +137,55 @@ describe("real-model faults, replayed for free", () => {
   });
 });
 
+describe("word search does not decide what the model may see", () => {
+  /** A model that answers from the line of the FACTS that holds `needle`, and a judge that gives `verdict` for each sentence. */
+  const asModel = async (needle: string, answer: string, verdict: (facts: string[], n: number) => unknown, question: string, key: string) => {
+    const { setModelFetchForTests } = await import("../src/server/model");
+    process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
+    const kinds: string[] = [];
+    setModelFetchForTests((async (_u: unknown, init: RequestInit) => {
+      const b = JSON.parse(String(init.body)), system = String(b.system); let text = "UNKNOWN";
+      if (system.startsWith("You classify")) text = JSON.stringify({ stop: false, wants_person: false, upset: false, thanks: false, language: "en", topics: [] });
+      else if (system.startsWith("You write for")) { kinds.push("write"); if (system.includes(needle)) text = answer; }
+      else if (system.startsWith("You check an answer")) {
+        kinds.push("check"); const c = String(b.messages.at(-1).content);
+        const lines = c.split("\n\nAnswer sentences:")[0].split("\n").slice(1), count = c.split("Answer sentences:\n")[1].split("\n").length;
+        text = JSON.stringify(verdict(lines, count));
+      }
+      return new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 });
+    }) as unknown as typeof fetch);
+    t.limiters.chat.reset();
+    try { return { kinds, ...(await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: key, message: question })).body }; }
+    finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
+  };
+  const lineWith = (w: string) => (facts: string[], n: number) => ({ article: Array(n).fill(facts.findIndex((f) => f.includes(w)) + 1) });
+
+  it("a question that shares no word with the article still reaches the model, and the source is the article that backs the answer", async () => {
+    const r = await asModel("We do not ship complete bikes", "We do not ship complete bikes. Bikes are collected from the shop.", lineWith("complete bikes"), "Puedo recibir una bicicleta en casa?", "wording-visitor-00001");
+    expect(r.kinds).toEqual(["write", "check"]);
+    expect(r.source).toBe("Shipping"); expect(r.reply).toMatch(/do not ship complete bikes/);
+  });
+
+  it("an answer whose figure is in another article than the one that backs it is not shown", async () => {
+    // 30 days is the returns rule. Here it is claimed of the warranty.
+    const r = await asModel("Parts carry one year", "The warranty on parts is 30 days.", lineWith("Parts carry one year"), "How long are components guaranteed?", "wording-visitor-00002");
+    expect(r.kinds).toEqual(["write", "check"]);
+    expect(r.source ?? null).toBeNull(); expect(r.reply).not.toMatch(/30/);
+  });
+
+  it("a polite reply that claims nothing is not an answer: a person is asked", async () => {
+    const r = await asModel("Opening hours", "Thanks for asking, happy to help with the opening hours.", (_f, n) => ({ article: Array(n).fill(-1) }), "Hello, could somebody help?", "wording-visitor-00003");
+    expect(r.source ?? null).toBeNull(); expect(r.needsPerson).toBe(true);
+    expect(r.kinds).toContain("write"); expect(r.reply).toMatch(/do not know/); expect(r.reply).not.toMatch(/opening hours/);
+  });
+
+  it("with no model, word search still decides, so the stand-in cannot wander", async () => {
+    t.limiters.chat.reset();
+    const r = (await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: "wording-visitor-00004", message: "Puedo recibir una bicicleta en casa?" })).body;
+    expect(r.source ?? null).toBeNull();
+  });
+});
+
 describe("the build checks can fail (not only pass)", () => {
   it("word matching, single paths and deletes each catch a planted breach", async () => {
     const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");

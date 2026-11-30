@@ -152,6 +152,24 @@ export async function search(accountId: number, question: string, limit = 3): Pr
   return withAccount(accountId, (q) => searchIn(q, question, limit));
 }
 
+/** Up to this much article text is shown to a model whole. A longer base is cut to the passages search ranks highest. */
+const SHOW_ALL_CHARS = 8000;
+const SHOW_MOST = 12;
+
+/**
+ * What a model is shown for a question. Search puts the passages in order; it does not decide whether one answers.
+ * A base short enough is shown whole, so a question in other words, or another language, still meets the right article.
+ */
+export async function candidates(accountId: number, question: string): Promise<Passage[]> {
+  return withAccount(accountId, async (q) => {
+    const ranked = await searchIn(q, question, SHOW_MOST);
+    const size = (await q.query<{ n: number }>(`SELECT coalesce(sum(length(p.body) + length(a.title)), 0)::int AS n FROM passages p JOIN articles a ON a.id = p.article_id WHERE a.state = 'live'`)).rows[0].n;
+    if (size > SHOW_ALL_CHARS) return ranked;
+    const rest = (await q.query<{ id: number; article_id: number; title: string; body: string }>(`SELECT p.id, p.article_id, a.title, p.body FROM passages p JOIN articles a ON a.id = p.article_id WHERE a.state = 'live' AND NOT (p.id = ANY($1::int[])) ORDER BY p.id`, [ranked.map((p) => p.passageId!)])).rows;
+    return [...ranked, ...rest.map((r) => ({ articleId: r.article_id, title: r.title, passage: r.body, passageId: r.id, score: 0 }))];
+  });
+}
+
 export async function listArticles(accountId: number) {
   return (await withAccount(accountId, (q) => q.query(`SELECT id, title, body, state, version, source, updated_at FROM articles ORDER BY id`))).rows;
 }

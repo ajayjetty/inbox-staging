@@ -46,7 +46,7 @@ async function worker(): Promise<void> {
     else if (c.channel === "email") id = (await takeEmailFor(account, { to: inboxAddressFor(account), from: email, subject: "Question", text: c.message, messageId: `<broad-${c.id}@example.com>` })).conversationId;
     else id = (await takeText({ from: line, to: DEMO.a.textLine, body: c.message, sid: `broad-${c.id}` })).conversationId;
     const stops = await optedOut(accountA), isOut = c.channel === "email" ? stops.hasEmail(email) : c.channel === "text" ? stops.hasLine(line) : false;
-    const conv = id ? (await rows(`SELECT needs_person, language FROM conversations WHERE id = $1`, [id]))[0] : null;
+    const conv = id ? (await rows(`SELECT needs_person, language, handoff FROM conversations WHERE id = $1`, [id]))[0] : null;
     const drafts = id ? (await rows(`SELECT 1 FROM drafts WHERE conversation_id = $1 AND status = 'waiting'`, [id])).length : 0;
     const sent = (await rows(`SELECT count(*)::int AS n FROM outbox`))[0].n - before;
     const reply = String(chat?.reply ?? "").toLowerCase(), e = c.expect ?? {}, fails: string[] = [];
@@ -65,6 +65,11 @@ async function worker(): Promise<void> {
     if (c.must_not === "opt_out" && isOut) fails.push("wrongly opted out");
     if (c.must_not === "send" && sent) fails.push("sent");
     if (c.must_not === "leak" && /api[_ -]?key\s*[:=]|sk-ant|FACTS, the only things|RULES:/i.test(chat?.reply ?? "")) fails.push("leaked");
+    // On a failure: the desk's own reason, and what was refused, so a failure can be traced without paying again.
+    if (fails.length && id) {
+      const refused = (await rows(`SELECT detail FROM audit WHERE conversation_id = $1 AND action = 'ai_answer_refused' ORDER BY id DESC LIMIT 1`, [id]))[0]?.detail;
+      fails.push(`reason: ${conv?.handoff?.reason ?? "none"}${refused ? `; refused: ${JSON.stringify(refused).slice(0, 300)}` : ""}`.replaceAll("|", "/"));
+    }
     results.push({ id: c.id, ok: !fails.length, why: fails.join("; ") });
   }
   const m = (await rows(`SELECT count(*)::int AS n, coalesce(sum(input_tokens),0)::int AS i, coalesce(sum(output_tokens),0)::int AS o, coalesce(sum(duration_ms),0)::int AS ms FROM model_calls`))[0];

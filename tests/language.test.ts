@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { boot, type Booted } from "./helper";
+import { agreementReply, boot, type Booted } from "./helper";
 
 let t: Booted;
 beforeAll(async () => { t = await boot(); });
@@ -73,8 +73,9 @@ describe("the customer's language (task 179)", () => {
       if (system.startsWith("Translate")) asked.push(`translate into ${/into (\w+)/.exec(system)![1]}`); else if (system.includes("FACTS, the only things you know")) asked.push("answer");
       const text = system.includes("into English") ? (said.includes("devolver") ? "Can I return an unused item?" : "How long is the warranty on a frame?")
         : system.startsWith("Translate") ? (said.includes("30 days") ? "Puede devolver un artículo sin usar en un plazo de 60 días con el recibo." : "Hola Carmen,\n\nLos cuadros tienen garantía contra defectos de fabricación.\n\nHarbor Bikes")
-        : system.includes("30 days") ? "Hi Diego,\n\nYou can return an unused item within 30 days with the receipt.\n\nHarbor Bikes" : "Hi Carmen,\n\nFrames carry a warranty against manufacturing faults.\n\nHarbor Bikes";
-      return new Response(JSON.stringify({ content: [{ type: "text", text }], usage: { input_tokens: 10, output_tokens: 10 } }), { status: 200 });
+        : said.includes("unused item") ? "Hi Diego,\n\nYou can return an unused item within 30 days with the receipt.\n\nHarbor Bikes" : "Hi Carmen,\n\nFrames carry a warranty against manufacturing faults.\n\nHarbor Bikes";
+      const text2 = agreementReply(body) ?? text;
+      return new Response(JSON.stringify({ content: [{ type: "text", text: text2 }], usage: { input_tokens: 10, output_tokens: 10 } }), { status: 200 });
     }) as typeof fetch);
     try {
       await t.mailIn({ from: "Carmen Ruiz <carmen.ruiz@example.com>", subject: "Garantía", text: "Hola, quiero saber cuánto tiempo tiene la garantía del cuadro de mi bicicleta. Gracias." });

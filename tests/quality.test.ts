@@ -380,7 +380,7 @@ describe("an answer that says the opposite with the same words (task 216)", () =
   });
 
   it("a reply that is not one true or false per sentence marks every sentence unsupported; it never passes unchecked", async () => {
-    for (const raw of ["not json", JSON.stringify({ agrees: [true] }), JSON.stringify({ agrees: ["yes", true] })]) {
+    for (const raw of ["not json", JSON.stringify({ article: [1] }), JSON.stringify({ article: ["1", 1] }), JSON.stringify({ article: [1, 99] }), JSON.stringify({ article: [1, 0.5] }), JSON.stringify({ article: [-2, 1] })]) {
       await judged(() => raw, async () => {
         expect(await unsupported("We do not ship complete bikes. We are closed on Sunday and Monday.")).toHaveLength(2);
       });

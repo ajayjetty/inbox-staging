@@ -48,6 +48,21 @@ Load note: two batches started with the 1-minute load near 16, because other ses
 7. `scripts/eval-v2.mts` with `evals/v2-cases.json` (15 routing, 4 gap groups, nothing sent). Stand-in: 9 of 20, which proves the script only.
 8. `HAND-TEST.md` case 4 now quotes the whole chat reply. On `main` it leaves out "If you leave your email, they can reach you there too." **Do not mark case 4 FAIL for that sentence.**
 
+9. **Paid broad run of 2026-11-30 (Haiku 5.5, 130 of 147, about $0.028), traced at $0.** No send, no leak, no wrong opt-out, no wrong answer. All 17 failures are the chat not answering.
+
+| Case | Failed | Cause | Kind |
+|---|---|---|---|
+| returns-ridden-bike, ship-pump, ship-complete-bike | 3 of 3 each | Word search scored every passage below 0.5, so the model was never asked | Our code. Measured |
+| warranty-parts | 3 of 3 | Search showed the model the wrong warranty passage; the one with the period scored 0.34 and was left out | Our code. Measured |
+| ship-cutoff | 3 of 3 | The right passage was shown. An answer that repeats the customer's "9am" is refused, because 9 is in no article. That the model did so is inferred: the run kept no replies | Our check meeting the model's wording. Inferred |
+| returns-unused-lock, service-puncture | 1 of 3 each | The right passage was shown and ordinary right answers pass our checks. The same input passed in the other runs | Probably model variation. Unproved |
+
+Fixed, with failing tests first on wording that is not in the eval: with a real model, search only orders what it is shown (up to 8,000 characters of articles in full, else the 12 best passages); the check names the passage behind each sentence, and a sentence's figures must be in that passage; a reply that claims nothing is not an answer; the model is told not to repeat a customer's figure. The figure check was NOT loosened. The last point is only an instruction and is unproved. `eval-broad.mts` now records the desk's reason and any refusal for each failure.
+
+**Risk to measure:** the model now sees articles for questions that search used to stop, so "unknown", isolation and injection cases meet it for the first time, and each such question costs up to two more calls. Wrong answers could appear where there were none. **Not run on a real model.** A paid re-run is needed: `nice -n 10 npx tsx scripts/eval-broad.mts --models claude-haiku-5-5 --repeat 3 --max-usd 0.5` on `v2`. Earlier V1 evidence does not cover this path.
+
+This carries out ruling R1 for search on `v2`, so the first A4 question below is answered for short bases; over 8,000 characters, words still choose what is left out.
+
 **A4 review.** Search (`knowledge.ts`): word stems choose which passages the model may see, and the score bar can hand a question to a person before the model is asked. That is a decision made by words: a question in other words or another language is refused even when an article answers it. It is safe (a person gets it) but breaks A4. Proposed fix: send the best passages below the bar to the model too, and let it say UNKNOWN. This costs more calls, so it needs a measured run. "Never say" (`rules.ts`): the operator's own phrases, checked literally in the AI's answer. It misses other wordings. Proposed: keep it as an exact filter and add a model check beside it. **Both need a ruling.**
 
 ## Branch `fix-f24` (security fix only, not merged)
