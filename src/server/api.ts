@@ -1,4 +1,5 @@
 /** The staff API: everything the inbox screen calls. Every address here needs a signed-in person. */
+import { staffing, staffingInput } from "./staffing";
 import type { Express, Request, Response } from "express";
 import { audit, auditFor, exportAudit, verifyAudit } from "./audit";
 import { IMPORT_SOURCES, importHistory, parseExport, type ImportSource } from "./importers";
@@ -302,6 +303,8 @@ export function registerApi(app: Express): void {
   // Reports. A period is `from` and `to` as dates; left out, it is the last 90 days.
   const period = (req: Request) => { const to = req.query.to ? new Date(String(req.query.to)) : new Date(Date.now() + 86400_000), from = req.query.from ? new Date(String(req.query.from)) : new Date(to.getTime() - 91 * 86400_000); return Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to ? null : { from, to }; };
   app.get("/api/desk/reports", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); res.json({ ...(await dashboard(req.staff.accountId, p.from, p.to, Math.max(1, Math.min(60, Number(req.query.comeBackDays) || 7)))), review: await sampleScores(req.staff) }); }));
+  // How many people are needed, and when. The business gives its own handling time and target; nothing is assumed.
+  app.get("/api/desk/reports/staffing", wrap(async (req, res) => { const input = staffingInput(req.query as Record<string, unknown>); if ("why" in input) return res.status(400).json({ error: input.why }); res.json(await staffing(req.staff.accountId, input)); }));
   app.get("/api/desk/reports/times", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); const by = req.query.by === "team" ? "team" : req.query.by === "week" ? "week" : "channel"; res.json({ by, rows: await withAccount(req.staff.accountId, async (q) => timesBy(await ticketFacts(q, p.from, p.to), by, new Map((await q.query<{ id: number; name: string }>(`SELECT id, name FROM teams`)).rows.map((t) => [t.id, t.name])))) }); }));
   app.get("/api/desk/reports/repeat-contacts", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); res.json(await withAccount(req.staff.accountId, (q) => repeatContacts(q, p.from, p.to))); }));
   app.get("/api/desk/export/events.csv", wrap(async (req, res) => { const p = period(req); if (!p) return res.status(400).json({ error: "That period could not be read." }); res.set("Content-Type", "text/csv; charset=utf-8").set("Content-Disposition", 'attachment; filename="inbox-events.csv"').send(await withAccount(req.staff.accountId, (q) => eventExport(q, p.from, p.to))); }));
