@@ -1,8 +1,10 @@
 # STATUS
 
-## Standing rule: no GitHub Actions (owner, 2026-11-30, permanent)
+## Standing rule: GitHub Actions budget (owner, 2026-12-03, replaces the 2026-11-30 rule)
 
-Trigger no workflow, add no workflow file, never turn Actions back on, never wait for or cite CI. Run the same checks on the laptop and report the command and its result: one heavy job at a time, 3 cores, `nice -n 19`, 4 GB. Private commits and pushes continue. Pass this to any lane started. CI results named in this file are from before the rule; new work is not checked by CI. The check list is in `.github/workflows/ci.yml`, kept as a record.
+Actions is on and runs on every push. One limit across all projects: 2,000 minutes a month. Push to `main` or a pull request only when a step is finished; other branches cost nothing. Run the checks on the laptop first (one heavy job at a time, 3 cores, `nice -n 19`). Before a push, run `python3 "~/Desktop/Claude Projects/OpenJetty-plan/tools/actions-meter.py"`. At 1,800 minutes or more, stop pushing to `main` and pull requests and tell the desk.
+
+**Note for the desk:** in this repo the workflow also runs on pushes to `v2` (`.github/workflows/ci.yml`), so `v2` pushes do cost minutes. Removing `v2` from that list was refused by this session's permission check, so it is left for the desk or owner. Meter on 2026-12-03: 4 of 2,000 minutes since 2026-12-01.
 
 ## Progress by version
 
