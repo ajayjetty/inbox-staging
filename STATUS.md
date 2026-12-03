@@ -1,5 +1,51 @@
 # STATUS
 
+## Pick up here (2026-12-03, account switch)
+
+**Repo:** private `ajayjetty/inbox-staging`. Folder: `~/Desktop/Claude Projects/Inbox`. Nothing is public.
+
+| Branch | Commit | What it is |
+|---|---|---|
+| `main` | `ea55f99` | The hand-test build. Not changed since 2026-11-27. Its own `STATUS.md` is older; **this file on `v2` is current** |
+| `v2` | this commit | All newer work: V2 verification, model-read routing and gaps, search no longer deciding by words, staffing (item 11) |
+| `fix-f24` | `17192ac` | `main` plus only the security fix F24 and its test. Not merged; waiting for the owner |
+
+**Done and proven** (laptop tests, browser walks, real-model runs named below): V1 built and audited; 15 of 15 on Haiku at `dae56e2`; `HAND-TEST.md` walked on `main` and on `fix-f24`; V2: 56 rules broken on purpose, 11 test gaps closed; F24 fixed; item 11 staffing with 10 tests.
+
+**Not proven:** the search change at `6687ef5` has had no real-model run. The broad run of 2026-11-30 predates it. Staffing is untried on real data and at phone width. Docker has never been run. No real carrier or mailbox has been used.
+
+**Running:** the desk is running Inbox on Haiku, Sonnet and Opus (2026-12-03). The results are to come to this lane.
+
+**Open for the owner:** the V1 owner list below; merging `fix-f24`; the A4 rulings ("never say", search above 8,000 characters); the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
+
+**Next:** read the desk's multi-model results and trace each failure at $0; then V3 break-the-code batches (sending and opt-outs first) and the V3 word-matching list.
+
+**Resume:**
+
+```bash
+cd ~/Desktop/Claude\ Projects/Inbox && git fetch && git checkout v2 && git pull
+```
+
+```bash
+nice -n 10 npm ci
+```
+
+```bash
+nice -n 19 npm run quality && nice -n 19 npx vitest run --maxWorkers=2
+```
+
+```bash
+npm run demo
+```
+
+```bash
+python3 ~/Desktop/Claude\ Projects/OpenJetty-plan/tools/actions-meter.py
+```
+
+Run the meter before any push. Paid runs are the desk's to make (the key is not read here): `nice -n 10 npx tsx scripts/eval-broad.mts --models claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5 --repeat 3 --max-usd 5`, `npx tsx scripts/eval-v2.mts`, `npx tsx scripts/eval-v1.mts`.
+
+**Rules to keep:** commit and push privately after every step; keep this file current; one heavy job at a time, 3 cores, `nice -n 19`; never read keys or secrets; never send a real message; publish nothing without the owner's yes.
+
 ## Standing rule: GitHub Actions budget (owner, 2026-12-03, replaces the 2026-11-30 rule)
 
 Actions is on and runs on every push. One limit across all projects: 2,000 minutes a month. Push to `main` or a pull request only when a step is finished; other branches cost nothing. Run the checks on the laptop first (one heavy job at a time, 3 cores, `nice -n 19`). Before a push, run `python3 "~/Desktop/Claude Projects/OpenJetty-plan/tools/actions-meter.py"`. At 1,800 minutes or more, stop pushing to `main` and pull requests and tell the desk.
