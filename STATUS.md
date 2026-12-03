@@ -71,6 +71,12 @@ This carries out ruling R1 for search on `v2`, so the first A4 question below is
 
 **A4 review.** Search (`knowledge.ts`): word stems choose which passages the model may see, and the score bar can hand a question to a person before the model is asked. That is a decision made by words: a question in other words or another language is refused even when an article answers it. It is safe (a person gets it) but breaks A4. Proposed fix: send the best passages below the bar to the model too, and let it say UNKNOWN. This costs more calls, so it needs a measured run. "Never say" (`rules.ts`): the operator's own phrases, checked literally in the AI's answer. It misses other wordings. Proposed: keep it as an exact filter and add a model check beside it. **Both need a ruling.**
 
+## Roadmap item 11: ticket volume and staffing (on `v2`, 2026-12-03)
+
+Built on the owner's go of 2026-12-03. The Reports tab forecasts customer messages for each hour of the week from the last full weeks, and works out the people needed with Erlang C, from the business's own minutes per reply and reply target. Messages that arrive while the desk is closed are added to the first open hour. The forecast is checked on the last full week, and the miss is shown. Guide: `docs/staffing.md`. Code: `src/server/staffing.ts`, at `GET /api/desk/reports/staffing`.
+
+Proof, on the laptop: `npx vitest run tests/staffing.test.ts` passes 10 tests, covering Erlang C against the textbook formula, the hour of arrival across a clock change, closed hours, junk, the check and the address. `npm run quality` passes. The full suite passed 634 tests, with 3 skipped. That run started with the load at 17.9, after a 200-second wait for it to fall below 5 ran out; the other sessions were holding it up. I walked it in a browser on a throwaway data folder with three made-up weeks: the table showed, with the overnight messages added to 10:00 and a 25 per cent miss on the last week, which fits data made to grow each week. The folder was deleted afterwards. Not walked at phone width. No real customer data was used.
+
 ## Branch `fix-f24` (security fix only, not merged)
 
 Off `main` at `ea55f99`: commit `17192ac`, the F24 fix, its tests and its line in the security review, nothing else. 607 tests passed, 5 skipped, on the built-in database; build checks pass. No CI and no Postgres run on this branch; the same code passed both on `v2`. All five `HAND-TEST.md` cases walked in a browser on it on 2026-11-29: pass, no page errors. Waiting for the owner.

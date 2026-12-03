@@ -111,6 +111,19 @@ describe("the staffing report on an account's own messages", () => {
     await zone("UTC");
   });
 
+  it("messages that come while the desk is closed are added to the work of the first open hour", async () => {
+    const { staffing } = await import("../src/server/staffing");
+    await t.rowsA(`UPDATE account_settings SET hours = $2 WHERE account_id = $1 RETURNING account_id`, [t.accountA, JSON.stringify({ tue: [["12:00", "17:00"]] })]);
+    const r = await staffing(t.accountA, input, now);
+    if (!r.ok) throw new Error(r.why);
+    const at10 = r.slots.find((s) => s.day === "tue" && s.hour === 10)!, at12 = r.slots.find((s) => s.day === "tue" && s.hour === 12)!;
+    expect(at10).toMatchObject({ open: false, expected: 4, people: null });
+    expect(at12).toMatchObject({ open: true, expected: 0, waiting: 4 });
+    expect(at12.people).toBeGreaterThanOrEqual(1);
+    expect(r.notes.join(" ")).toMatch(/About 4 messages a week arrive while the desk is closed/);
+    await t.rowsA(`UPDATE account_settings SET hours = NULL WHERE account_id = $1 RETURNING account_id`, [t.accountA]);
+  });
+
   it("with less than two full weeks it says so and forecasts nothing", async () => {
     const { staffing } = await import("../src/server/staffing");
     const r = await staffing(t.accountA, input, new Date("2026-03-04T12:00:00Z"));

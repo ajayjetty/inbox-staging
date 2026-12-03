@@ -83,6 +83,17 @@
     <div id="report-charts"></div>
     <h3 style="margin-top:24px">The same numbers as tables</h3>
     <div id="report-tables"></div>
+    <h3 style="margin-top:24px">How many people, and when</h3>
+    <p class="muted">A forecast of customer messages for each hour of the week, from your last full weeks, and the people needed to start replies in time. Two numbers only you know: how long one reply takes, and how fast replies should start.</p>
+    <form id="staff-form" class="row">
+      <label class="row" style="margin:0">Minutes per reply <input id="s-handle" type="number" min="0.5" max="240" step="0.5" required style="width:6em"></label>
+      <label class="row" style="margin:0">Start replies within (minutes) <input id="s-within" type="number" min="1" max="2880" required style="width:6em"></label>
+      <label class="row" style="margin:0">For this share of messages (%) <input id="s-share" type="number" min="50" max="99" required style="width:5em"></label>
+      <label class="row" style="margin:0">Weeks of history <input id="s-weeks" type="number" min="2" max="26" value="8" style="width:5em"></label>
+      <label class="row" style="margin:0" title="Breaks, meetings and other work. Leave 0 to count every paid hour as time for replies.">Time on other things (%) <input id="s-shrink" type="number" min="0" max="60" value="0" style="width:5em"></label>
+      <button type="submit">Work it out</button>
+    </form>
+    <div id="staff-out" aria-live="polite"></div>
     <h3 style="margin-top:24px">Review AI answers by sample</h3>
     <p class="muted">Pick answers nobody has looked at and mark each right or wrong. The share that was right, week by week, is your own measure of answer quality.</p>
     <div id="report-review"></div>

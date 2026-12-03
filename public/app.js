@@ -607,6 +607,25 @@ async function loadReports() {
       el("div", { class: "row", style: "margin-top:6px" }, el("button", { text: T("Right"), onclick: async () => { await api(`/api/desk/review-samples/${s.id}`, { verdict: "right" }); await loadReports(); } }),
         el("button", { class: "danger", text: T("Wrong"), onclick: async () => { const note = await askText("What was wrong with it?"); if (note === null) return; await api(`/api/desk/review-samples/${s.id}`, { verdict: "wrong", note }); await loadReports(); } })))));
 }
+/** How many people, and when: one row per day, one column per hour that has any messages or is open. */
+async function loadStaffing() {
+  const v = (id) => encodeURIComponent($(id).value);
+  const r = await api(`/api/desk/reports/staffing?handle=${v("#s-handle")}&within=${v("#s-within")}&share=${v("#s-share")}&weeks=${v("#s-weeks")}&shrink=${v("#s-shrink")}`);
+  const out = $("#staff-out");
+  if (!r.ok) return out.replaceChildren(el("p", { class: "notice", text: r.why }));
+  const days = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+  const hours = [...new Set(r.slots.filter((s) => s.open || s.expected > 0).map((s) => s.hour))].sort((a, b) => a - b);
+  const cell = (s) => s.open ? `${s.people ?? "too many"}${s.waiting > 0 ? "*" : ""}${s.peopleBusiest !== s.people ? ` (${s.peopleBusiest ?? "too many"})` : ""}` : s.expected > 0 ? "closed" : "";
+  const c = r.check;
+  out.replaceChildren(
+    el("p", { text: `About ${r.week.expected} messages a week, from ${r.weeksUsed} full weeks, in ${r.timezone}. People needed per hour, open hours only: ${r.week.personHours} person-hours a week.` }),
+    el("p", { class: "muted", text: c ? `Checked on the last full week: this method, using the ${c.weeksUsed} weeks before it, expected ${c.forecastTotal} messages and ${c.actualTotal} came${c.miss == null ? "." : `, missing by ${Math.round(c.miss * 100)} per cent of what came, hour by hour.`}` : "" }),
+    el("table", {}, el("caption", { class: "muted", text: "People needed in each hour; in brackets, for the busiest of those weeks." }),
+      el("thead", {}, el("tr", {}, el("th", { text: "" }), hours.map((h) => el("th", { text: `${String(h).padStart(2, "0")}:00` })))),
+      el("tbody", {}, Object.keys(days).map((d) => el("tr", {}, el("th", { text: days[d] }), hours.map((h) => el("td", { text: cell(r.slots.find((s) => s.day === d && s.hour === h)) })))))),
+    el("ul", { class: "muted small" }, r.slots.some((s) => s.waiting > 0) ? el("li", { text: "* includes messages that came while you were closed." }) : null, r.notes.map((n) => el("li", { text: n }))));
+}
+$("#staff-form").addEventListener("submit", (e) => { e.preventDefault(); loadStaffing().catch((err) => $("#staff-out").replaceChildren(el("p", { class: "notice", text: err.message }))); });
 $("#report-period").addEventListener("submit", (e) => { e.preventDefault(); loadReports().catch((err) => say(err.message)); });
 
 async function loadSent() {

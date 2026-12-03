@@ -111,15 +111,22 @@ export async function staffing(accountId: number, input: StaffingInput, now = ne
       // Whether the desk is open in this hour, judged at its middle. The instant is built so its UTC clock reads the local time.
       const at = new Date(Date.UTC(+mondayDate.slice(0, 4), +mondayDate.slice(5, 7) - 1, +mondayDate.slice(8, 10) + Math.floor(i / 24), hour, 30));
       const open = s.hours ? isOpen({ ...s, timezone: "UTC", holidays: [] }, at) : true;
-      const people = (perHour: number) => { const n = peopleNeeded(perHour, input.handleMin, input.withinMin, input.share); return n == null ? null : Math.ceil(n / (1 - input.shrink)); };
-      return { day, hour, open, expected: Math.round(x.mean * 10) / 10, busiest: x.busiest, people: people(x.mean), peopleBusiest: people(x.busiest) };
+      return { day, hour, open, expected: Math.round(x.mean * 10) / 10, busiest: x.busiest, mean: x.mean, waiting: 0, waitingBusiest: 0, people: null as number | null, peopleBusiest: null as number | null };
     });
+    // Messages that come while the desk is closed wait for it to open: they are added to the work of the first open hour.
+    if (slots.some((x) => x.open)) for (let i = 0; i < 168; i++) if (!slots[i].open && (slots[i].mean > 0 || slots[i].busiest > 0)) {
+      let k = (i + 1) % 168; while (!slots[k].open) k = (k + 1) % 168;
+      slots[k].waiting += slots[i].mean; slots[k].waitingBusiest += slots[i].busiest;
+    }
+    const people = (perHour: number) => { const n = peopleNeeded(perHour, input.handleMin, input.withinMin, input.share); return n == null ? null : Math.ceil(n / (1 - input.shrink)); };
+    for (const x of slots) if (x.open) { x.people = people(x.mean + x.waiting); x.peopleBusiest = people(x.busiest + x.waitingBusiest); }
+    const shown = slots.map(({ mean: _m, waiting, waitingBusiest: _w, ...x }) => ({ ...x, waiting: Math.round(waiting * 10) / 10 }));
     const closedArrivals = slots.filter((x) => !x.open).reduce((a, x) => a + x.expected, 0);
-    if (s.hours && closedArrivals > 0) notes.push(`About ${Math.round(closedArrivals)} messages a week arrive while the desk is closed. They wait for the next opening, so the first hour after opening is busier than its own arrivals show.`);
+    if (s.hours && closedArrivals > 0) notes.push(`About ${Math.round(closedArrivals)} messages a week arrive while the desk is closed. They wait for the next opening, and are counted in the first open hour's work.`);
     notes.push("Erlang C treats each message as worked one at a time, as they come. Email and text can wait in a way a call cannot, so for them it errs on the side of more people.");
     if (input.shrink > 0) notes.push(`People are raised by ${Math.round(input.shrink * 100)} per cent for time spent on other things.`);
-    return { ok: true as const, timezone: tz, weeksUsed: recent.length, input, check, slots, notes,
-      peak: slots.reduce((m, x) => ((x.people ?? Infinity) > (m.people ?? -1) ? x : m), slots[0]),
-      week: { expected: Math.round(slots.reduce((a, x) => a + x.expected, 0)), personHours: slots.filter((x) => x.open).reduce((a, x) => a + (x.people ?? 0), 0) } };
+    return { ok: true as const, timezone: tz, weeksUsed: recent.length, input, check, slots: shown, notes,
+      peak: shown.reduce((m, x) => ((x.people ?? Infinity) > (m.people ?? -1) ? x : m), shown[0]),
+      week: { expected: Math.round(shown.reduce((a, x) => a + x.expected, 0)), personHours: shown.filter((x) => x.open).reduce((a, x) => a + (x.people ?? 0), 0) } };
   });
 }
