@@ -46,6 +46,7 @@ describe("the same message cannot go twice", () => {
     calls = []; mode = "ok";
     const outs = await Promise.all([1, 2, 3].map(() => t.call(t.cookieA, `/api/desk/conversations/${conv}/reply`, { body: "We are closed on Sunday." })));
     expect(calls).toEqual(["+12025550181"]);
+    expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [conv])).length).toBe(1);
     expect(outs.filter((o) => o.body.sent).length).toBe(1);
   });
 
@@ -79,6 +80,53 @@ describe("the same message cannot go twice", () => {
     mode = "ok";
     expect((await t.call(t.cookieA, `/api/desk/drafts/${draft.id}/send`, {})).body.sent).toBe(true);
     expect(calls.length).toBe(2);
+  });
+
+  it("a send still under way is not repeated because the customer wrote again meanwhile: not by the background job, not by a second press", async () => {
+    const { sendDue } = await import("../src/server/desk");
+    const { setCarrierForTests } = await import("../src/server/carriers");
+    const account = { id: t.accountA, name: "Harbor Bikes", text_line: "+12025550100" };
+    for (const how of ["job", "press"] as const) {
+      const from = `slow-${how}@example.com`;
+      const conv = (await t.mailIn({ from, text: "Do you ship parts?" })).body.conversationId;
+      const sent: string[] = []; let answer = () => {}, reached = () => {};
+      const atCarrier = new Promise<void>((r) => { reached = r; });
+      setCarrierForTests({ name: "slow", async send(m) { sent.push(m.to); reached(); if (sent.length === 1) await new Promise<void>((r) => { answer = r; }); return { ok: true, id: `slow-${how}-${sent.length}` }; } });
+      const out = how === "job" ? (await t.call(t.cookieA, `/api/desk/conversations/${conv}/reply`, { body: "Yes we do.", sendAt: new Date(Date.now() + 600_000).toISOString() })).body : null;
+      const draftId = out?.draftId ?? (await t.waitingDraft(conv)).id;
+      const go = () => how === "job" ? sendDue(account, new Date(Date.now() + 601_000)) : t.call(t.cookieA, `/api/desk/drafts/${draftId}/send`, {});
+      const first = go();
+      await atCarrier;
+      await t.mailIn({ from, text: "Hello, are you there?" });
+      await go();
+      expect(sent, how).toEqual([from]);
+      answer(); await first;
+      await go();
+      expect(sent, how).toEqual([from]);
+      expect((await t.rowsA(`SELECT status FROM drafts WHERE id = $1`, [draftId]))[0].status, how).toBe("sent");
+      expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [conv])).length, how).toBe(1);
+    }
+  });
+
+  it("a reply that went just before the server stopped is written into the thread once, and is not left waiting to go", async () => {
+    const { sendDue } = await import("../src/server/desk");
+    const { setCarrierForTests } = await import("../src/server/carriers");
+    const account = { id: t.accountA, name: "Harbor Bikes", text_line: "+12025550100" };
+    const conv = (await t.mailIn({ from: "cut-off@example.com", text: "Do you ship parts?" })).body.conversationId;
+    const sent: string[] = [];
+    setCarrierForTests({ name: "fake", async send(m) { sent.push(m.to); return { ok: true, id: "went-1" }; } });
+    const { draftId } = (await t.call(t.cookieA, `/api/desk/conversations/${conv}/reply`, { body: "Yes we do.", sendAt: new Date(Date.now() + 600_000).toISOString() })).body;
+    const later = new Date(Date.now() + 601_000);
+    await sendDue(account, later);
+    // As the database is when the server stops between the carrier's answer and the thread: the ledger says sent, nothing else does.
+    await t.rowsA(`DELETE FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [conv]);
+    await t.rowsA(`UPDATE drafts SET status = 'scheduled', settled_at = NULL WHERE id = $1`, [draftId]);
+    await sendDue(account, later);
+    expect(sent).toEqual(["cut-off@example.com"]);
+    expect((await t.rowsA(`SELECT status FROM drafts WHERE id = $1`, [draftId]))[0].status).toBe("sent");
+    expect(await t.rowsA(`SELECT body, provider_id FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [conv])).toEqual([{ body: "Yes we do.", provider_id: "went-1" }]);
+    expect(await sendDue(account, later)).toEqual({ sent: [], refused: [] });
+    expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [conv])).length).toBe(1);
   });
 
   it("the key ignores case and spacing, and differs by account, channel, person, words and the message answered", async () => {

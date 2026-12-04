@@ -19,7 +19,7 @@ export type Outgoing = {
   /** Messaging channels only: public addresses of pictures to send with the message. */
   mediaUrls?: string[];
 };
-export type CarrierResult = { ok: boolean; id?: string; error?: string; refusal?: boolean };
+export type CarrierResult = { ok: boolean; id?: string; error?: string; refusal?: boolean; /** Copies the mail server would not take. */ notCopied?: string[] };
 export type Carrier = { name: string; send(m: Outgoing): Promise<CarrierResult> };
 
 export const catcher: Carrier = {
@@ -61,7 +61,10 @@ function smtpCarrier(box: Record<string, any>): Carrier {
       try {
         const info = await transport.sendMail({ from: { name: m.fromName, address: box.address }, to: m.to, cc: m.cc, subject: m.subject ?? "", text: m.body, messageId, inReplyTo, references, headers: rest,
           attachments: m.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.mime })) });
-        return { ok: true, id: info.messageId };
+        // A server may take the copies and refuse the customer. That is not a reply to the customer, and as the copies went it is not tried again.
+        const notTaken = (info.rejected as Array<string | { address: string }>).map((r) => (typeof r === "string" ? r : r.address).toLowerCase());
+        if (notTaken.includes(m.to.toLowerCase())) return { ok: false, error: `the mail server would not take ${m.to}, and only the copies went` };
+        return { ok: true, id: info.messageId, ...(notTaken.length ? { notCopied: notTaken } : {}) };
       } catch (e) {
         const code = Number((e as { responseCode?: number }).responseCode);
         if (code >= 500 && code < 600) return { ok: false, error: (e as Error).message, refusal: true };

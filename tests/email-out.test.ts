@@ -116,6 +116,16 @@ describe("connect a mailbox by IMAP and SMTP (task 77), against local mail serve
     const out = await post(`/api/desk/conversations/${id}/reply`, { body: "Yes we do." });
     expect(out.sent).toBe(false); expect(out.refused).toMatch(/refused/);
     expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [id])).length).toBe(0);
+    // The server takes a copy but refuses the customer: that is not a reply to the customer, and the copy is not sent twice.
+    const part = await mail({ from: "reject-two@example.com", cc: "friend@example.com", text: "Do you ship parts?" });
+    const before = delivered.length;
+    const half = await post(`/api/desk/conversations/${part}/reply`, { body: "Yes we do." });
+    expect(half.sent).toBe(false); expect(half.refused).toMatch(/reject-two@example\.com/);
+    await post(`/api/desk/conversations/${part}/reply`, { body: "Yes we do." });
+    expect(delivered.slice(before).map((m) => m.to)).toEqual([["friend@example.com"]]);
+    // The other way round it did reach the customer, and the person is told which copy did not go.
+    const copy = await mail({ from: "fine@example.com", cc: "reject-copy@example.com", text: "Do you ship parts?" });
+    expect(await post(`/api/desk/conversations/${copy}/reply`, { body: "Yes we do." })).toMatchObject({ sent: true, droppedCopies: ["reject-copy@example.com"] });
     delete process.env.INBOX_LIVE_SEND;
     await post("/api/desk/mailboxes", { address: "desk@harborbikes.example", imapHost: "127.0.0.1", imapPort, imapSecure: false, smtpHost: "127.0.0.1", smtpPort, smtpSecure: false, username: "testuser", password: "wrong" });
     const bad = await post(`/api/desk/mailboxes/${boxId}/check`, {});
@@ -177,7 +187,9 @@ describe("bounces and complaints (task 83)", () => {
     const dsn = "This is the mail system at host mail.example.com.\n\nFinal-Recipient: rfc822; gone@example.com\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 The email account that you tried to reach does not exist";
     expect(bounceIn({ from: "Mail Delivery Subsystem <MAILER-DAEMON@mail.example.com>", text: dsn })).toEqual({ email: "gone@example.com", reason: "smtp; 550 5.1.1 The email account that you tried to reach does not exist" });
     expect(bounceIn({ from: "MAILER-DAEMON@mail.example.com", text: "Final-Recipient: rfc822; slow@example.com\nAction: delayed\nStatus: 4.4.1" })).toBeNull();
-    expect(bounceIn({ from: "postmaster@mail.example.com", text: "Your message could not be delivered to <nobody@example.com>. The address does not exist." })).toEqual({ email: "nobody@example.com", reason: "the address was rejected" });
+    expect(bounceIn({ from: "postmaster@mail.example.com", text: "Your message could not be delivered to <nobody@example.com>. The address does not exist." })).toBeNull(); // wording alone never blocks an address
+    // Two people in one report: the one that is only late is not the one that is blocked.
+    expect(bounceIn({ from: "MAILER-DAEMON@mail.example.com", text: "Final-Recipient: rfc822; slow@example.com\nAction: delayed\nStatus: 4.4.1\n\nFinal-Recipient: rfc822; gone@example.com\nAction: failed\nStatus: 5.1.1" })).toEqual({ email: "gone@example.com", reason: "status 5.1.1" });
     expect(bounceIn({ from: "postmaster@mail.example.com", text: "Welcome to your new mailbox." })).toBeNull();
     expect(bounceIn({ from: "customer@example.com", text: "Final-Recipient: rfc822; x@example.com\nStatus: 5.1.1" })).toBeNull();
   });

@@ -29,21 +29,20 @@ export async function clearBounce(staff: Staff, customerId: number): Promise<{ o
 }
 
 /**
- * Read a delivery failure report (the mail a mail system sends back). Returns the address that failed when the
- * report says the failure is permanent (a 5.x.x status). A temporary failure (4.x.x) is not a bounce.
+ * Read a delivery failure report (the mail a mail system sends back), by its standard fields only (RFC 3464): who it
+ * was for, and a 5.x.x status, which means the failure is permanent. A temporary failure (4.x.x) is not a bounce. A
+ * report without those fields is filed like any other automatic mail, for a person to read: its wording decides nothing.
  */
 export function bounceIn(mail: { from: string; subject?: string; text?: string }): { email: string; reason: string } | null {
-  const from = bareAddress(mail.from), local = from.split("@")[0] ?? "";
+  const local = bareAddress(mail.from).split("@")[0] ?? "";
   if (!/^(mailer-daemon|postmaster)$/i.test(local)) return null;
-  const text = String(mail.text ?? "");
-  const status = /^Status:\s*([245])\.(\d+)\.(\d+)/im.exec(text);
-  if (status && status[1] !== "5") return null;
-  const who = /^(?:Final-Recipient|Original-Recipient):\s*(?:rfc822;)?\s*<?([^\s<>;]+@[^\s<>;]+)>?/im.exec(text)?.[1]
-    ?? /(?:could not be delivered to|delivery to the following recipient failed[^:]*:|failed permanently:)\s*<?([^\s<>;]+@[^\s<>;]+)>?/i.exec(text)?.[1];
-  if (!who) return null;
-  if (!status && !/(permanent|does not exist|unknown user|no such user|address rejected|user unknown|mailbox unavailable|550)/i.test(text)) return null;
-  const diag = /^Diagnostic-Code:\s*(.+)$/im.exec(text)?.[1]?.trim();
-  return { email: bareAddress(who), reason: diag || (status ? `status ${status[1]}.${status[2]}.${status[3]}` : "the address was rejected") };
+  // One report can cover several people, each in a block of its own: one may have failed for good and another only be late.
+  for (const block of String(mail.text ?? "").replace(/\r\n/g, "\n").split(/\n[ \t]*\n/)) {
+    const status = /^Status:\s*(5\.\d+\.\d+)/im.exec(block)?.[1];
+    const who = /^(?:Final-Recipient|Original-Recipient):\s*(?:rfc822;)?\s*<?([^\s<>;]+@[^\s<>;]+)>?/im.exec(block)?.[1];
+    if (status && who) return { email: bareAddress(who), reason: /^Diagnostic-Code:\s*(.+)$/im.exec(block)?.[1]?.trim() || `status ${status}` };
+  }
+  return null;
 }
 
 /** A report from a mail service: a bounce or a spam complaint. A complaint is treated as a request to stop. */
