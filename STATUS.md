@@ -19,7 +19,7 @@
 
 **Owner:** (1) merge `fix-security` into `main`, the hand-test build: until then a person with a lower role on it can read the staff list and customer exports, and two-step sign-in can be switched off with no code; (2) the V1 owner list below; (3) the A4 rulings ("never say", search above 8,000 characters); (4) whether to pay for one more small model call per customer message in chats a person has taken over, so reports need no thank-you phrase list; (5) the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** the next V3 break-the-code batches: routing, hours and reply targets; then forms and imports. The desk's Haiku and Sonnet results are still to come.
+**Next:** the next V3 break-the-code batches: forms and imports; then backups, jobs and webhooks. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -151,6 +151,18 @@ Three faults, each reproduced on the running app first, then fixed with a test t
 F25 and F26 are also in `main`; the fix for it waits on `fix-security`. 25 rules were broken on purpose and all 25 turn a test red, 9 of them only through the new `tests/access-rules.test.ts`. The full suite passed 661 tests, with 5 skipped.
 
 Known and left: "please stop emailing me" typed into the website enquiry form is not recorded as an opt-out, because anyone can type any address there. A person reads the message before any reply goes.
+
+## Routing, hours and reply targets (on `v2`, 2026-12-04)
+
+Three faults, each with a test that goes red without the fix. 1 and 2 were reproduced on the running app first; 3 was found by reading the code.
+
+1. A person who had been switched off was still given tickets, in turn, as least busy, by a rule naming them, and by hand.
+2. A routing rule with a channel or email domain the desk did not recognise was saved without that condition, so it matched every ticket. It is now refused.
+3. After an alert about a ticket's first-reply target, staff were never told about its resolve target (migration step 12; tickets already alerted raise nothing on upgrade).
+
+23 rules were broken on purpose and all turn a test red. The full suite passed 665 tests, with 5 skipped.
+
+Known and left: a closing "Thanks!" from a customer reopens the ticket and can be escalated as unanswered. It needs the same owner decision as the thank-you phrase list.
 
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 
