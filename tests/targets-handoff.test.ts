@@ -89,7 +89,7 @@ describe("reply-time and resolve-time targets (task 65)", () => {
     await sys((q) => q.query(`CREATE FUNCTION trouble() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'made-up trouble'; END $f$`));
     await sys((q) => q.query(`CREATE TRIGGER trouble BEFORE INSERT ON alerts FOR EACH ROW WHEN (NEW.account_id = ${t.accountA}) EXECUTE FUNCTION trouble()`));
     try { await runAllTimers(new Date("2027-01-14T12:30:00Z")); } finally { await sys((q) => q.query(`DROP TRIGGER trouble ON alerts`)); }
-    expect((await t.rowsB(`SELECT 1 FROM alerts WHERE kind = 'target_missed'`)).length).toBe(1);
+    expect((await t.rowsB(`SELECT 1 FROM alerts a JOIN conversations c ON c.id = a.conversation_id WHERE a.kind = 'target_missed' AND c.visitor_key = 'b-late@example.com'`)).length).toBe(1);
   });
 
   it("solved, junk and snoozed tickets are left alone, the list carries each ticket's targets, and no target set means none shown", async () => {
