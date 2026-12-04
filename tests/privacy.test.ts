@@ -255,6 +255,32 @@ describe("export and delete one person (tasks 146, 147)", () => {
   });
 });
 
+describe("erasing someone who was merged, or who comes back", () => {
+  const idOf = async (email: string) => (await t.rowsA<{ id: number }>(`SELECT id FROM customers WHERE email = $1`, [email]))[0].id;
+  it("a customer merged into another is not erased alone", async () => {
+    await t.mailIn({ from: "merged-a@example.com", text: "Hello" }); await t.mailIn({ from: "merged-b@example.com", text: "Hello" });
+    await t.rowsA(`UPDATE customers SET merged_into = $2 WHERE id = $1`, [await idOf("merged-a@example.com"), await idOf("merged-b@example.com")]);
+    expect((await post(`/api/desk/customers/${await idOf("merged-a@example.com")}/erase`, { confirm: "delete" })).why).toMatch(/merged into another/);
+  });
+
+  it("if they write in again, the erasure cannot be undone over them, and the purge takes only what was there before", async () => {
+    const { purgeErased, restoreErased } = await import("../src/server/privacy");
+    const { sys } = await import("../src/server/db");
+    const from = "comes-back@example.com", sent = async () => (await t.rowsA(`SELECT 1 FROM sent_messages WHERE recipient = $1`, [from])).length;
+    const outbox = async () => (await sys((q) => q.query(`SELECT 1 FROM outbox WHERE recipient = $1`, [from]))).rows.length;
+    const ask = async (text: string, body: string) => { const c = (await t.mailIn({ from, text })).body.conversationId; expect((await post(`/api/desk/conversations/${c}/reply`, { body })).sent).toBe(true); };
+    await ask("Do you ship parts?", "Yes, we do.");
+    expect((await post(`/api/desk/customers/${await idOf(from)}/erase`, { confirm: "delete" })).ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 20));
+    await ask("Are you open on Sunday?", "We are closed on Sunday.");
+    expect([await sent(), await outbox()]).toEqual([2, 2]);
+    const erasure = (await t.rowsA<{ id: number }>(`SELECT id FROM erasures WHERE state = 'hidden' ORDER BY id DESC LIMIT 1`))[0].id;
+    expect((await restoreErased({ accountId: t.accountA, userId: t.userA, name: "Maya" } as never, erasure)).why).toMatch(/written in again/);
+    expect((await purgeErased(new Date(Date.now() + 31 * 86400_000))).purged).toBeGreaterThan(0);
+    expect([await sent(), await outbox()]).toEqual([1, 1]);
+  });
+});
+
 describe("retention (task 145)", () => {
   const DAY = 86400_000;
   it("keeps everything until a time is set, and refuses a time that makes no sense", async () => {

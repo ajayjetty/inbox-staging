@@ -24,6 +24,7 @@ beforeAll(async () => {
     world.calls.push({ method: req.method ?? "", path: url, signed, body });
     if (!signed) return send(401, { message: "bad signature" });
     if (world.mode === "down") return send(503, { message: "try later" });
+    if (url === "/custom/says-no") return send(200, { ok: false, message: "the warehouse is closed" });
     if (url === "/custom/warranty") { world.custom.push(body); return body.input.serial === "BAD" ? send(422, { message: "that serial number is not ours" }) : send(200, { ok: true, message: `Warranty for ${body.input.serial} extended by ${body.input.months} months.` }); }
     const order = /^\/orders\/(.+)$/.exec(url);
     if (order && req.method === "GET") { const o = world.orders.get(decodeURIComponent(order[1])); return o ? send(200, o) : send(404, { message: "no such order" }); }
@@ -323,5 +324,23 @@ describe("limits per action (task 120)", () => {
     // Limits are the account's own: the other account is not held by them.
     expect(((await t.call(t.cookieB, "/api/desk/actions")).body.limits)).toEqual([]);
     await post("/api/desk/action-limits", { action: "refund", maxAmount: null, maxPerDay: null });
+  });
+});
+
+describe("rules no other test would miss if they broke", () => {
+  it("a custom action that answers 'not ok' is not marked as done, and one at a private address cannot be saved", async () => {
+    expect((await post("/api/desk/custom-actions", { name: "call_warehouse", label: "Call the warehouse", url: `${base}/custom/says-no`, inputs: [{ key: "item", label: "Item" }] })).ok).toBe(true);
+    const p = await post(`/api/desk/conversations/${await ticket("says-no@example.com")}/actions`, { action: "call_warehouse", input: { item: "bell" } });
+    expect(await post(`/api/desk/actions/${p.id}/approve`, {})).toMatchObject({ ok: false, status: "failed", said: "It was not done: the warehouse is closed." });
+    delete process.env.INBOX_TEST_PRIVATE_TARGETS;
+    try { expect((await post("/api/desk/custom-actions", { name: "inside_job", label: "Inside", url: `${base}/custom/says-no` })).ok).toBe(false); } finally { process.env.INBOX_TEST_PRIVATE_TARGETS = "yes"; }
+  });
+
+  it("an action that was already done cannot be cancelled afterwards", async () => {
+    const { cancelAction } = await import("../src/server/actions");
+    const p = await post(`/api/desk/conversations/${await ticket("cancel-late@example.com")}/actions`, { action: "lookup_order", input: { order: "5512" } });
+    expect((await post(`/api/desk/actions/${p.id}/approve`, {})).ok).toBe(true);
+    expect((await cancelAction({ accountId: t.accountA, userId: t.userA } as never, p.id)).ok).toBe(false);
+    expect((await t.rowsA(`SELECT status FROM action_runs WHERE id = $1`, [p.id]))[0].status).toBe("done");
   });
 });

@@ -190,14 +190,15 @@ export async function erasePerson(staff: Staff, customerId: number, now = new Da
 
 /** Step two: delete for good whatever has passed its hold. Run by the background queue, and safe to run again. */
 export async function purgeErased(now = new Date()): Promise<{ purged: number }> {
-  const due = (await sys((q) => q.query<{ id: number; account_id: number; customer_ids: number[]; conversation_ids: number[]; addresses: string[] }>(`SELECT id, account_id, customer_ids, conversation_ids, addresses FROM erasures WHERE state = 'hidden' AND purge_after <= $1 ORDER BY id`, [now]))).rows;
+  const due = (await sys((q) => q.query<{ id: number; account_id: number; customer_ids: number[]; conversation_ids: number[]; addresses: string[]; erased_at: Date }>(`SELECT id, account_id, customer_ids, conversation_ids, addresses, erased_at FROM erasures WHERE state = 'hidden' AND purge_after <= $1 ORDER BY id`, [now]))).rows;
   for (const e of due) await sys(async (q) => {
     if (!(await q.query(`UPDATE erasures SET state = 'purged', settled_at = $2, addresses = '{}' WHERE id = $1 AND state = 'hidden' RETURNING id`, [e.id, now])).rows.length) return;
     const out = await deleteConversations(q, e.conversation_ids), counts = out.counts;
     const del = async (name: string, sql: string, params: unknown[]) => { counts[name] = (await q.query(`${sql} RETURNING id`, params)).rows.length; };
     await del("consents", `DELETE FROM consents WHERE account_id = $1 AND erased_at IS NOT NULL AND lower(address) = ANY($2::text[])`, [e.account_id, e.addresses]);
     await del("outbox", `DELETE FROM outbox WHERE account_id = $1 AND erased_at IS NOT NULL AND (lower(recipient) = ANY($2::text[]) OR EXISTS (SELECT 1 FROM unnest(coalesce(cc, '{}')) x WHERE lower(x) = ANY($2::text[])))`, [e.account_id, e.addresses]);
-    await del("sent_messages", `DELETE FROM sent_messages WHERE account_id = $1 AND lower(recipient) = ANY($2::text[])`, [e.account_id, e.addresses]);
+    // Only what was sent before the erasure: if they have written in again since, what went to them then still cannot go twice.
+    await del("sent_messages", `DELETE FROM sent_messages WHERE account_id = $1 AND lower(recipient) = ANY($2::text[]) AND created_at <= $3`, [e.account_id, e.addresses, e.erased_at]);
     await q.query(`DELETE FROM merges WHERE account_id = $1 AND kind = 'customer' AND (from_id = ANY($2::int[]) OR into_id = ANY($2::int[]))`, [e.account_id, e.customer_ids]);
     await q.query(`UPDATE customers SET merged_into = NULL WHERE account_id = $1 AND id = ANY($2::int[])`, [e.account_id, e.customer_ids]);
     await del("customers", `DELETE FROM customers WHERE account_id = $1 AND id = ANY($2::int[]) AND erased_at IS NOT NULL`, [e.account_id, e.customer_ids]);
