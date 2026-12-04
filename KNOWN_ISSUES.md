@@ -98,3 +98,4 @@ Three of the 200 tasks are not ticked. Each needs something the build session di
 65. **Tools.** Secret scan, dead-code, link and accessibility checks are in the build or CI. An SBOM (I4) is a V4 check.
 66. **Several tests only read the source text.** They are listed in `QUALITY-AUDIT.md` and are not counted as proof of behaviour.
 67. **Five December tasks** named proof files that did not exist. The task lines now name the real files.
+68. **Answers typed inside a quoted email** are found by the ">" at the start of quoted lines. Some mail programs do not mark quoted lines that way. There, words typed below the quote are kept in the full mail but the model does not read them, and that includes a request to stop.

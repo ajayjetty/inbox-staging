@@ -174,6 +174,16 @@ describe("quoted text and signatures (task 81)", () => {
     expect(trimQuoted("New words.\n\nOn Monday Bob wrote:\n> old words").hidden).toBe("On Monday Bob wrote:\n> old words");
   });
 
+  it("words typed between or below quoted lines are the customer's own: they are kept, read, and a request to stop in them counts", async () => {
+    const { trimQuoted } = await import("../src/server/emailParse");
+    const text = "Hi, see below.\n\nSent from my iPhone\n\nOn Tue, 1 Dec 2026 Harbor Bikes wrote:\n> Is the frame blue?\nYes, blue.\n> Anything else?\nNo, and please stop emailing me.\n\n> An older line";
+    expect(trimQuoted(text).visible).toBe(text.replace("\n\n> An older line", ""));
+    // A signature below the quote is not an answer.
+    expect(trimQuoted("Thanks!\n\nOn Monday Bob wrote:\n> old words\n\n-- \nJo").visible).toBe("Thanks!");
+    await t.mailIn({ from: "below@example.com", subject: "Re: Frame", text });
+    expect((await t.rowsA(`SELECT opt_out_email FROM customers WHERE email = 'below@example.com'`))[0].opt_out_email).toBe(true);
+  });
+
   it("the draft answers the new words, not the quoted thread, and the full mail is still kept", async () => {
     const r = await t.mailIn({ from: "quote1@example.com", subject: "Re: Service", text: "How long is the frame warranty?\n\nOn Mon, 4 Jan 2027 at 10:02, Harbor Bikes <shop@example.com> wrote:\n> You can return an unused item within 30 days.\n> We ship parts and accessories." });
     const m = (await conv(r.body.conversationId)).messages[0];

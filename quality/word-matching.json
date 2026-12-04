@@ -98,7 +98,7 @@
  {
   "file": "emailParse.ts",
   "class": "format",
-  "hits": 8,
+  "hits": 11,
   "why": "The lines mail programs themselves write above a quoted thread, file endings, and link and header shapes. The part above them is shown first and is the part the model reads; the whole mail is kept."
  },
  {

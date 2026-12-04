@@ -63,13 +63,27 @@ const QUOTE_STARTS = [
 ];
 const SIGNATURE_STARTS = [/^-- ?$/, /^Sent from my (iPhone|iPad|Android|phone|mobile).*$/i, /^Get Outlook for .*$/i];
 
+const isSignature = (line: string): boolean => SIGNATURE_STARTS.some((r) => r.test(line.replace(/\s+$/, " ").trimStart()) || r.test(line.trim()));
+
+/** Did the customer write between or below the ">" lines of a quoted thread? Then there is nothing to cut above them. */
+function wroteBelowQuote(lines: string[], from: number): boolean {
+  const quote = lines.findIndex((l, i) => i >= from && l.trim().startsWith(">"));
+  if (quote < 0) return false;
+  for (const l of lines.slice(quote)) {
+    if (isSignature(l)) return false;
+    if (l.trim() && !l.trim().startsWith(">") && !QUOTE_STARTS.some((r) => r.test(l.trim()))) return true;
+  }
+  return false;
+}
+
 /** The customer's own words: what is above the quoted thread and the signature. The rest is kept as `hidden`. */
 export function trimQuoted(text: string): { visible: string; hidden: string } {
   const lines = String(text ?? "").replace(/\r\n/g, "\n").split("\n");
   let cut = lines.length;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
-    if (SIGNATURE_STARTS.some((r) => r.test(lines[i].replace(/\s+$/, " ").trimStart()) || r.test(line))) { cut = i; break; }
+    if ((isSignature(lines[i]) || QUOTE_STARTS.some((r) => r.test(line))) && wroteBelowQuote(lines, i)) continue;
+    if (isSignature(lines[i])) { cut = i; break; }
     if (QUOTE_STARTS.some((r) => r.test(line))) {
       // "From:" only starts a quoted header block when a header-looking line follows it.
       if (/^(From|Von|De):/i.test(line) && !/^(Sent|Date|To|Subject|Gesendet|An|Betreff|Envoyé|À|Objet):/i.test((lines[i + 1] ?? "").trim())) continue;
