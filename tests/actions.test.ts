@@ -258,6 +258,22 @@ describe("a builder's own action, and outgoing webhooks (task 113)", () => {
     expect((await t.call(t.cookieB, "/api/desk/webhooks")).body.webhooks).toEqual([]);
   });
 
+  it("a card number never leaves by a webhook, and a webhook can be switched off and on again", async () => {
+    const id = (await t.rowsA(`SELECT id FROM webhooks`))[0].id;
+    world.hooks.length = 0;
+    await ticket("hookcard@example.com", "My card is 4242 4242 4242 4242, please refund."); await settle();
+    expect(JSON.stringify(world.hooks)).toContain("[card number removed]"); expect(JSON.stringify(world.hooks)).not.toContain("4242");
+    expect((await post("/api/desk/webhooks", { id, active: false })).ok).toBe(true);
+    expect((await post("/api/desk/webhooks", { id, active: true }, t.cookieB)).ok).toBe(false);
+    world.hooks.length = 0;
+    await ticket("hookoff@example.com", "Hello"); await settle();
+    expect(world.hooks).toEqual([]);
+    expect(await t.rowsA(`SELECT active FROM webhooks`)).toEqual([{ active: false }]);
+    await post("/api/desk/webhooks", { id, active: true });
+    await ticket("hookon@example.com", "Hello"); await settle();
+    expect(world.hooks.length).toBeGreaterThan(0);
+  });
+
   it("a webhook that is down is logged as failed and nothing on the desk waits for it or breaks", async () => {
     await t.rowsA(`UPDATE webhooks SET url = 'http://127.0.0.1:9/nobody-home'`);
     const id = await ticket("hook2@example.com", "Do you ship parts?");

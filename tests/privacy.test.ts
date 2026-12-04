@@ -166,6 +166,30 @@ describe("keys for outside services (task 150)", () => {
   });
 });
 
+describe("a card number is kept nowhere, whichever way it comes in", () => {
+  it("not in a message, a subject, an alert, a note, the audit trail or any other table", async () => {
+    const card = "4242 4242 4242 4242", text = `My card is ${card}, do you rent kayaks?`;
+    await t.mailIn({ from: "card-mail@example.com", subject: `Card ${card}`, text });
+    await t.mailIn({ from: "card-stop@example.com", text: `${card} please stop emailing me` });
+    await t.textIn({ From: "+12025550125", Body: text }); await t.textIn({ From: "+12025550126", Body: `${card} please stop texting me` });
+    await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: "visitor-card-000001", message: text });
+    await t.pub("/api/public/enquiry", { key: "demo-harbor-bikes", name: "N", email: "card-form@example.com", message: text });
+    const { key } = await post("/api/desk/api-keys", { name: "Cards", scopes: ["write"] });
+    const api = (path: string, body: unknown) => fetch(`${t.base}/api/v1${path}`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json() as any);
+    const filed = await api("/conversations", { channel: "email", external_id: "card-1", subject: `Card ${card}`, message: text, customer: { email: "card-api@example.com" } });
+    await api(`/conversations/${filed.conversation_id}/notes`, { body: `They gave ${card}` });
+    await post(`/api/desk/conversations/${filed.conversation_id}/notes`, { body: `They gave ${card}` });
+    const { parseZendesk, importHistory } = await import("../src/server/importers");
+    await importHistory({ userId: t.userA, accountId: t.accountA, name: "Maya", email: "", role: "owner", accountName: "", textLine: null }, "zendesk", parseZendesk({ users: [{ id: 1, role: "end-user", email: "card-old@example.com" }], tickets: [{ id: 77, requester_id: 1, subject: `Card ${card}`, status: "open", comments: [{ author_id: 1, body: text, created_at: "2027-01-01" }] }] }));
+    const { WALLED_TABLES } = await import("../src/server/schema");
+    const found: string[] = [];
+    for (const table of WALLED_TABLES) for (const r of await t.rowsA(`SELECT * FROM ${table}`)) for (const k of Object.keys(r)) if (JSON.stringify(r[k])?.includes(card)) found.push(`${table}.${k}`);
+    expect([...new Set(found)]).toEqual([]);
+    // The person reading the ticket is still told something was taken out.
+    expect((await t.rowsA(`SELECT note FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.visitor_key = 'visitor-card-000001' AND m.sender = 'customer'`))[0].note).toMatch(/Removed before storing: a card number/);
+  });
+});
+
 describe("export and delete one person (tasks 146, 147)", () => {
   let customerId = 0, convIds: number[] = [];
   const EMAIL = "piotr.lane@example.com", PHONE = "+12025550172";

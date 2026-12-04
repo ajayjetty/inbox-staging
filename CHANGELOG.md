@@ -28,6 +28,10 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: imported messages with no date were left out without being listed.
 - Fixed: a customer date field accepted days that do not exist, such as 31 February.
 - Security: the private-network check missed some private addresses written in IPv6.
+- Security: card numbers were taken out of messages but kept in alerts, subjects, notes, the audit trail and other places, and sent to webhooks in full. They are now taken out where a message comes in.
+- Fixed: a webhook could not be switched off.
+- Fixed: a background job that stopped the server was tried again for ever.
+- Fixed: restoring an older backup now applies the same updates to its rows as an upgrade.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 

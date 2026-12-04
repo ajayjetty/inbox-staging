@@ -44,6 +44,9 @@ export async function claimJob(worker: string, now = new Date()): Promise<Job | 
   const names = jobKinds();
   if (!names.length) return null;
   return sys(async (q) => {
+    // A job whose worker has died every time it was allowed to try is given up, so it cannot take the server down for ever.
+    await q.query(`UPDATE jobs SET state = 'failed', payload = '{}'::jsonb, locked_by = NULL, locked_until = NULL, last_error = 'the server stopped before this was finished, every time it was tried', finished_at = $1
+      WHERE state = 'running' AND locked_until < $1 AND attempts >= max_attempts AND coalesce(unique_key, '') NOT LIKE 'every:%'`, [now]);
     const row = (await q.query<Job & { lock_seconds?: number }>(`
       UPDATE jobs SET state = 'running', locked_by = $1, attempts = attempts + 1, locked_until = $2::timestamptz + interval '1 second' * 120
       WHERE id = (SELECT id FROM jobs WHERE kind = ANY($3::text[]) AND ((state = 'queued' AND run_at <= $2) OR (state = 'running' AND locked_until < $2)) ORDER BY run_at, id FOR UPDATE SKIP LOCKED LIMIT 1)

@@ -134,6 +134,20 @@ describe("backup and restore (task 176)", () => {
     expect(createReadStream).toBeTypeOf("function");
   });
 
+  it("a backup made before a later step is brought up to date as an upgrade would: old alerts are not raised again", async () => {
+    const { restoreFrom } = await import("../src/server/backup");
+    const { sys } = await import("../src/server/db");
+    const lines = gunzipSync(readFileSync(file)).toString("utf8").trim().split("\n").map((l) => JSON.parse(l));
+    lines[0].step = 11;
+    for (const l of lines) if (l.t === "conversations") { delete l.r.warned_resolve; delete l.r.missed_resolve; }
+    const old = path.join(dir, "step11.gz");
+    writeFileSync(old, gzipSync(lines.map((l) => JSON.stringify(l)).join("\n") + "\n"));
+    await restoreFrom(old);
+    const rows = (await sys((q) => q.query<any>(`SELECT warned_for, missed_for, warned_resolve, missed_resolve FROM conversations`))).rows;
+    expect(rows.some((r) => r.missed_for != null)).toBe(true);
+    for (const r of rows) expect([r.warned_resolve, r.missed_resolve]).toEqual([r.warned_for != null, r.missed_for != null]);
+  });
+
   it("the two commands work end to end on a data folder: make an account, back it up, restore it into a new folder, and refuse a second restore", async () => {
     const { execFile } = await import("node:child_process");
     const env = { PATH: process.env.PATH ?? "", INBOX_SECRET: "made-up-secret-for-test" };

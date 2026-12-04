@@ -16,6 +16,7 @@ import { addMessage, conversationFor, lastCustomerMessageId, noteContact } from 
 import { senderKey } from "./emailAddress";
 import { isStopWord, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
+import { redact } from "./privacy";
 import { makeLimiter } from "./rateLimit";
 import { listArticles, saveArticle } from "./knowledge";
 import { route as routeConversation } from "./routing";
@@ -153,7 +154,7 @@ export const API_ROUTES: ApiRoute[] = [
       const b = req.body ?? {}, c = b.customer ?? {};
       const channel = text(b.channel, "channel", 10);
       if (channel !== "email" && channel !== "text") throw bad('channel must be "email" or "text": it decides how a reply would reach the customer.');
-      const externalId = text(b.external_id, "external_id", 200), message = text(b.message, "message", 20_000), subject = text(b.subject, "subject", 200, false);
+      const externalId = text(b.external_id, "external_id", 200), written = text(b.message, "message", 20_000), message = redact(written).text, subject = redact(text(b.subject, "subject", 200, false)).text;
       const name = text(c.name, "customer.name", 120, false), email = text(c.email, "customer.email", 320, false).toLowerCase(), phone = text(c.phone, "customer.phone", 40, false);
       if (channel === "email" && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) throw bad("customer.email is needed for the email channel.");
       const line = channel === "text" ? phoneKey(phone) : "";
@@ -164,7 +165,7 @@ export const API_ROUTES: ApiRoute[] = [
         const { conversation, started } = await conversationFor(q, key.accountId, channel, channel === "email" ? senderKey(email) : line);
         if (subject && !conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, subject]);
         await noteContact(q, key.accountId, conversation.id, { name: name || null, email: email || null, phone: channel === "text" ? line : phone || null });
-        const messageId = await addMessage(q, conversation, "customer", message, { note: `Filed through the API by the key "${key.name}".` });
+        const messageId = await addMessage(q, conversation, "customer", written, { note: `Filed through the API by the key "${key.name}".` });
         await q.query(`UPDATE inbound_seen SET conversation_id = $2 WHERE id = $1`, [first.id, conversation.id]);
         await auditIn(q, key.accountId, { kind: "customer" }, "message_in", conversation.id, { channel, via: "api", keyId: key.id });
         if (!conversation.junk) await raiseAlert(q, key.accountId, started ? "new_conversation" : "new_message", `${name || email || phone} (through the API): ${message.slice(0, 120)}`, conversation.id);
@@ -204,7 +205,7 @@ export const API_ROUTES: ApiRoute[] = [
     }) },
   { method: "post", path: "/conversations/:id/notes", scope: "write", summary: "Add an internal note", description: "A note is for staff. It is never sent and never shown to the customer.", status: 201, body: "NewNote", returns: "Note",
     run: async ({ key, req }) => withAccount(key.accountId, async (q) => {
-      const id = int(req.params.id, "id"), body = text(req.body?.body, "body", 5000);
+      const id = int(req.params.id, "id"), body = redact(text(req.body?.body, "body", 5000)).text;
       await mustHaveConversation(q, id);
       const row = (await q.query(`INSERT INTO notes (account_id, conversation_id, user_id, author, body) VALUES ($1,$2,$3,$4,$5) RETURNING id, conversation_id, body, created_at`, [key.accountId, id, key.createdBy, `API key: ${key.name}`, body])).rows[0];
       await auditIn(q, key.accountId, { kind: "system" }, "note_added", id, { noteId: row.id, via: "api", keyId: key.id });

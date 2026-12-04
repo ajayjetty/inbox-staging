@@ -89,6 +89,21 @@ describe("the job queue (task 174)", () => {
   });
 });
 
+describe("a job that takes the server down", () => {
+  it("is given up after the tries it was allowed, and its payload is emptied; a repeating job is never given up", async () => {
+    let runs = 0;
+    jobs.defineJob("crasher", { lockSeconds: 1 }, async () => { runs++; await new Promise(() => {}); });
+    const id = (await jobs.enqueue("crasher", { words: "customer words" }, { maxAttempts: 2 }))!;
+    for (let i = 0; i < 5; i++) await jobs.claimJob(`dies-${i}`, at(i * 5000)).then((j) => { if (j?.id === id) runs++; });
+    expect(runs).toBe(2);
+    expect((await all(`id = ${id}`))[0]).toMatchObject({ state: "failed", payload: {}, last_error: expect.stringMatching(/stopped before this was finished/) });
+    const { sys } = await import("../src/server/db");
+    await sys((q) => q.query(`UPDATE jobs SET state = 'running', attempts = 99, locked_until = now() - interval '1 hour' WHERE unique_key = 'every:timers'`));
+    await jobs.runDueJobs("w1", at(60_000));
+    expect((await all("unique_key = 'every:timers'"))[0]).toMatchObject({ state: "queued", attempts: 0 });
+  });
+});
+
 describe("a crash in the middle of a send does not send twice", () => {
   it("the reply reaches the carrier once; the second worker does not send it again, and a person is told it may or may not have gone", async () => {
     const { setCarrierForTests } = await import("../src/server/carriers");

@@ -18,7 +18,7 @@ import { createInterface } from "node:readline";
 import { createGunzip, createGzip } from "node:zlib";
 import { once } from "node:events";
 import { sys, type Q } from "./db";
-import { LATEST } from "./migrations";
+import { LATEST, MIGRATIONS } from "./migrations";
 
 const SKIP = new Set(["schema_migrations", "sessions", "sso_states", "jobs"]);
 type TableInfo = { name: string; columns: string[]; key: string[]; selfRefs: string[]; needs: string[] };
@@ -117,6 +117,8 @@ export async function restoreFrom(file: string): Promise<BackupSummary> {
       const set = t.selfRefs.filter((c) => row[c] != null).map((c) => `"${c}" = p."${c}"`).join(", "), where = t.key.map((k) => `x."${k}" = p."${k}"`).join(" AND ");
       await q.query(`UPDATE ${t.name} x SET ${set} FROM jsonb_populate_record(NULL::${t.name}, $1::jsonb) p WHERE ${where}`, [JSON.stringify(row)]);
     }
+    // Rows from before a later step are brought up to date the same way an upgrade would have done it.
+    for (const s of MIGRATIONS) if (s.version > summary.step) await s.data?.(q, []);
     // Numbering carries on from where it was, so the next new row does not collide with a restored one.
     for (const t of tables.values()) for (const c of t.columns) {
       const seq = (await q.query<{ s: string | null }>(`SELECT pg_get_serial_sequence($1, $2) AS s`, [t.name, c])).rows[0].s;

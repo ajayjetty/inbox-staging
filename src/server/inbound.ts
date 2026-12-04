@@ -74,10 +74,13 @@ const ipOf = (req: Request): string => req.ip || req.socket?.remoteAddress || "u
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 
 /** One visitor message on the website chat. Returns what the page should show. */
-export async function takeChatMessage(account: Account, visitorKey: string, message: string, contact: { name?: string; email?: string } = {}, now: Date = new Date()): Promise<{ reply: string; by: "ai" | "system"; needsPerson: boolean; conversationId: number; source?: { articleId: number; title: string } }> {
+export async function takeChatMessage(account: Account, visitorKey: string, written: string, contact: { name?: string; email?: string } = {}, now: Date = new Date()): Promise<{ reply: string; by: "ai" | "system"; needsPerson: boolean; conversationId: number; source?: { articleId: number; title: string } }> {
+  // Card and ID numbers are taken out here, once, so nothing after this line holds one: not an alert, a subject, the
+  // audit trail, a webhook or the model. addMessage gets the words as written, so it can note what was taken out.
+  const message = redact(written).text;
   const filed = await withAccount(account.id, async (q) => {
     const { conversation, started } = await conversationFor(q, account.id, "web", visitorKey);
-    const mid = await addMessage(q, conversation, "customer", message);
+    const mid = await addMessage(q, conversation, "customer", written);
     const email = contact.email || EMAIL_RE.exec(message)?.[0];
     if (email || contact.name) await noteContact(q, account.id, conversation.id, { name: contact.name, email });
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "web" });
@@ -207,7 +210,9 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
     await withAccount(account.id, (q) => recordBounce(q, account.id, bounce.email, bounce.reason, null));
     return { status: 200, why: `a bounce for ${bounce.email}`, drafted: false };
   }
-  const body = trimQuoted(full).visible.slice(0, 20_000);
+  // Taken out here, once, as in takeChatMessage.
+  const written = trimQuoted(full).visible.slice(0, 20_000), body = redact(written).text;
+  if (mail.subject) mail = { ...mail, subject: redact(mail.subject).text };
   const htmlSafe = mail.html ? sanitizeHtml(mail.html).slice(0, 300_000) : null;
   const quietHeader = whyNotAnswered({ from: mail.from, headers: mail.headers });
   // An exact keyword needs no reading. Anything else that is a person writing is read by the model.
@@ -241,9 +246,9 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
     await noteContact(q, account.id, conversation.id, { name: displayName(mail.from), email: from });
     const rating = !quiet && conversation.csat_asked_at && conversation.csat == null ? ratingIn(body) : null;
     const notes = [quiet ? `No draft: ${quiet}.` : null, rating ? "A satisfaction rating. The ticket stays solved." : null, refusedFiles.length ? `Not kept: ${refusedFiles.join("; ")}.` : null].filter(Boolean).join(" ");
-    const mid = await addMessage(q, conversation, "customer", body, { note: notes || null });
+    const mid = await addMessage(q, conversation, "customer", written, { note: notes || null });
     if (mid != null) {
-      await q.query(`UPDATE messages SET full_body = $2, html_safe = $3, cc = $4, email_message_id = $5 WHERE id = $1`, [mid, full === body ? null : redact(full).text, htmlSafe ? redact(htmlSafe).text : null, cc.length ? cc : null, ownId]);
+      await q.query(`UPDATE messages SET full_body = $2, html_safe = $3, cc = $4, email_message_id = $5 WHERE id = $1`, [mid, full === written ? null : redact(full).text, htmlSafe ? redact(htmlSafe).text : null, cc.length ? cc : null, ownId]);
       if (ownId) await q.query(`INSERT INTO email_ids (account_id, conversation_id, message_id, direction) VALUES ($1,$2,$3,'in') ON CONFLICT DO NOTHING`, [account.id, conversation.id, ownId]);
       for (const f of files) await q.query(`INSERT INTO attachments (account_id, conversation_id, message_id, filename, mime, size, content) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [account.id, conversation.id, mid, f.filename, f.mime, f.bytes.length, f.bytes]);
     }
@@ -332,6 +337,9 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
   if (!account) return { claimed: false };
   const from = plugin.addressKind === "phone" ? phoneKey(msg.from) : msg.from.trim().toLowerCase().slice(0, 200);
   if (!from || !msg.body.trim()) return { claimed: false };
+  // Taken out here, once, as in takeChatMessage.
+  const written = msg.body;
+  msg = { ...msg, body: redact(written).text };
   const keyword = isStopWord(msg.body), wantsIn = !keyword && isStartWord(msg.body);
   const reading: Reading | null = keyword || wantsIn ? null : await readMessage(account.id, msg.body);
   const wantsOut = keyword || (reading?.read === true && reading.stop);
@@ -346,7 +354,7 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
     const rating = conversation.csat_asked_at && conversation.csat == null ? ratingIn(msg.body) : null;
     const dropped = (msg.media?.length ?? 0) - media.length;
     const notes = [rating ? "A satisfaction rating. The ticket stays solved." : null, dropped > 0 ? `${dropped} attachment${dropped === 1 ? " was" : "s were"} not kept (only pictures from the carrier are linked).` : null].filter(Boolean).join(" ");
-    const mid = await addMessage(q, conversation, "customer", msg.body.slice(0, 4000), { note: notes || null });
+    const mid = await addMessage(q, conversation, "customer", written.slice(0, 4000), { note: notes || null });
     if (mid != null && media.length) await q.query(`UPDATE messages SET media = $2 WHERE id = $1`, [mid, JSON.stringify(media)]);
     if (rating) { await recordRating(q, account.id, conversation.id, rating); return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: true, backIn: false, stopMessageId: null }; }
     await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel, ...(media.length ? { pictures: media.length } : {}) });
@@ -546,14 +554,14 @@ ${said ? `<p role="alert" style="color:#b42318">${esc(said)}</p>` : ""}
       if (!account) return res.status(404).json({ error: "This form is not set up." });
       // The trap: answer as if it worked, keep nothing.
       if (clean(req.body?.[TRAP_FIELD], 10)) return res.json({ ok: true });
-      const name = clean(req.body?.name, 120), email = clean(req.body?.email, 320).toLowerCase(), message = clean(req.body?.message, 4000);
+      const name = clean(req.body?.name, 120), email = clean(req.body?.email, 320).toLowerCase(), written = clean(req.body?.message, 4000), message = redact(written).text;
       if (!EMAIL_RE.test(email) || !message) return res.status(400).json({ error: "Please give an email address and a message." });
       if (!limiters.enquiry.allow(ipOf(req), account.id)) return res.status(429).json({ error: "Too many enquiries just now. Please try again later." });
       const filed = await withAccount(account.id, async (q) => {
         const { conversation, started } = await conversationFor(q, account.id, "email", senderKey(email));
         if (!conversation.subject) await q.query(`UPDATE conversations SET subject = $2 WHERE id = $1`, [conversation.id, "Website enquiry"]);
         await noteContact(q, account.id, conversation.id, { name, email });
-        const mid = await addMessage(q, conversation, "customer", message, { note: "From the website enquiry form." });
+        const mid = await addMessage(q, conversation, "customer", written, { note: "From the website enquiry form." });
         await auditIn(q, account.id, { kind: "customer" }, "message_in", conversation.id, { channel: "email", via: "enquiry form" });
         if (!conversation.junk) await raiseAlert(q, account.id, started ? "new_conversation" : "new_message", `Website enquiry from ${name || email}: ${message.slice(0, 120)}`, conversation.id);
         return { id: conversation.id as number, mid };

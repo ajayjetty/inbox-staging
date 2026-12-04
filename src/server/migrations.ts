@@ -16,7 +16,8 @@ import { createHash } from "node:crypto";
 import { SCHEMA_SQL } from "./schema";
 
 export type Raw = { query<T = Record<string, any>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>; exec(sql: string): Promise<unknown> };
-export type Migration = { version: number; name: string; up(db: Raw, notes: string[]): Promise<void> };
+/** `data` is the part of a step that changes existing rows. It is run again after restoring a backup made before that step. */
+export type Migration = { version: number; name: string; up(db: Raw, notes: string[]): Promise<void>; data?(db: Pick<Raw, "query">, notes: string[]): Promise<void> };
 
 /** Split SQL into statements and a column list into columns: on the separator, outside brackets and quotes. */
 function splitTop(text: string, sep: string): string[] {
@@ -126,6 +127,9 @@ async function jobsAndApiDrafts(db: Raw, notes: string[]): Promise<void> {
     ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_made_by_check;
     ALTER TABLE drafts ADD CONSTRAINT drafts_made_by_check CHECK (made_by IN ('model','person','system','api'));
   `);
+  await apiDraftsData(db, notes);
+}
+async function apiDraftsData(db: Pick<Raw, "query">, notes: string[]): Promise<void> {
   // Drafts left through the API before this step were stored as 'system', the mark of the satisfaction question,
   // and were treated as one when sent. The audit trail says which they were.
   const fixed = (await db.query(`UPDATE drafts d SET made_by = 'api' WHERE d.made_by = 'system'
@@ -224,18 +228,19 @@ async function liftedMarks(db: Raw): Promise<void> {
   await db.exec(`ALTER TABLE suppressions ADD COLUMN lifted_at timestamptz`);
 }
 
-/**
- * Step 12: alerts about the resolve target, kept apart from those about the first reply. A ticket that already had an
- * alert counts as alerted for both, so an upgrade does not raise a pile of old ones.
- */
+/** Step 12: alerts about the resolve target, kept apart from those about the first reply. */
 async function resolveAlerts(db: Raw): Promise<void> {
-  await db.exec(`ALTER TABLE conversations ADD COLUMN warned_resolve boolean NOT NULL DEFAULT false, ADD COLUMN missed_resolve boolean NOT NULL DEFAULT false;
-    UPDATE conversations SET warned_resolve = warned_for IS NOT NULL, missed_resolve = missed_for IS NOT NULL WHERE warned_for IS NOT NULL OR missed_for IS NOT NULL;`);
+  await db.exec(`ALTER TABLE conversations ADD COLUMN warned_resolve boolean NOT NULL DEFAULT false, ADD COLUMN missed_resolve boolean NOT NULL DEFAULT false;`);
+  await resolveAlertsData(db);
+}
+/** A ticket that already had an alert counts as alerted for both targets, so an upgrade does not raise a pile of old ones. */
+async function resolveAlertsData(db: Pick<Raw, "query">): Promise<void> {
+  await db.query(`UPDATE conversations SET warned_resolve = warned_for IS NOT NULL, missed_resolve = missed_for IS NOT NULL WHERE warned_for IS NOT NULL OR missed_for IS NOT NULL`);
 }
 
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
-  { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
+  { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts, data: apiDraftsData },
   { version: 3, name: "the customer's language on a conversation; the checked text behind a translated draft", up: languageColumns },
   { version: 4, name: "indexes for looking things up by conversation, found wanting by the first load test", up: lookupIndexes },
   { version: 5, name: "an end date on API keys", up: keyExpiry },
@@ -245,7 +250,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 9, name: "the request behind each audit row, and the time each model call took", up: traceColumns },
   { version: 10, name: "which earlier question a knowledge gap repeats", up: gapGroups },
   { version: 11, name: "an erased person who asks to be contacted again can be", up: liftedMarks },
-  { version: 12, name: "alerts about the resolve target, apart from those about the first reply", up: resolveAlerts },
+  { version: 12, name: "alerts about the resolve target, apart from those about the first reply", up: resolveAlerts, data: resolveAlertsData },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 

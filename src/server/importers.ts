@@ -169,7 +169,7 @@ export async function importHistory(staff: Staff, source: ImportSource, parsed: 
       const channel = t.customer.email || !t.customer.phone ? "email" : "text";
       const last = t.messages[t.messages.length - 1].at, done = t.status === "solved" || t.status === "closed";
       const c = (await q.query<{ id: number }>(`INSERT INTO conversations (account_id, channel, visitor_key, subject, status, created_at, last_message_at, solved_at, seen_at, imported_from)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9) RETURNING id`, [staff.accountId, channel, `imp_${crypto.createHash("sha256").update(`${source}:${t.externalId}`).digest("base64url").slice(0, 40)}`, t.subject?.slice(0, 200) ?? null, t.status, t.createdAt, last, done ? last : null, source])).rows[0];
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now(),$9) RETURNING id`, [staff.accountId, channel, `imp_${crypto.createHash("sha256").update(`${source}:${t.externalId}`).digest("base64url").slice(0, 40)}`, t.subject ? redact(t.subject).text.slice(0, 200) : null, t.status, t.createdAt, last, done ? last : null, source])).rows[0];
       await q.query(`UPDATE inbound_seen SET conversation_id = $2 WHERE id = $1`, [first.id, c.id]);
       if (t.customer.email || t.customer.phone) await noteContact(q, staff.accountId, c.id, t.customer);
       else if (t.customer.name) await q.query(`UPDATE conversations SET visitor_name = $2 WHERE id = $1`, [c.id, String(t.customer.name).slice(0, 255)]);

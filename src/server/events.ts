@@ -9,6 +9,7 @@ import { signedRequest } from "./connector";
 import { ENV } from "./env";
 import { assertPublicUrl } from "./imports";
 import { publicFetch } from "./publicFetch";
+import { redact } from "./privacy";
 import { decrypt, encrypt } from "./secrets";
 import type { Staff } from "./auth";
 
@@ -19,7 +20,8 @@ export async function emit(accountId: number, event: EventName, data: Record<str
   const hooks = (await withAccount(accountId, (q) => q.query<{ id: number; url: string; secret_enc: string }>(`SELECT id, url, secret_enc FROM webhooks WHERE active AND $1 = ANY(events)`, [event]))).rows;
   let ok = 0;
   for (const h of hooks) {
-    const body = JSON.stringify({ event, at: new Date().toISOString(), data });
+    // Card and ID numbers never leave by a webhook, wherever in the data they are.
+    const body = JSON.stringify({ event, at: new Date().toISOString(), data }, (_k, v) => (typeof v === "string" ? redact(v).text : v));
     let status: number | null = null, error: string | null = null;
     try {
       const url = await assertPublicUrl(h.url, { allowPrivateForTests: ENV.allowPrivateTargetsForTests });
@@ -37,6 +39,13 @@ export function emitLater(accountId: number, event: EventName, data: Record<stri
 }
 
 export async function saveWebhook(staff: Staff, input: Record<string, unknown>): Promise<{ ok: boolean; why?: string; id?: number }> {
+  // With an id, an existing webhook is switched on or off. Its address and secret stay as they were.
+  if (input.id != null) return withAccount(staff.accountId, async (q) => {
+    const id = Number(input.id), active = input.active !== false;
+    if (!(await q.query(`UPDATE webhooks SET active = $2 WHERE id = $1 RETURNING id`, [id, active])).rows.length) return { ok: false, why: "There is no such webhook." };
+    await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "webhook_saved", null, { webhookId: id, active });
+    return { ok: true, id };
+  });
   try { await assertPublicUrl(String(input.url ?? ""), { allowPrivateForTests: ENV.allowPrivateTargetsForTests }); } catch (e) { return { ok: false, why: (e as Error).message }; }
   const events = (Array.isArray(input.events) ? input.events : []).map(String).filter((e) => (EVENTS as readonly string[]).includes(e));
   if (!events.length) return { ok: false, why: `Pick at least one of: ${EVENTS.join(", ")}.` };

@@ -6,6 +6,7 @@
 import { withAccount, sys, type Row } from "./db";
 import { auditIn } from "./audit";
 import { whoOf } from "./conversations";
+import { redact } from "./privacy";
 import type { Staff } from "./auth";
 
 export const STATUSES = ["open", "waiting_us", "waiting_customer", "solved", "closed"] as const;
@@ -93,7 +94,7 @@ export async function tag(staff: Staff, conversationId: number, raw: unknown, ad
 
 /** An internal note. Seen by the team only. It is not a message and not a draft, so nothing can send it. */
 export async function addNote(staff: Staff, conversationId: number, body: string): Promise<{ ok: boolean; why?: string; id?: number }> {
-  const text = String(body ?? "").trim().slice(0, 5000);
+  const text = redact(String(body ?? "").trim().slice(0, 5000)).text;
   if (!text) return { ok: false, why: "The note is empty." };
   return withAccount(staff.accountId, async (q) => {
     if (!(await q.query(`SELECT 1 FROM conversations WHERE id = $1`, [conversationId])).rows.length) return { ok: false, why: "There is no such conversation." };

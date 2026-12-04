@@ -896,7 +896,8 @@ async function loadSetup() {
       el("tbody", {}, limitRows.map((r) => el("tr", {}, el("td", { text: `${r.a.label}${r.a.changes ? "" : " (changes nothing)"}` }), el("td", {}, r.amt), el("td", {}, r.day),
         el("td", {}, el("button", { text: T("Save limit"), onclick: async () => { const out = await api("/api/desk/action-limits", { action: r.a.name, maxAmount: r.amt.value, maxPerDay: r.day.value }); if (!out.ok) say(out.why); } })))))),
     el("p", { class: "muted small", text: `Tell your own system when things happen (${hooks.events.join(", ")}):` }),
-    hooks.webhooks.map((w) => el("div", { class: "small", text: `${w.url}: ${w.events.join(", ")}${w.recent && w.recent[0] ? `. Last call ${w.recent[0].ok ? "worked" : `failed (${w.recent[0].error})`}` : ""}` })),
+    hooks.webhooks.map((w) => el("div", { class: "row small" }, el("span", { text: `${w.url}: ${w.events.join(", ")}${w.recent && w.recent[0] ? `. Last call ${w.recent[0].ok ? "worked" : `failed (${w.recent[0].error})`}` : ""}${w.active ? "" : " (off)"}` }),
+      el("button", { text: w.active ? "Switch off" : "Switch on", "aria-label": `${w.active ? "Switch off" : "Switch on"} the webhook to ${w.url}`, onclick: async () => { const out = await api("/api/desk/webhooks", { id: w.id, active: !w.active }); if (!out.ok) return say(out.why); await loadSetup(); } }))),
     el("div", { class: "row" }, hUrl, hSecret, el("button", { text: T("Add webhook"), onclick: async () => { const out = await api("/api/desk/webhooks", { url: hUrl.value, secret: hSecret.value, events: hooks.events }); if (!out.ok) return say(out.why); await loadSetup(); } })));
   const defs = (await api("/api/desk/fields")).fields;
   const fKey = el("input", { placeholder: T("key, for example plan"), "aria-label": T("Field key") }), fLabel = el("input", { placeholder: T("Label"), "aria-label": T("Field label") });
