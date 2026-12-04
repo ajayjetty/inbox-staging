@@ -23,6 +23,7 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: a request to stop that came through the public API was not recorded as an opt-out.
 - Fixed: a person who had been switched off was still given tickets.
 - Fixed: a routing rule with a channel or email domain the desk did not recognise was saved without it, and so matched every ticket.
+- Fixed: after an alert about a ticket's first-reply target, staff were never told about its resolve target.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 

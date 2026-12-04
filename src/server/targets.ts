@@ -29,7 +29,7 @@ export function targetsOf(s: DeskSettings, f: Facts, now: Date): { firstReply: T
 }
 
 const FACTS_SQL = `
-  SELECT c.id, c.status, c.priority, c.created_at, c.solved_at, c.warned_for, c.missed_for, c.escalated_for, c.visitor_name, c.visitor_email, c.visitor_phone,
+  SELECT c.id, c.status, c.priority, c.created_at, c.solved_at, c.warned_for, c.missed_for, c.warned_resolve, c.missed_resolve, c.escalated_for, c.visitor_name, c.visitor_email, c.visitor_phone,
     (SELECT min(m.created_at) FROM messages m WHERE m.conversation_id = c.id AND m.sender = 'customer') AS first_in,
     (SELECT min(m.created_at) FROM messages m WHERE m.conversation_id = c.id AND m.sender = 'person') AS first_reply,
     (SELECT max(m.id) FROM messages m WHERE m.conversation_id = c.id AND m.sender = 'customer') AS last_in_id,
@@ -57,7 +57,7 @@ export async function targetsForMany(accountId: number, ids: number[], now: Date
 
 export type TimerResult = { warned: number[]; missed: number[]; escalated: number[] };
 
-/** One pass over an account's active tickets. Each warning, miss and escalation happens once per ticket and customer message. */
+/** One pass over an account's active tickets. Each target warns once and is missed once per ticket; an escalation happens once per customer message. */
 export async function runTimers(accountId: number, now: Date): Promise<TimerResult> {
   const result: TimerResult = { warned: [], missed: [], escalated: [] };
   await withAccount(accountId, async (q) => {
@@ -67,18 +67,22 @@ export async function runTimers(accountId: number, now: Date): Promise<TimerResu
     for (const r of rows) {
       const who = r.visitor_name || r.visitor_email || r.visitor_phone || "a visitor";
       const t = targetsOf(s, factsOf(r), now);
-      const worst: TargetState | null = [t.firstReply?.state, t.resolve?.state].includes("missed") ? "missed" : [t.firstReply?.state, t.resolve?.state].includes("warning") ? "warning" : null;
-      const which = (st: TargetState) => (t.firstReply?.state === st ? "first reply" : "resolve");
-      if (worst === "missed" && r.missed_for !== r.id) {
-        await q.query(`UPDATE conversations SET missed_for = id, warned_for = id WHERE id = $1`, [r.id]);
-        await q.query(`INSERT INTO alerts (account_id, kind, body, conversation_id) VALUES ($1,'target_missed',$2,$3)`, [accountId, `The ${which("missed")} target was missed for ${who}.`, r.id]);
-        await auditIn(q, accountId, { kind: "system" }, "target_missed", r.id, { target: which("missed") });
-        result.missed.push(r.id);
-      } else if (worst === "warning" && r.warned_for !== r.id) {
-        await q.query(`UPDATE conversations SET warned_for = id WHERE id = $1`, [r.id]);
-        await q.query(`INSERT INTO alerts (account_id, kind, body, conversation_id) VALUES ($1,'target_warning',$2,$3)`, [accountId, `The ${which("warning")} target for ${who} is close.`, r.id]);
-        await auditIn(q, accountId, { kind: "system" }, "target_warning", r.id, { target: which("warning") });
-        result.warned.push(r.id);
+      // Each target is told about on its own: a late first reply says nothing about a ticket that is also late to be solved.
+      for (const [name, state, warned, missed, sets] of [
+        ["first reply", t.firstReply?.state, r.warned_for != null, r.missed_for != null, ["warned_for = id", "missed_for = id"]],
+        ["resolve", t.resolve?.state, r.warned_resolve, r.missed_resolve, ["warned_resolve = true", "missed_resolve = true"]],
+      ] as Array<[string, TargetState | undefined, boolean, boolean, [string, string]]>) {
+        if (state === "missed" && !missed) {
+          await q.query(`UPDATE conversations SET ${sets.join(", ")} WHERE id = $1`, [r.id]);
+          await q.query(`INSERT INTO alerts (account_id, kind, body, conversation_id) VALUES ($1,'target_missed',$2,$3)`, [accountId, `The ${name} target was missed for ${who}.`, r.id]);
+          await auditIn(q, accountId, { kind: "system" }, "target_missed", r.id, { target: name });
+          result.missed.push(r.id);
+        } else if (state === "warning" && !warned) {
+          await q.query(`UPDATE conversations SET ${sets[0]} WHERE id = $1`, [r.id]);
+          await q.query(`INSERT INTO alerts (account_id, kind, body, conversation_id) VALUES ($1,'target_warning',$2,$3)`, [accountId, `The ${name} target for ${who} is close.`, r.id]);
+          await auditIn(q, accountId, { kind: "system" }, "target_warning", r.id, { target: name });
+          result.warned.push(r.id);
+        }
       }
       // Escalation: the customer's last message has had no reply from a person for too long.
       const unanswered = r.last_in_id != null && (r.last_reply_id == null || r.last_reply_id < r.last_in_id);

@@ -120,7 +120,7 @@ describe("importing history sends nothing and starts nothing", () => {
     await t.call(t.cookieA, "/api/desk/settings", { firstReplyMinutes: 30, resolveMinutes: 600, escalateAfterMinutes: 60 });
     const { runTimers } = await import("../src/server/targets");
     const alertsBefore = (await t.rowsA(`SELECT 1 FROM alerts`)).length;
-    const open = await t.rowsA<any>(`SELECT id, warned_for, missed_for, escalated_for FROM conversations WHERE imported_from IS NOT NULL AND status = 'open'`);
+    const open = await t.rowsA<any>(`SELECT id, warned_for, missed_for, warned_resolve, missed_resolve, escalated_for FROM conversations WHERE imported_from IS NOT NULL AND status = 'open'`);
     expect(open.length).toBe(3);
     for (const c of open) { const last = (await t.rowsA<{ id: number }>(`SELECT max(id) AS id FROM messages WHERE conversation_id = $1 AND sender = 'customer'`, [c.id]))[0].id; expect([c.warned_for, c.missed_for, c.escalated_for]).toEqual([c.id, c.id, last]); }
     // Run the timers a year on: every target on an imported open ticket is long past, and still nothing fires for them.

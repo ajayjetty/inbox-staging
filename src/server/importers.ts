@@ -181,7 +181,7 @@ export async function importHistory(staff: Staff, source: ImportSource, parsed: 
       }
       // An imported open ticket does not set off the reply-time warnings for time that passed in the old desk.
       // (The timers mark a warned or missed ticket with its own id, and an escalated one with the customer message it was for.)
-      await q.query(`UPDATE conversations SET warned_for = id, missed_for = id, escalated_for = $2 WHERE id = $1`, [c.id, lastCustomerId]);
+      await q.query(`UPDATE conversations SET warned_for = id, missed_for = id, warned_resolve = true, missed_resolve = true, escalated_for = $2 WHERE id = $1`, [c.id, lastCustomerId]);
       for (const tag of t.tags) await q.query(`INSERT INTO conversation_tags (account_id, conversation_id, tag) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [staff.accountId, c.id, tag]);
       out.tickets++;
     }

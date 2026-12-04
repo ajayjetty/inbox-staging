@@ -66,6 +66,32 @@ describe("reply-time and resolve-time targets (task 65)", () => {
     expect(calls).toEqual([]);
   });
 
+  it("a late first reply does not hide a late resolve: staff are told about each target once", async () => {
+    const id = await ticketAt("sla-both@example.com", "2027-01-13T09:00:00Z", "2027-01-13T12:00:00Z");
+    for (const now of ["2027-01-13T12:30:00Z", "2027-01-13T15:30:00Z", "2027-01-13T17:30:00Z", "2027-01-14T10:00:00Z", "2027-01-14T11:00:00Z"]) await timers(now);
+    expect((await t.rowsA(`SELECT body FROM alerts WHERE conversation_id = $1 AND kind LIKE 'target_%' ORDER BY id`, [id])).map((a) => a.body)).toEqual([
+      "The first reply target was missed for sla-both@example.com.", "The resolve target for sla-both@example.com is close.", "The resolve target was missed for sla-both@example.com."]);
+  });
+
+  it("a merged or snoozed ticket is left alone until it wakes, and one account's trouble does not stop another's alerts", async () => {
+    const merged = await ticketAt("sla-merged@example.com", "2027-01-13T09:00:00Z"), snoozed = await ticketAt("sla-snoozed@example.com", "2027-01-13T09:00:00Z");
+    await t.rowsA(`UPDATE conversations SET merged_into = $2 WHERE id = $1`, [merged, snoozed]);
+    await t.rowsA(`UPDATE conversations SET snoozed_until = '2027-01-14T12:00:00Z' WHERE id = $1`, [snoozed]);
+    const early = await timers("2027-01-14T11:00:00Z");
+    expect([early.missed.includes(merged), early.missed.includes(snoozed)]).toEqual([false, false]);
+    expect((await timers("2027-01-14T12:01:00Z")).missed).toContain(snoozed);
+    const { runAllTimers } = await import("../src/server/targets");
+    await t.call(t.cookieB, "/api/desk/settings", { timezone: "UTC", firstReplyMinutes: 1 });
+    await t.rowsB(`INSERT INTO conversations (account_id, channel, visitor_key, created_at) VALUES ($1, 'email', 'b-late@example.com', '2027-01-13T09:00:00Z')`, [t.accountB]);
+    // The first account's alerts cannot be written at all.
+    await ticketAt("sla-trouble@example.com", "2027-01-13T09:00:00Z");
+    const { sys } = await import("../src/server/db");
+    await sys((q) => q.query(`CREATE FUNCTION trouble() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'made-up trouble'; END $f$`));
+    await sys((q) => q.query(`CREATE TRIGGER trouble BEFORE INSERT ON alerts FOR EACH ROW WHEN (NEW.account_id = ${t.accountA}) EXECUTE FUNCTION trouble()`));
+    try { await runAllTimers(new Date("2027-01-14T12:30:00Z")); } finally { await sys((q) => q.query(`DROP TRIGGER trouble ON alerts`)); }
+    expect((await t.rowsB(`SELECT 1 FROM alerts WHERE kind = 'target_missed'`)).length).toBe(1);
+  });
+
   it("solved, junk and snoozed tickets are left alone, the list carries each ticket's targets, and no target set means none shown", async () => {
     const solved = await ticketAt("sla5@example.com", "2027-01-14T09:00:00Z");
     const junk = await ticketAt("sla6@example.com", "2027-01-14T09:00:00Z");

@@ -182,7 +182,7 @@
  {
   "file": "migrations.ts",
   "class": "format",
-  "hits": 25,
+  "hits": 26,
   "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
  },
  {

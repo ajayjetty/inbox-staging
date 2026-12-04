@@ -224,6 +224,15 @@ async function liftedMarks(db: Raw): Promise<void> {
   await db.exec(`ALTER TABLE suppressions ADD COLUMN lifted_at timestamptz`);
 }
 
+/**
+ * Step 12: alerts about the resolve target, kept apart from those about the first reply. A ticket that already had an
+ * alert counts as alerted for both, so an upgrade does not raise a pile of old ones.
+ */
+async function resolveAlerts(db: Raw): Promise<void> {
+  await db.exec(`ALTER TABLE conversations ADD COLUMN warned_resolve boolean NOT NULL DEFAULT false, ADD COLUMN missed_resolve boolean NOT NULL DEFAULT false;
+    UPDATE conversations SET warned_resolve = warned_for IS NOT NULL, missed_resolve = missed_for IS NOT NULL WHERE warned_for IS NOT NULL OR missed_for IS NOT NULL;`);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
@@ -236,6 +245,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 9, name: "the request behind each audit row, and the time each model call took", up: traceColumns },
   { version: 10, name: "which earlier question a knowledge gap repeats", up: gapGroups },
   { version: 11, name: "an erased person who asks to be contacted again can be", up: liftedMarks },
+  { version: 12, name: "alerts about the resolve target, apart from those about the first reply", up: resolveAlerts },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 
