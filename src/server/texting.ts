@@ -40,9 +40,12 @@ export const isStartWord = (body: string): boolean => /^\s*(start|unstop|subscri
 export async function optBackIn(q: Q, accountId: number, phone: string, words: string, conversationId: number | null, channel = "text"): Promise<boolean> {
   const line = phoneKey(phone);
   const was = (await q.query(`UPDATE customers SET opt_out_text = false WHERE phone = $1 AND opt_out_text RETURNING id`, [line])).rows.length > 0;
+  // Someone erased after opting out left a mark behind. Asking again lifts that too.
+  const { liftSuppression } = await import("./privacy");
+  const marked = await liftSuppression(q, accountId, "text", line);
   await recordConsent(q, accountId, channel, line, "They texted a word that asks to be texted again", words, "customer");
-  if (was) await auditIn(q, accountId, { kind: "customer" }, "opted_back_in", conversationId, { channel });
-  return was;
+  if (was || marked) await auditIn(q, accountId, { kind: "customer" }, "opted_back_in", conversationId, { channel });
+  return was || marked;
 }
 
 /** Everyone who has asked not to be contacted, on any channel, for the opt-out view. */

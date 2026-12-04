@@ -30,12 +30,12 @@ import { consentByWriting, isStartWord, optBackIn, recordConsent, revokeConsent 
 import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, type Media, type ProviderRequest, type StatusUpdate } from "./channels";
 import { readToken } from "./secrets";
 import { emitLater } from "./events";
-import { redact } from "./privacy";
+import { liftSuppression, redact } from "./privacy";
 import { CHAT_TEXT, chatLang } from "./chatText";
 import { checkIdentityToken, type Identity } from "./chatIdentity";
 import { inLanguage } from "./language";
 import { confirms } from "./analytics";
-import { proposeFromMessage } from "./actions";
+import { proposeLookup } from "./actions";
 import { recordGap } from "./reviews";
 import { LIMITS, makeLimiter } from "./rateLimit";
 
@@ -267,7 +267,7 @@ export async function takeEmailFor(account: Account, mail: InboundEmail): Promis
   if (filed.rated) return { status: 200, conversationId: filed.conversationId, drafted: false, why: "a satisfaction rating", ...extra };
   // The acknowledgement goes only for a new ticket, and only if a person has approved its exact words (a standing yes).
   if (reading) await applyReading(account.id, filed.conversationId, reading);
-  afterMessage(account.id, filed.conversationId, "email", !!filed.started, `${mail.subject ?? ""} ${body}`, from);
+  afterMessage(account.id, filed.conversationId, "email", !!filed.started, `${mail.subject ?? ""} ${body}`, from, reading);
   if (filed.started) await sendAcknowledgement(account, filed.conversationId).catch((e) => console.error("[ack]", (e as Error)?.message));
   await suggestFor(account, filed.conversationId, `${mail.subject ?? ""} ${body}`, reading ?? undefined).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId, reading ?? undefined);
@@ -287,10 +287,10 @@ export async function takeEmail(mail: InboundEmail): Promise<Awaited<ReturnType<
 export { textSignature, textSignatureOk } from "./channels";
 
 /** After a customer message is filed: tell the account's webhooks, and propose an order lookup if they named an order. Neither sends anything to the customer. */
-function afterMessage(accountId: number, conversationId: number, channel: string, started: boolean, text: string, from: string): void {
+function afterMessage(accountId: number, conversationId: number, channel: string, started: boolean, text: string, from: string, reading: Reading | null): void {
   if (started) emitLater(accountId, "ticket.created", { ticket: conversationId, channel, from });
   emitLater(accountId, "message.received", { ticket: conversationId, channel, from, body: text.slice(0, 4000) });
-  void proposeFromMessage(accountId, conversationId, text).catch((e) => console.error("[propose]", (e as Error)?.message));
+  void proposeLookup(accountId, conversationId, reading?.read ? reading.order : null).catch((e) => console.error("[propose]", (e as Error)?.message));
 }
 
 /** Which account owns an address on a channel. The text line lives on the account; other channels have their own lines. */
@@ -353,7 +353,7 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
     if (wantsIn) {
       // The customer asks to be contacted again. Only they can lift their own opt-out.
       if (plugin.addressKind === "phone") await optBackIn(q, account.id, from, msg.body, conversation.id, channel);
-      else { await q.query(`DELETE FROM channel_optouts WHERE channel = $1 AND address = $2`, [channel, from]); await recordConsent(q, account.id, channel, from, "They sent a word that asks to be contacted again", msg.body, "customer"); }
+      else { await q.query(`DELETE FROM channel_optouts WHERE channel = $1 AND address = $2`, [channel, from]); await liftSuppression(q, account.id, channel, from); await recordConsent(q, account.id, channel, from, "They sent a word that asks to be contacted again", msg.body, "customer"); }
       await addMessage(q, conversation, "system", `This person asked to be contacted again. Replies on ${plugin.label} can be sent.`);
       return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: false, backIn: true, stopMessageId: null };
     }
@@ -380,7 +380,7 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
   }
   if (filed.junk || filed.rated) return { claimed: true, conversationId: filed.conversationId, drafted: false };
   if (reading) await applyReading(account.id, filed.conversationId, reading);
-  afterMessage(account.id, filed.conversationId, channel, false, msg.body, from);
+  afterMessage(account.id, filed.conversationId, channel, false, msg.body, from, reading);
   await suggestFor(account, filed.conversationId, msg.body, reading ?? undefined).catch((e) => console.error("[suggest]", (e as Error)?.message));
   const draftId = await makeDraft(account, filed.conversationId, reading ?? undefined);
   return { claimed: true, conversationId: filed.conversationId, drafted: draftId != null };

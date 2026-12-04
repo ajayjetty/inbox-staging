@@ -1,6 +1,6 @@
 # STATUS
 
-## Pick up here (2026-12-03, account switch)
+## Pick up here (2026-12-04)
 
 **Repo:** private `ajayjetty/inbox-staging`. Folder: `~/Desktop/Claude Projects/Inbox`. Nothing is public.
 
@@ -18,7 +18,7 @@
 
 **Open for the owner:** the V1 owner list below; merging `fix-f24`; the A4 rulings ("never say", search above 8,000 characters); the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** the Opus run is traced (see "Paid broad run of 2026-12-04"); the Haiku and Sonnet results are still to come. Then V3 break-the-code batches (sending and opt-outs first) and the V3 word-matching list.
+**Next:** (1) email replies typed below a quoted message: `trimQuoted` may hide them from the model (read in the code, not reproduced); (2) `analytics.ts` still finds a closing thank-you by a phrase list: store the model's reading in migration step 12 and backfill; (3) the next V3 break-the-code batches: actions and privacy. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -116,6 +116,20 @@ Fixed, with failing tests first on wording that is not in the eval: with a real 
 This carries out ruling R1 for search on `v2`, so the first A4 question below is answered for short bases; over 8,000 characters, words still choose what is left out.
 
 **A4 review.** Search (`knowledge.ts`): word stems choose which passages the model may see, and the score bar can hand a question to a person before the model is asked. That is a decision made by words: a question in other words or another language is refused even when an article answers it. It is safe (a person gets it) but breaks A4. Proposed fix: send the best passages below the bar to the model too, and let it say UNKNOWN. This costs more calls, so it needs a measured run. "Never say" (`rules.ts`): the operator's own phrases, checked literally in the AI's answer. It misses other wordings. Proposed: keep it as an exact filter and add a model check beside it. **Both need a ruling.**
+
+## Sending and opt-outs (on `v2`, 2026-12-04)
+
+Faults found by reading the code, each fixed. 1 to 4 were reproduced: their tests fail on the code at `bc9561c`. 5 showed up as a failing test on the new code.
+
+1. Someone who opted out and was then erased stayed blocked after texting START (migration step 11; the old mark is closed, not deleted).
+2. A reply could go twice if the customer wrote again while a try was unresolved.
+3. A reply that went just before the server stopped stayed "scheduled" forever.
+4. A mail server that refused the customer but took a copy was reported as sent.
+5. If the customer wrote again while a reply was going, the reply went but was missing from the thread, and the new question could be marked as answered.
+
+Also changed: the model reads which order a customer names; an address is marked as bounced only by the standard fields of a failure report.
+
+**Proof, on the laptop with free tests:** the full suite passed 638 tests, with 5 skipped. It ran before `tests/send-rules.test.ts` (8 tests) was added; that file passes on its own. 30 rules were broken on purpose: 16 turned a test red at once, and the 14 missed ones now do, through the new file. **Not proven:** no real-model run, carrier or mailbox; the order reading has only been tested with replayed replies.
 
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 

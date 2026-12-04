@@ -53,4 +53,10 @@ function asksForPerson(text: string): boolean {
   return /\b(human|real person|a person|an agent|someone (real|on your team)|representative|speak (to|with) (someone|somebody|a manager)|talk (to|with) (someone|somebody|a manager))\b/i.test(text);
 }
 
-export const standInReading = (text: string, topics: string[], subjects: string[] = [], subject = ""): Reading => ({ read: true, by: "stand-in", stop: isOptOutRequest(text), wantsPerson: asksForPerson(text), upset: isUpset(text), thanks: confirms(text), language: detectLanguage(text), topics: phrasesIn(text, topics), about: phrasesIn(`${subject} ${text}`, subjects) });
+/** An order number in a customer's words: "order 5512", "order #A-1042", "order no. 77120". */
+export function orderNumberIn(text: string): string | null {
+  const m = /\border(?:\s+(?:number|no\.?|ref(?:erence)?))?\s*[:#]?\s*([A-Z]{0,4}-?\d{3,12})\b/i.exec(String(text ?? ""));
+  return m ? m[1].toUpperCase() : null;
+}
+
+export const standInReading = (text: string, topics: string[], subjects: string[] = [], subject = ""): Reading => ({ read: true, by: "stand-in", stop: isOptOutRequest(text), wantsPerson: asksForPerson(text), upset: isUpset(text), thanks: confirms(text), language: detectLanguage(text), topics: phrasesIn(text, topics), about: phrasesIn(`${subject} ${text}`, subjects), order: orderNumberIn(`${subject} ${text}`) });

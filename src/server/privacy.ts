@@ -53,15 +53,19 @@ const addressHash = (accountId: number, channel: string, address: string): strin
  */
 export async function suppress(q: Q, accountId: number, channel: string, address: string): Promise<void> {
   const key = suppressKey(channel, address);
-  if (key) await q.query(`INSERT INTO suppressions (account_id, channel, address_hash) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [accountId, channel, addressHash(accountId, channel, key)]);
+  if (key) await q.query(`INSERT INTO suppressions (account_id, channel, address_hash) VALUES ($1,$2,$3) ON CONFLICT (account_id, channel, address_hash) DO UPDATE SET lifted_at = NULL`, [accountId, channel, addressHash(accountId, channel, key)]);
+}
+/** The person themselves asked to be contacted again. The mark stays on file, closed. */
+export async function liftSuppression(q: Q, accountId: number, channel: string, address: string): Promise<boolean> {
+  return (await q.query(`UPDATE suppressions SET lifted_at = now() WHERE channel = $1 AND address_hash = $2 AND lifted_at IS NULL RETURNING id`, [channel, addressHash(accountId, channel, suppressKey(channel, address))])).rows.length > 0;
 }
 const suppressKey = (channel: string, address: string): string => (channel === "text" ? phoneKey(address) : String(address ?? "").trim().toLowerCase());
 /** For a plug-in channel: has this address a mark from an erased person who had asked to stop? */
 export async function isSuppressed(q: Q, accountId: number, channel: string, address: string): Promise<boolean> {
-  return (await q.query(`SELECT 1 FROM suppressions WHERE channel = $1 AND address_hash = $2`, [channel, addressHash(accountId, channel, suppressKey(channel, address))])).rows.length > 0;
+  return (await q.query(`SELECT 1 FROM suppressions WHERE channel = $1 AND address_hash = $2 AND lifted_at IS NULL`, [channel, addressHash(accountId, channel, suppressKey(channel, address))])).rows.length > 0;
 }
 export async function suppressed(q: Q, accountId: number): Promise<{ hasEmail(v: unknown): boolean; hasLine(v: unknown): boolean }> {
-  const rows = (await q.query<{ channel: string; address_hash: string }>(`SELECT channel, address_hash FROM suppressions`)).rows;
+  const rows = (await q.query<{ channel: string; address_hash: string }>(`SELECT channel, address_hash FROM suppressions WHERE lifted_at IS NULL`)).rows;
   const set = new Set(rows.map((r) => `${r.channel}:${r.address_hash}`));
   return { hasEmail: (v) => !!set.size && set.has(`email:${addressHash(accountId, "email", String(v ?? "").trim().toLowerCase())}`), hasLine: (v) => !!set.size && set.has(`text:${addressHash(accountId, "text", phoneKey(String(v ?? "")))}`) };
 }

@@ -47,7 +47,7 @@ function approvalRefused(a: SendApproval | null | undefined): string | null {
 export const ONE_AT_A_TIME = "Nothing was sent: a reply goes to one person at a time.";
 export const MAX_COPIES = 10;
 
-export type DoorResult = { sent: boolean; refused?: string; already?: boolean; notRead?: true; carrier?: string; id?: string; droppedCopies?: string[]; quietUntil?: string };
+export type DoorResult = { sent: boolean; refused?: string; already?: boolean; /** On record as sent before; `id` is the carrier's. */ went?: true; notRead?: true; carrier?: string; id?: string; droppedCopies?: string[]; quietUntil?: string };
 
 export type DoorOrder = {
   account: { id: number; name: string; text_line?: string | null };
@@ -192,7 +192,7 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
     if (claim.reason === "no-ledger") return refuse("Nothing was sent: it could not be checked whether this already went.");
     const told = skippedOutcome(claim, o.channel);
     await audit(accountId, actor, "send_skipped_duplicate", o.conversationId, { channel: o.channel, why: told.why });
-    return { sent: false, already: told.ok, refused: told.why };
+    return { sent: false, already: told.ok, refused: told.why, ...(claim.went ? { went: true as const, id: claim.providerId ?? undefined } : {}) };
   }
 
   // A reply typed into a web chat does not leave the machine: the visitor's page reads it from the conversation.
@@ -233,6 +233,7 @@ export async function sendToCustomer(o: DoorOrder): Promise<DoorResult> {
     return { sent: false, refused: `The carrier refused it: ${res.error ?? "no reason given"}.`, carrier: carrier.name };
   }
   await settleSend(accountId, claim.id, { sent: true, providerId: res.id });
+  for (const a of res.notCopied ?? []) { droppedCopies.push(lower(a)); cc = cc.filter((x) => x !== lower(a)); }
   // Remember our own mail's id, so the customer's reply finds this ticket and our mail coming back is seen as a loop.
   if (headers) await withAccount(accountId, (q) => q.query(`INSERT INTO email_ids (account_id, conversation_id, message_id, direction) VALUES ($1,$2,$3,'out') ON CONFLICT DO NOTHING`, [accountId, o.conversationId, headers!["Message-ID"]]));
   await audit(accountId, actor, "sent", o.conversationId, { channel: o.channel, carrier: carrier.name, draftId, id: res.id, ...(cc.length ? { cc } : {}), ...(droppedCopies.length ? { droppedCopies } : {}), ...(attachments ? { files: attachments.length } : {}), ...(o.approval.by === "standing" ? { standing: o.approval.what } : {}) });

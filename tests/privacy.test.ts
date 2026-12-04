@@ -242,6 +242,17 @@ describe("export and delete one person (tasks 146, 147)", () => {
     expect((await optedOut(t.accountB)).hasLine(PHONE)).toBe(false);
     expect(JSON.stringify(await t.rowsA(`SELECT * FROM suppressions`))).not.toContain("2025550172");
   });
+
+  it("if that person writes again they are still not written to, until they themselves ask to be", async () => {
+    await t.textIn({ From: PHONE, Body: "Do you ship parts?" });
+    const conv = (await t.rowsA<{ id: number }>(`SELECT id FROM conversations WHERE channel = 'text' AND visitor_key = $1`, [PHONE]))[0].id;
+    expect((await post(`/api/desk/conversations/${conv}/reply`, { body: "Yes, we do." })).refused).toMatch(/asked not to be contacted/);
+    await t.textIn({ From: PHONE, Body: "START" });
+    expect((await t.rowsA(`SELECT 1 FROM audit WHERE conversation_id = $1 AND action = 'opted_back_in'`, [conv])).length).toBe(1);
+    expect((await post(`/api/desk/conversations/${conv}/reply`, { body: "Yes, we do." })).sent).toBe(true);
+    // The mark is closed, not deleted.
+    expect((await t.rowsA(`SELECT lifted_at FROM suppressions WHERE channel = 'text'`)).map((r) => r.lifted_at !== null)).toEqual([true]);
+  });
 });
 
 describe("retention (task 145)", () => {
