@@ -44,13 +44,15 @@ export async function setStatus(staff: Staff, conversationId: number, to: string
 }
 
 /** The people on this account. Read before the wall, because the app role cannot read the sign-in table. */
-export async function teamOf(accountId: number): Promise<Array<{ id: number; name: string }>> {
-  return (await sys((q) => q.query<{ id: number; name: string }>(`SELECT id, name FROM users WHERE account_id = $1 ORDER BY id`, [accountId]))).rows;
+export async function teamOf(accountId: number): Promise<Array<{ id: number; name: string; active: boolean }>> {
+  return (await sys((q) => q.query<{ id: number; name: string; active: boolean }>(`SELECT id, name, active FROM users WHERE account_id = $1 ORDER BY id`, [accountId]))).rows;
 }
 
 export async function assign(staff: Staff, conversationId: number, userId: number | null): Promise<{ ok: boolean; why?: string }> {
   // Only a person on the same account can be given a ticket.
-  if (userId != null && !(await teamOf(staff.accountId)).some((u) => u.id === userId)) return { ok: false, why: "That person is not on this account." };
+  const who = userId == null ? null : (await teamOf(staff.accountId)).find((u) => u.id === userId);
+  if (userId != null && !who) return { ok: false, why: "That person is not on this account." };
+  if (who && !who.active) return { ok: false, why: `${who.name} has been switched off, so they cannot be given tickets.` };
   return withAccount(staff.accountId, async (q) => {
     const was = (await q.query<{ assigned_to: number | null }>(`SELECT assigned_to FROM conversations WHERE id = $1 FOR UPDATE`, [conversationId])).rows[0];
     if (!was) return { ok: false, why: "There is no such conversation." };

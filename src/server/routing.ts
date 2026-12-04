@@ -6,10 +6,11 @@
  */
 import { withAccount, type Q, type Row } from "./db";
 import { auditIn } from "./audit";
+import { channelNames } from "./channels";
 import { cleanTag, PRIORITIES, teamOf } from "./tickets";
 import type { Staff } from "./auth";
 
-export type Conditions = { channel?: "web" | "email" | "text"; words?: string[]; tag?: string; emailDomain?: string; nameContains?: string };
+export type Conditions = { channel?: string; words?: string[]; tag?: string; emailDomain?: string; nameContains?: string };
 type Actions = { teamId?: number; assignTo?: number; addTag?: string; priority?: string };
 const person = (s: Staff) => ({ kind: "person" as const, userId: s.userId });
 
@@ -41,7 +42,7 @@ export function whyMatches(c: Conditions, ticket: { channel: string; visitor_ema
 
 /** Pick who in a team gets the ticket, by the team's method. Null when the method is "none" or the team is empty. */
 export async function pickAssignee(q: Q, team: Row): Promise<number | null> {
-  const members = (await q.query<{ user_id: number }>(`SELECT user_id FROM team_members WHERE team_id = $1 ORDER BY user_id`, [team.id])).rows.map((r) => r.user_id);
+  const members = (await q.query<{ user_id: number }>(`SELECT user_id FROM team_members WHERE team_id = $1 AND person_is_active(user_id) ORDER BY user_id`, [team.id])).rows.map((r) => r.user_id);
   if (!members.length || team.assign_method === "none") return null;
   if (team.assign_method === "round_robin") {
     // The next member after the one who got the last ticket, going round.
@@ -92,8 +93,9 @@ export async function route(q: Q, accountId: number, conversationId: number, mes
       }
     }
     if (a.assignTo && t.assigned_to == null) {
-      await q.query(`UPDATE conversations SET assigned_to = $2 WHERE id = $1 AND assigned_to IS NULL`, [conversationId, a.assignTo]);
-      did.push(`gave it to person ${a.assignTo}`);
+      // Someone who has been switched off is not given work: the ticket stays with no one, where the team can see it.
+      const given = await q.query(`UPDATE conversations SET assigned_to = $2 WHERE id = $1 AND assigned_to IS NULL AND person_is_active($2) RETURNING id`, [conversationId, a.assignTo]);
+      if (given.rows.length) did.push(`gave it to person ${a.assignTo}`);
     }
     if (!did.length) continue;
     fired++;
@@ -149,10 +151,12 @@ export async function saveRule(staff: Staff, input: Record<string, any>): Promis
   const name = String(input.name ?? "").trim().slice(0, 120);
   if (!name) return { ok: false, why: "A rule needs a name." };
   const c: Conditions = {}, a: Actions = {}, ci = input.conditions ?? {}, ai = input.actions ?? {};
-  if (ci.channel === "web" || ci.channel === "email" || ci.channel === "text") c.channel = ci.channel;
+  // A condition that cannot be read is refused, never dropped: without it the rule would take every ticket.
+  if (ci.channel) { if (!["web", "email", ...channelNames()].some((n) => n === ci.channel)) return { ok: false, why: "There is no such channel." }; c.channel = ci.channel; }
   if (Array.isArray(ci.words)) { const w = ci.words.map((x: unknown) => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 30); if (w.length) c.words = w; }
   if (cleanTag(ci.tag)) c.tag = cleanTag(ci.tag);
-  if (typeof ci.emailDomain === "string" && /^@?[a-z0-9.-]+\.[a-z]{2,}$/i.test(ci.emailDomain.trim())) c.emailDomain = ci.emailDomain.trim().toLowerCase().replace(/^@/, "");
+  if (ci.emailDomain && !/^@?[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(ci.emailDomain).trim())) return { ok: false, why: "That is not an email domain. Give one like example.com." };
+  if (ci.emailDomain) c.emailDomain = String(ci.emailDomain).trim().toLowerCase().replace(/^@/, "");
   if (typeof ci.nameContains === "string" && ci.nameContains.trim()) c.nameContains = ci.nameContains.trim().slice(0, 60);
   if (cleanTag(ai.addTag)) a.addTag = cleanTag(ai.addTag);
   if ((PRIORITIES as readonly string[]).includes(ai.priority)) a.priority = ai.priority;

@@ -114,6 +114,9 @@ export function wallSql(): string {
       `CREATE POLICY owner_all ON ${t} TO CURRENT_USER USING (true) WITH CHECK (true);`,
     );
   }
+  // The app role cannot read the sign-in tables. Routing needs one fact from them: is this person, on this account,
+  // still switched on? This answers yes or no for the account named in the transaction and tells nothing else.
+  parts.push(`CREATE OR REPLACE FUNCTION person_is_active(who int) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $f$ SELECT EXISTS (SELECT 1 FROM users WHERE id = who AND active AND account_id = nullif(current_setting('app.account_id', true), '')::int) $f$;`);
   // The test is on current_user, not "TO inbox_app": on a server the owner role is a member of inbox_app, and a policy
   // "TO" a role also binds its members, which would stop the owner from erasing or purging.
   // A person being erased is invisible to the application from that moment, on every read path, by the database itself.

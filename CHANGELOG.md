@@ -21,6 +21,8 @@ Inbox has not been published. This file records what each stretch of the build a
 - Security: a person with a lower role could read the staff list, audit trail, API key list and customer exports by writing the address in another letter case, or the customer's number another way.
 - Security: starting the two-step sign-in setup again switched it off without a code.
 - Fixed: a request to stop that came through the public API was not recorded as an opt-out.
+- Fixed: a person who had been switched off was still given tickets.
+- Fixed: a routing rule with a channel or email domain the desk did not recognise was saved without it, and so matched every ticket.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 

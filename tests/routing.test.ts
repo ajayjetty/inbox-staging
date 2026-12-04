@@ -188,3 +188,36 @@ describe("desk settings", () => {
     expect((await t.call(t.cookieB, "/api/desk/settings")).body).toMatchObject({ timezone: "UTC", hours: null, firstReplyMinutes: null });
   });
 });
+
+describe("people who were switched off, and conditions that cannot be read", () => {
+  it("a switched-off person is given no ticket: not in turn, not as least busy, not by a rule that names them, not by hand", async () => {
+    const add = async (n: string) => (await post("/api/desk/people", { email: `${n}@harborbikes.example`, name: n, role: "agent", password: "made-up-pass-off" })).id as number;
+    const off = await add("offline"), on = await add("online");
+    await t.rowsA(`UPDATE routing_rules SET active = false`);
+    const given = async (from: string) => { const id = (await t.mailIn({ from, text: "Hello" })).body.conversationId; return (await t.rowsA(`SELECT assigned_to FROM conversations WHERE id = $1`, [id]))[0].assigned_to; };
+    const teams: number[] = [];
+    for (const assignMethod of ["round_robin", "least_busy"]) teams.push((await post("/api/desk/teams", { name: `Off ${assignMethod}`, assignMethod, members: [off, on] })).id);
+    await post(`/api/desk/people/${off}`, { active: false });
+    for (const teamId of teams) {
+      const rule = (await post("/api/desk/routing-rules", { name: "to the team", conditions: {}, actions: { teamId } })).id;
+      expect([await given(`off-a${teamId}@example.com`), await given(`off-b${teamId}@example.com`)]).toEqual([on, on]);
+      await t.rowsA(`UPDATE routing_rules SET active = false WHERE id = $1`, [rule]);
+    }
+    await post("/api/desk/routing-rules", { name: "to them by name", conditions: {}, actions: { assignTo: off } });
+    expect(await given("off-named@example.com")).toBeNull();
+    const id = (await t.mailIn({ from: "off-hand@example.com", text: "Hello" })).body.conversationId;
+    expect((await post(`/api/desk/conversations/${id}/assign`, { userId: off })).why).toMatch(/switched off/);
+    expect((await post(`/api/desk/conversations/${id}/assign`, { userId: on })).ok).toBe(true);
+    // The one question routing may ask about people is answered for its own account only.
+    expect((await t.rowsA(`SELECT person_is_active($1) AS a`, [on]))[0].a).toBe(true);
+    expect((await t.rowsB(`SELECT person_is_active($1) AS a`, [on]))[0].a).toBe(false);
+  });
+
+  it("a rule with a channel or email domain that cannot be read is refused, not saved as a rule for everything", async () => {
+    const save = (conditions: unknown) => post("/api/desk/routing-rules", { name: "narrow", conditions, actions: { addTag: "x" } });
+    expect((await save({ channel: "carrier-pigeon" })).why).toMatch(/no such channel/);
+    expect((await save({ emailDomain: "example" })).why).toMatch(/not an email domain/);
+    const ok = await save({ channel: "whatsapp", emailDomain: "@Example.com" });
+    expect((await t.rowsA(`SELECT conditions FROM routing_rules WHERE id = $1`, [ok.id]))[0].conditions).toEqual({ channel: "whatsapp", emailDomain: "example.com" });
+  });
+});
