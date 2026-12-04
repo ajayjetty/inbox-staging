@@ -165,10 +165,12 @@ async function deliver(account: { id: number; name: string; text_line?: string |
     const written = await withAccount(account.id, async (q) => {
       // One request at a time writes the message into the thread, and only the first does.
       await q.query(`SELECT id FROM conversations WHERE id = $1 FOR UPDATE`, [c.id]);
-      const twin = (!res.sent && (await q.query(`SELECT 1 FROM drafts WHERE conversation_id = $1 AND id <> $2 AND status = 'sent' AND in_reply_to IS NOT DISTINCT FROM $3 AND lower(regexp_replace(trim(body), '\\s+', ' ', 'g')) = lower(regexp_replace(trim($4), '\\s+', ' ', 'g'))`, [c.id, draftId, d.in_reply_to, d.body])).rows.length > 0)
+      const twin = ((!res.sent || c.channel === "web") && (await q.query(`SELECT 1 FROM drafts WHERE conversation_id = $1 AND id <> $2 AND status = 'sent' AND in_reply_to IS NOT DISTINCT FROM $3 AND lower(regexp_replace(trim(body), '\\s+', ' ', 'g')) = lower(regexp_replace(trim($4), '\\s+', ' ', 'g'))`, [c.id, draftId, d.in_reply_to, d.body])).rows.length > 0)
         // Or a second request saw this send on record and wrote it into the thread first.
-        || !!res.id && (await q.query(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person' AND provider_id = $2 AND body = $3`, [c.id, res.id, d.body])).rows.length > 0;
-      const done = await q.query(`UPDATE drafts SET status = $2, settled_at = now() WHERE id = $1 AND status IN ('waiting','scheduled') RETURNING id`, [draftId, twin ? "superseded" : "sent"]);
+        || !!res.id && (await q.query(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person' AND provider_id = $2 AND body = ANY($3::text[])`, [c.id, res.id, [d.body, redact(d.body).text]])).rows.length > 0;
+      const done = await q.query(`UPDATE drafts SET status = $2, settled_at = now() WHERE id = $1 AND status = ANY($3::text[]) RETURNING id`, [draftId, twin ? "superseded" : "sent",
+        // The customer may have written again while it was going, which puts a newer draft in its place. It still went.
+        res.sent ? ["waiting", "scheduled", "superseded"] : ["waiting", "scheduled"]]);
       if (!done.rows.length || twin) return false;
       const mid = await addMessage(q, c, "person", d.body);
       if (mid != null) {
@@ -183,6 +185,8 @@ async function deliver(account: { id: number; name: string; text_line?: string |
         await auditIn(q, account.id, { kind: "person", userId }, "satisfaction_asked", c.id, { draftId });
         return true;
       }
+      // A message that came after the one this reply answers is still unanswered: the ticket and its draft stay open.
+      if (await lastCustomerMessageId(q, c.id) !== d.in_reply_to) return true;
       await q.query(`UPDATE conversations SET needs_person = false, status = 'waiting_customer' WHERE id = $1`, [c.id]);
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting'`, [c.id]);
       return true;

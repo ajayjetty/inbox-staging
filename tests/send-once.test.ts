@@ -105,6 +105,9 @@ describe("the same message cannot go twice", () => {
       expect(sent, how).toEqual([from]);
       expect((await t.rowsA(`SELECT status FROM drafts WHERE id = $1`, [draftId]))[0].status, how).toBe("sent");
       expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [conv])).length, how).toBe(1);
+      // What the customer wrote meanwhile is still waiting for an answer.
+      expect((await t.rowsA(`SELECT status FROM conversations WHERE id = $1`, [conv]))[0].status, how).not.toBe("waiting_customer");
+      expect(await t.waitingDraft(conv), how).toBeDefined();
     }
   });
 
