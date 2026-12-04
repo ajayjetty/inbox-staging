@@ -219,6 +219,11 @@ async function gapGroups(db: Raw): Promise<void> {
   await db.exec(`ALTER TABLE answer_reviews ADD COLUMN gap_group int`);
 }
 
+/** Step 11: when an erased person asked to be contacted again. The mark is kept and closed, never deleted. */
+async function liftedMarks(db: Raw): Promise<void> {
+  await db.exec(`ALTER TABLE suppressions ADD COLUMN lifted_at timestamptz`);
+}
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, name: "the schema as of October 2027, and the upgrade of any earlier database to it", up: baseline },
   { version: 2, name: "a job queue; drafts left through the API get their own mark", up: jobsAndApiDrafts },
@@ -230,6 +235,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 8, name: "erasing a person hides them first and purges after a set hold", up: eraseWithHold },
   { version: 9, name: "the request behind each audit row, and the time each model call took", up: traceColumns },
   { version: 10, name: "which earlier question a knowledge gap repeats", up: gapGroups },
+  { version: 11, name: "an erased person who asks to be contacted again can be", up: liftedMarks },
 ];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 

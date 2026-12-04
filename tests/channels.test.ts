@@ -111,6 +111,19 @@ describe("the channel plug-in shape (task 97): a made-up channel built on it", (
     expect(out.refused).toBe("Nothing was sent: there is no record that this person agreed to be contacted on Chirp.");
   });
 
+  it("a stop on a plug-in channel outlives the erasure of the person, until they ask to be contacted again", async () => {
+    await chirpIn({ to: "@harborbikes", from: "@gone_one", text: "Do you ship parts?", id: "c-20" });
+    await chirpIn({ to: "@harborbikes", from: "@gone_one", text: "STOP", id: "c-21" });
+    const customer = (await t.rowsA<{ id: number }>(`INSERT INTO customers (account_id, name) VALUES ($1, 'Gone One') RETURNING id`, [t.accountA]))[0].id;
+    await t.rowsA(`UPDATE conversations SET customer_id = $1 WHERE channel = 'chirp' AND visitor_key = '@gone_one'`, [customer]);
+    expect(await post(`/api/desk/customers/${customer}/erase`, { confirm: "delete" })).toMatchObject({ ok: true });
+    await chirpIn({ to: "@harborbikes", from: "@gone_one", text: "Are you open on Sunday?", id: "c-22" });
+    const c = await conv("chirp", "@gone_one");
+    expect((await post(`/api/desk/conversations/${c.id}/reply`, { body: "We are closed on Sunday." })).refused).toMatch(/asked not to be contacted/);
+    await chirpIn({ to: "@harborbikes", from: "@gone_one", text: "START", id: "c-23" });
+    expect((await post(`/api/desk/conversations/${c.id}/reply`, { body: "We are closed on Sunday." })).sent).toBe(true);
+  });
+
   it("a plug-in cannot take the names of the built-in channels, and the wall holds: the other account sees none of it", async () => {
     const { registerChannel, channelByName } = await import("../src/server/channels");
     for (const name of ["web", "email", "Bad Name", "x"]) expect(() => registerChannel({ ...channelByName("chirp")!, name }), name).toThrow();

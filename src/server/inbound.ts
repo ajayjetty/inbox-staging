@@ -30,7 +30,7 @@ import { consentByWriting, isStartWord, optBackIn, recordConsent, revokeConsent 
 import { channelByName, textChannel, type ChannelPlugin, type InboundMessage, type Media, type ProviderRequest, type StatusUpdate } from "./channels";
 import { readToken } from "./secrets";
 import { emitLater } from "./events";
-import { redact } from "./privacy";
+import { liftSuppression, redact } from "./privacy";
 import { CHAT_TEXT, chatLang } from "./chatText";
 import { checkIdentityToken, type Identity } from "./chatIdentity";
 import { inLanguage } from "./language";
@@ -353,7 +353,7 @@ export async function takeChannelMessage(plugin: ChannelPlugin, msg: InboundMess
     if (wantsIn) {
       // The customer asks to be contacted again. Only they can lift their own opt-out.
       if (plugin.addressKind === "phone") await optBackIn(q, account.id, from, msg.body, conversation.id, channel);
-      else { await q.query(`DELETE FROM channel_optouts WHERE channel = $1 AND address = $2`, [channel, from]); await recordConsent(q, account.id, channel, from, "They sent a word that asks to be contacted again", msg.body, "customer"); }
+      else { await q.query(`DELETE FROM channel_optouts WHERE channel = $1 AND address = $2`, [channel, from]); await liftSuppression(q, account.id, channel, from); await recordConsent(q, account.id, channel, from, "They sent a word that asks to be contacted again", msg.body, "customer"); }
       await addMessage(q, conversation, "system", `This person asked to be contacted again. Replies on ${plugin.label} can be sent.`);
       return { repeat: false as const, conversationId: conversation.id as number, junk: false, rated: false, backIn: true, stopMessageId: null };
     }
