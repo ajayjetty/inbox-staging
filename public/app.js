@@ -665,6 +665,7 @@ async function loadSecurity() {
     el("div", { class: "row" },
       el("button", { text: T("Set up two-step sign-in"), onclick: async () => {
         const out = await api("/api/desk/two-step/start", {});
+        if (!out.ok) return tell(twoSaid, out);
         const code = el("input", { "aria-label": T("Six-digit code"), inputmode: "numeric", maxlength: "6", size: "8", placeholder: T("123456") });
         twoBox.replaceChildren(el("p", { text: T("Add this key to an authenticator app, then type the code it shows. The key is shown once.") }), el("code", { text: out.secret }),
           el("div", { class: "row", style: "margin-top:8px" }, code, el("button", { class: "primary", text: T("Turn it on"), onclick: async () => {

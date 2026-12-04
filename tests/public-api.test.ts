@@ -312,6 +312,16 @@ describe("what the calls do", () => {
     for (const wrong of [{ ...body, channel: "web" }, { ...body, external_id: "x1", customer: {} }, { ...body, external_id: "x2", channel: "text", customer: { phone: "12" } }, { ...body, external_id: "x3", message: "" }]) expect((await api(keys.write, "post", "/conversations", wrong)).status).toBe(400);
   });
 
+  it("a message filed through the API that asks to stop opts the person out, by a stop word or in plain words, and gets no draft", async () => {
+    for (const [n, channel, customer, message] of [["s1", "email", { email: "api-stop@example.com" }, "STOP"], ["s2", "email", { email: "api-plain@example.com" }, "please stop emailing me"], ["s3", "text", { phone: "+12025550121" }, "please stop texting me"]] as Array<[string, string, Record<string, string>, string]>) {
+      const r = await api(keys.write, "post", "/conversations", { channel, external_id: n, message, customer });
+      expect(r.status).toBe(201);
+      expect((await t.rowsA(`SELECT ${channel === "email" ? "opt_out_email" : "opt_out_text"} AS out FROM customers WHERE email = $1 OR phone = $1`, [Object.values(customer)[0]]))[0].out, n).toBe(true);
+      expect(await t.waitingDraft(r.body.conversation_id), n).toBeUndefined();
+      expect((await t.call(t.cookieA, `/api/desk/conversations/${r.body.conversation_id}/reply`, { body: "Sorry to see you go" })).body.sent, n).toBe(false);
+    }
+  });
+
   it("a draft left through the API waits for a person: nothing goes until someone in the desk presses Send", async () => {
     const id = (await api(keys.both, "post", "/conversations", { channel: "email", external_id: "draft-case-1", message: "Can I change my delivery day?", customer: { email: "una.blake@example.com", name: "Una Blake" } })).body.conversation_id;
     const outboxBefore = (await t.rowsA(`SELECT 1 FROM outbox`)).length;

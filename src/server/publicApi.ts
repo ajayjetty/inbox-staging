@@ -14,6 +14,7 @@ import { withAccount, type Q } from "./db";
 import { audit, auditIn } from "./audit";
 import { addMessage, conversationFor, lastCustomerMessageId, noteContact } from "./conversations";
 import { senderKey } from "./emailAddress";
+import { isStopWord, recordOptOut } from "./optOuts";
 import { phoneKey } from "./phone";
 import { makeLimiter } from "./rateLimit";
 import { listArticles, saveArticle } from "./knowledge";
@@ -170,10 +171,17 @@ export const API_ROUTES: ApiRoute[] = [
         return { id: conversation.id as number, filed: true, started, messageId };
       });
       if (out.filed) {
-        const reading = await readMessage(key.accountId, message, out.id, subject);
-        await applyReading(key.accountId, out.id, reading);
-        await withAccount(key.accountId, (q) => routeConversation(q, key.accountId, out.id, out.messageId, reading.read ? reading.about : null));
-        await makeDraft({ id: key.accountId, name: await accountName(key.accountId) }, out.id, reading).catch((e) => console.error("[api] draft:", (e as Error)?.message));
+        // A request to stop counts however it reaches the desk: no draft, and nothing more goes to them.
+        const reading = isStopWord(message) ? null : await readMessage(key.accountId, message, out.id, subject);
+        if (!reading || (reading.read && reading.stop)) await withAccount(key.accountId, async (q) => {
+          await recordOptOut(q, key.accountId, channel, channel === "email" ? email : line, out.id, message);
+          await addMessage(q, { id: out.id, account_id: key.accountId }, "system", channel === "email" ? "This person asked not to be emailed. Nothing more will be sent to this address." : "This person asked not to be texted. Nothing more will be sent to this number.");
+        });
+        else {
+          await applyReading(key.accountId, out.id, reading);
+          await withAccount(key.accountId, (q) => routeConversation(q, key.accountId, out.id, out.messageId, reading.read ? reading.about : null));
+          await makeDraft({ id: key.accountId, name: await accountName(key.accountId) }, out.id, reading).catch((e) => console.error("[api] draft:", (e as Error)?.message));
+        }
         const from = name || email || phone;
         if (out.started) emitLater(key.accountId, "ticket.created", { ticket: out.id, channel, from });
         emitLater(key.accountId, "message.received", { ticket: out.id, channel, from, body: message.slice(0, 4000) });

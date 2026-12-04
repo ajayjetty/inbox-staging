@@ -18,6 +18,9 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: a right answer could be refused because the pieces of words like "doesn't" were counted as words the articles do not have.
 - Fixed: changing a customer's email or phone made their old address contactable again after an opt-out, and carried an old bounce to the new address.
 - Fixed: the purge of an erased person also removed the send-once records of replies sent to them after they wrote in again.
+- Security: a person with a lower role could read the staff list, audit trail, API key list and customer exports by writing the address in another letter case, or the customer's number another way.
+- Security: starting the two-step sign-in setup again switched it off without a code.
+- Fixed: a request to stop that came through the public API was not recorded as an opt-out.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 
