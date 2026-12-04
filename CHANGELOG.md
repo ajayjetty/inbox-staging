@@ -15,6 +15,7 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: a reply could go twice if the customer wrote again while a first try was unresolved; a reply that went just before the server stopped stayed "scheduled" and never showed in the thread; a mail server that took the copies but refused the customer was reported as sent.
 - Changed: the model reads which order a customer names, where a word pattern did; an address is marked as bounced only by the standard fields of a failure report, never by its wording.
 - Fixed: in an email answered between or below quoted lines, the answers were hidden from the model, and so was a request to stop in them.
+- Fixed: a right answer could be refused because the pieces of words like "doesn't" were counted as words the articles do not have.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 

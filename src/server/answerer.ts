@@ -68,6 +68,9 @@ async function backing(accountId: number, sentences: string[], passages: Passage
   }
 }
 
+/** Postgres cuts "doesn't" into "doesn" and "t", and "I'm" into "I" and "m". Those pieces are not words, so they are left out of the count. */
+const uncontracted = (t: string): string => t.replace(/\p{L}+n['\u2019]t(?!\p{L})/giu, " ").replace(/['\u2019](m|re|ve|ll|d|s)(?!\p{L})/giu, "");
+
 const numbersIn = (t: string): string[] => t.match(/\d+(?:[.,]\d+)*/g) ?? [];
 
 /**
@@ -81,14 +84,15 @@ export async function checkAnswer(accountId: number, answer: string, passages: P
   if (!sentences.length) return { unsupported: [], source: null };
   const source = passages.map((p) => `${p.title}. ${p.passage}`).join(" ");
   // Names are not claims: a greeting to the customer and a sign-off with the business name are fine.
-  const lex = await withAccount(accountId, (q) => lexemesOf(q, [`${source} ${names.filter(Boolean).join(" ")}`, ...sentences]));
+  const lex = await withAccount(accountId, (q) => lexemesOf(q, [`${source} ${names.filter(Boolean).join(" ")}`, ...sentences.map(uncontracted)]));
   const have = new Set(lex[0] ?? []), sourceNumbers = new Set(numbersIn(source));
   const bad = new Set<number>(), toJudge: number[] = [];
   sentences.forEach((sentence, i) => {
     const words = lex[i + 1] ?? [];
     if (numbersIn(sentence).some((n) => !sourceNumbers.has(n))) { bad.add(i); return; }
     // Courtesy carries no claim: a sentence made only of words like "thanks" and "happy to help" passes.
-    if (!words.some((w) => !COURTESY.has(w))) return;
+    // "No, it isn't" has no words left either, but it does claim something, so the model judges it.
+    if (!words.some((w) => !COURTESY.has(w)) && uncontracted(sentence) === sentence) return;
     const hit = words.filter((w) => have.has(w) || COURTESY.has(w)).length / words.length;
     // A short sentence has no room for a stray word: every word in it must be backed ("I have no rules" is not).
     if (words.length < 3 ? hit < 1 : hit < MIN_SUPPORT) { bad.add(i); return; }

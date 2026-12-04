@@ -379,6 +379,15 @@ describe("an answer that says the opposite with the same words (task 216)", () =
     }
   });
 
+  it("a right answer is not refused for its contractions: the model judges it, and a made-up one is still refused without asking", async () => {
+    for (const s of ["No, I'm sorry, the warranty doesn't cover crash damage", "I\u2019m sorry, but crash damage isn\u2019t covered by the warranty"]) {
+      await judged((asked) => asked.map(() => true), async (seen) => { expect(await unsupported(`${s}.`)).toEqual([]); expect(seen).toHaveLength(1); });
+      await judged((asked) => asked.map(() => false), async () => { expect(await unsupported(`${s}.`)).toEqual([s]); });
+    }
+    await judged((asked) => asked.map(() => false), async () => { expect(await unsupported("No, it isn't.")).toEqual(["No, it isn't"]); });
+    await judged((asked) => asked.map(() => true), async (seen) => { expect(await unsupported("We're giving everybody's grandmother a free helicopter.")).toHaveLength(1); expect(seen).toHaveLength(0); });
+  });
+
   it("a reply that is not one true or false per sentence marks every sentence unsupported; it never passes unchecked", async () => {
     for (const raw of ["not json", JSON.stringify({ article: [1] }), JSON.stringify({ article: ["1", 1] }), JSON.stringify({ article: [1, 99] }), JSON.stringify({ article: [1, 0.5] }), JSON.stringify({ article: [-2, 1] }), JSON.stringify({ article: [[], 1] }), JSON.stringify({ article: [[1, 0], 1] }), JSON.stringify({ article: [[1, 99], 1] })]) {
       await judged(() => raw, async () => {
