@@ -202,6 +202,21 @@ describe("change of contact details (task 112)", () => {
     expect(world.contacts).toEqual([{ match: { email: "moving@example.com", phone: null }, set: { email: "moved@example.com", address: "12 Quay Road" } }]);
     expect((await t.rowsA(`SELECT email, fields FROM customers WHERE email = 'moved@example.com'`))[0]).toMatchObject({ email: "moved@example.com", fields: { address: "12 Quay Road" } });
   });
+
+  it("someone who opted out stays opted out at the old address and the new one; a bounce stays behind with the old address", async () => {
+    const { optedOut } = await import("../src/server/optOuts");
+    const change = async (id: number, input: Record<string, string>) => { const p = await post(`/api/desk/conversations/${id}/actions`, { action: "update_contact", input }); expect((await post(`/api/desk/actions/${p.id}/approve`, {})).ok).toBe(true); };
+    const o = await optedOut(t.accountA);
+    expect([o.hasEmail("moving@example.com"), o.hasEmail("moved@example.com")]).toEqual([true, true]);
+    await t.textIn({ From: "+12025550118", Body: "Do you ship parts?" }); await t.textIn({ From: "+12025550118", Body: "STOP" });
+    await change((await t.rowsA(`SELECT id FROM conversations WHERE visitor_key = '+12025550118'`))[0].id, { phone: "+12025550119" });
+    const after = await optedOut(t.accountA);
+    expect([after.hasLine("+12025550118"), after.hasLine("+12025550119")]).toEqual([true, true]);
+    const typo = await ticket("typo-act@example.com");
+    await t.rowsA(`UPDATE customers SET email_bounced = true WHERE email = 'typo-act@example.com'`);
+    await change(typo, { email: "fixed-act@example.com" });
+    expect((await t.rowsA(`SELECT email_bounced FROM customers WHERE email = 'fixed-act@example.com'`))[0].email_bounced).toBe(false);
+  });
 });
 
 describe("a builder's own action, and outgoing webhooks (task 113)", () => {

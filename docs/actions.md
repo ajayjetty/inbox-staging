@@ -20,7 +20,7 @@ Even a read-only action needs a yes, because it sends a customer's details to an
 | Refund an order | Order number, amount, reason | Yes, in your order system |
 | Change contact details | New email, phone, address (any of them) | Yes, on the desk and in your order system |
 
-**After a change of email or phone, opt-outs and the record of agreement stay with the old address.** A new address has agreed to nothing yet.
+**After a change of email or phone, the record of agreement stays with the old address.** A new address has agreed to nothing yet. Someone who asked not to be contacted stays opted out at the old address and the new one.
 
 ## Limits
 

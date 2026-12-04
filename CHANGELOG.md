@@ -16,6 +16,7 @@ Inbox has not been published. This file records what each stretch of the build a
 - Changed: the model reads which order a customer names, where a word pattern did; an address is marked as bounced only by the standard fields of a failure report, never by its wording.
 - Fixed: in an email answered between or below quoted lines, the answers were hidden from the model, and so was a request to stop in them.
 - Fixed: a right answer could be refused because the pieces of words like "doesn't" were counted as words the articles do not have.
+- Fixed: changing a customer's email or phone made their old address contactable again after an opt-out, and carried an old bounce to the new address.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 

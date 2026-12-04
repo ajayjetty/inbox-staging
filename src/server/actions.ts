@@ -14,6 +14,7 @@ import { ENV } from "./env";
 import { assertPublicUrl } from "./imports";
 import { publicFetch } from "./publicFetch";
 import { phoneKey } from "./phone";
+import { suppress } from "./privacy";
 import type { Staff } from "./auth";
 
 type ActionInput = { key: string; label: string; kind: "text" | "number"; required?: boolean };
@@ -76,8 +77,13 @@ const BUILT_IN: ActionDef[] = [
       const system = await connectorFor(ctx.accountId);
       if (system) await system.updateContact({ match: { email: ctx.customer.email, phone: ctx.customer.phone }, set });
       await withAccount(ctx.accountId, async (q) => {
-        // The opt-outs and the record of agreement stay with the old address: a new address has agreed to nothing yet.
-        if (set.email) await q.query(`UPDATE customers SET email = $2 WHERE id = $1`, [ctx.customer!.id, set.email]);
+        // The record of agreement stays with the old address: a new address has agreed to nothing yet. Someone who asked
+        // not to be contacted stays opted out at both: the row keeps its mark, and the old address gets one of its own.
+        const was = (await q.query<{ email: string | null; phone: string | null; opt_out_email: boolean; opt_out_text: boolean }>(`SELECT email, phone, opt_out_email, opt_out_text FROM customers WHERE id = $1`, [ctx.customer!.id])).rows[0];
+        if (set.email && was?.email && was.opt_out_email) await suppress(q, ctx.accountId, "email", was.email);
+        if (set.phone && was?.phone && was.opt_out_text) await suppress(q, ctx.accountId, "text", was.phone);
+        // A bounce was about the old address.
+        if (set.email) await q.query(`UPDATE customers SET email = $2, email_bounced = email_bounced AND lower(email) = $2 WHERE id = $1`, [ctx.customer!.id, set.email]);
         if (set.phone) await q.query(`UPDATE customers SET phone = $2 WHERE id = $1`, [ctx.customer!.id, set.phone]);
         if (set.address) await q.query(`UPDATE customers SET fields = fields || $2::jsonb WHERE id = $1`, [ctx.customer!.id, JSON.stringify({ address: set.address })]);
       });
