@@ -83,6 +83,27 @@ describe("the model reads, and code acts on its typed result (ruling R1)", () =>
     await saveRules(t.accountA, { alwaysPerson: [] });
   });
 
+  it("an order is looked up because the model read it, in any words; with no order system it is not asked for; an order the customer never gave is dropped", async () => {
+    const { setConnectorForTests } = await import("../src/server/connector");
+    const { readMessage } = await import("../src/server/reader");
+    const runs = async (line: string) => (await t.rowsA<any>(`SELECT action, input, status FROM action_runs WHERE conversation_id = $1`, [(await conv(line)).id]));
+    const eventually = async (line: string, n: number) => { for (let i = 0; i < 100 && (await runs(line)).length < n; i++) await new Promise((r) => setTimeout(r, 20)); return runs(line); };
+    reply = reading({ order: "HB-7741" });
+    expect(await readMessage(t.accountA, "my parcel HB-7741 never came")).not.toHaveProperty("order");
+    setConnectorForTests({ async lookup() { throw new Error("nothing runs without a yes"); } } as never);
+    try {
+      await t.textIn({ From: "+12025550185", Body: "my parcel HB-7741 never came" });
+      expect(await eventually("+12025550185", 1)).toMatchObject([{ action: "lookup_order", input: { order: "HB-7741" } }]);
+      // Words that look like an order number are not one when the model says so, and an invented one is dropped.
+      reply = reading({ order: null });
+      expect(await readMessage(t.accountA, "in order 2000 people came")).toMatchObject({ read: true, order: null });
+      reply = reading({ order: "9999" });
+      expect(await readMessage(t.accountA, "where is my parcel?")).toMatchObject({ read: true, order: null });
+      reply = reading({ order: 7741 });
+      expect((await readMessage(t.accountA, "parcel 7741")).read).toBe(false);
+    } finally { setConnectorForTests(null); }
+  });
+
   it("on chat, an unread message gets no AI answer; a person is told", async () => {
     reply = null;
     const out = (await t.pub("/api/public/chat", { key: t.DEMO.a.chatKey, visitorKey: "reader-visitor-000001", message: "What are your opening hours?" })).body;

@@ -137,7 +137,7 @@ describe("look up an order, read-only (task 110)", () => {
     await settle();
     expect(await runs(id)).toMatchObject([{ action: "lookup_order", input: { order: "5512" }, status: "proposed", proposed_by: "model" }]);
     expect(world.calls).toEqual([]);
-    const { orderNumberIn } = await import("../src/server/actions");
+    const { orderNumberIn } = await import("../src/server/standInReader");
     for (const [text, want] of [["order 5512", "5512"], ["my order number: A-1042 is late", "A-1042"], ["Order no. 77120", "77120"], ["order ref ab12345", "AB12345"], ["I want to order 2 helmets", null], ["in order to return it", null], ["call 5512", null]] as Array<[string, string | null]>) expect(orderNumberIn(text), text).toBe(want);
   });
 });

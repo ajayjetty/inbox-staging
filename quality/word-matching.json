@@ -1,9 +1,9 @@
 [
  {
   "file": "actions.ts",
-  "class": "owed-V3",
-  "hits": 3,
-  "why": "Looks for an order number shape in a message to propose an action, which needs a yes. V3 feature."
+  "class": "format",
+  "hits": 2,
+  "why": "Shapes of names and keys an operator types. The order a customer names is read by the model."
  },
  {
   "file": "analytics.ts",
@@ -48,6 +48,12 @@
   "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
  },
  {
+  "file": "carriers.ts",
+  "class": "format",
+  "hits": 1,
+  "why": "Whether a mail server's list of refused addresses holds the customer's."
+ },
+ {
   "file": "channels.ts",
   "class": "format",
   "hits": 2,
@@ -85,15 +91,15 @@
  },
  {
   "file": "emailEvents.ts",
-  "class": "owed-V3",
-  "hits": 8,
-  "why": "Reads bounce reports: mostly a standard format, with a few plain-text phrases. V3 feature."
+  "class": "format",
+  "hits": 6,
+  "why": "The standard fields of a delivery failure report (RFC 3464), and whether a value is an address."
  },
  {
   "file": "emailParse.ts",
-  "class": "owed-V3",
+  "class": "format",
   "hits": 8,
-  "why": "Finds where quoted text starts in an email by its usual markers. V3 feature."
+  "why": "The lines mail programs themselves write above a quoted thread, file endings, and link and header shapes. The part above them is shown first and is the part the model reads; the whole mail is kept."
  },
  {
   "file": "env.ts",
@@ -218,8 +224,8 @@
  {
   "file": "reader.ts",
   "class": "format",
-  "hits": 3,
-  "why": "A code fence around the model's JSON, and list membership of the values the model chose."
+  "hits": 4,
+  "why": "A code fence around the model's JSON, and list membership of the values the model chose. The order number is kept only if the message holds it, letter for letter."
  },
  {
   "file": "reviews.ts",
@@ -278,7 +284,7 @@
  {
   "file": "standInReader.ts",
   "class": "stand-in",
-  "hits": 4,
+  "hits": 5,
   "why": "The word lists used only with INBOX_READER=stand-in, for the keyless demo and tests. Nothing else may import this file."
  },
  {

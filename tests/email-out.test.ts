@@ -187,7 +187,7 @@ describe("bounces and complaints (task 83)", () => {
     const dsn = "This is the mail system at host mail.example.com.\n\nFinal-Recipient: rfc822; gone@example.com\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 The email account that you tried to reach does not exist";
     expect(bounceIn({ from: "Mail Delivery Subsystem <MAILER-DAEMON@mail.example.com>", text: dsn })).toEqual({ email: "gone@example.com", reason: "smtp; 550 5.1.1 The email account that you tried to reach does not exist" });
     expect(bounceIn({ from: "MAILER-DAEMON@mail.example.com", text: "Final-Recipient: rfc822; slow@example.com\nAction: delayed\nStatus: 4.4.1" })).toBeNull();
-    expect(bounceIn({ from: "postmaster@mail.example.com", text: "Your message could not be delivered to <nobody@example.com>. The address does not exist." })).toEqual({ email: "nobody@example.com", reason: "the address was rejected" });
+    expect(bounceIn({ from: "postmaster@mail.example.com", text: "Your message could not be delivered to <nobody@example.com>. The address does not exist." })).toBeNull(); // wording alone never blocks an address
     expect(bounceIn({ from: "postmaster@mail.example.com", text: "Welcome to your new mailbox." })).toBeNull();
     expect(bounceIn({ from: "customer@example.com", text: "Final-Recipient: rfc822; x@example.com\nStatus: 5.1.1" })).toBeNull();
   });

@@ -259,15 +259,8 @@ export async function saveLimit(staff: Staff, action: string, maxAmount: unknown
   return { ok: true };
 }
 
-/** An order number in a customer's words: "order 5512", "order #A-1042", "order no. 77120". */
-export function orderNumberIn(text: string): string | null {
-  const m = /\border(?:\s+(?:number|no\.?|ref(?:erence)?))?\s*[:#]?\s*([A-Z]{0,4}-?\d{3,12})\b/i.exec(String(text ?? ""));
-  return m ? m[1].toUpperCase() : null;
-}
-
-/** When a customer names an order and an order system is connected, propose looking it up. It still needs a yes. */
-export async function proposeFromMessage(accountId: number, conversationId: number, message: string): Promise<number | null> {
-  const order = orderNumberIn(message);
+/** When the model read that a customer names an order, and an order system is connected, propose looking it up. It still needs a yes. */
+export async function proposeLookup(accountId: number, conversationId: number, order: string | null | undefined): Promise<number | null> {
   if (!order || !(await connectorFor(accountId))) return null;
   const out = await proposeAction(accountId, { kind: "model" }, conversationId, "lookup_order", { order });
   return out.ok ? out.id ?? null : null;
