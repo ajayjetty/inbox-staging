@@ -12,7 +12,7 @@
 
 **Done and proven** (laptop tests, browser walks, real-model runs named below): V1 built and audited; 15 of 15 on Haiku at `dae56e2`; `HAND-TEST.md` walked on `main` and on `fix-f24`; V2: 56 rules broken on purpose, 11 test gaps closed; F24 fixed; item 11 staffing with 10 tests.
 
-**Not proven:** the search change at `6687ef5` has had no real-model run. The broad run of 2026-11-30 predates it. Staffing is untried on real data and at phone width. Docker has never been run. No real carrier or mailbox has been used.
+**Not proven:** the search change at `6687ef5` has had no real-model run. The broad run of 2026-11-30 predates it. Staffing is untried on real data. Docker has never been run. No real carrier or mailbox has been used.
 
 **Running:** the desk is running Inbox on Haiku, Sonnet and Opus (2026-12-03). The results are to come to this lane.
 
@@ -135,7 +135,7 @@ Fix, with the failing test written first: the check may name several passages fo
 
 Built on the owner's go of 2026-12-03. The Reports tab forecasts customer messages for each hour of the week from the last full weeks, and works out the people needed with Erlang C, from the business's own minutes per reply and reply target. Messages that arrive while the desk is closed are added to the first open hour. The forecast is checked on the last full week, and the miss is shown. Guide: `docs/staffing.md`. Code: `src/server/staffing.ts`, at `GET /api/desk/reports/staffing`.
 
-Proof, on the laptop: `npx vitest run tests/staffing.test.ts` passes 10 tests, covering Erlang C against the textbook formula, the hour of arrival across a clock change, closed hours, junk, the check and the address. `npm run quality` passes. The full suite passed 634 tests, with 3 skipped. That run started with the load at 17.9, after a 200-second wait for it to fall below 5 ran out; the other sessions were holding it up. I walked it in a browser on a throwaway data folder with three made-up weeks: the table showed, with the overnight messages added to 10:00 and a 25 per cent miss on the last week, which fits data made to grow each week. The folder was deleted afterwards. Not walked at phone width. No real customer data was used.
+Proof, on the laptop: `npx vitest run tests/staffing.test.ts` passes 10 tests, covering Erlang C against the textbook formula, the hour of arrival across a clock change, closed hours, junk, the check and the address. `npm run quality` passes. The full suite passed 634 tests, with 3 skipped. That run started with the load at 17.9, after a 200-second wait for it to fall below 5 ran out; the other sessions were holding it up. I walked it in a browser on a throwaway data folder with three made-up weeks: the table showed, with the overnight messages added to 10:00 and a 25 per cent miss on the last week, which fits data made to grow each week. The folder was deleted afterwards. **Phone width, 2026-12-04:** walked at 375 pixels on the same made-up history. The page does not scroll sideways, every form control is at least 40 pixels tall, and the hours table scrolls inside itself and is reachable by keyboard. No real customer data was used.
 
 ## Branch `fix-f24` (security fix only, not merged)
 
