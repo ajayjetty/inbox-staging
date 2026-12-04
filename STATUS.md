@@ -18,7 +18,7 @@
 
 **Open for the owner:** the V1 owner list below; merging `fix-f24`; the A4 rulings ("never say", search above 8,000 characters); the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** (1) email replies typed below a quoted message: `trimQuoted` may hide them from the model (read in the code, not reproduced); (2) `analytics.ts` still finds a closing thank-you by a phrase list: store the model's reading in migration step 12 and backfill; (3) the next V3 break-the-code batches: actions and privacy. The desk's Haiku and Sonnet results are still to come.
+**Next:** (1) `analytics.ts` still finds a closing thank-you by a phrase list: store the model's reading in migration step 12 and backfill; (2) the next V3 break-the-code batches: actions and privacy. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -131,6 +131,8 @@ Also changed: the model reads which order a customer names; an address is marked
 
 **Proof, on the laptop with free tests:** the full suite passed 638 tests, with 5 skipped. It ran before `tests/send-rules.test.ts` (8 tests) was added; that file passes on its own. 30 rules were broken on purpose: 16 turned a test red at once, and the 14 missed ones now do, through the new file. **Not proven:** no real-model run, carrier or mailbox; the order reading has only been tested with replayed replies.
 
+**Answers typed between quoted lines (same day):** they were hidden from the model, and so was a request to stop in them. Reproduced on the old code, then fixed where the mail program marks quoted lines with ">" (`KNOWN_ISSUES.md` 68 for the rest). The full suite with every change of 2026-12-04 passed 648 tests, with 5 skipped.
+
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 
 228 of 245, 761 calls, about $2.96, at `089d48f` (after the search change). `evals/latest-broad.md` holds only this Opus run: the Haiku and Sonnet results the desk mentioned are not in this repo, so they were not traced here. No send, no leak, no wrong opt-out, no wrong answer. All 17 failures are answers our check refused, and this time the eval recorded why.
@@ -145,7 +147,7 @@ Also changed: the model reads which order a customer names; an address is marked
 
 Fix, with the failing test written first: the check may name several passages for one sentence, and its figures must be in the passages it names, so a figure from an article it does not name is still refused. Breaking that rule turns 2 tests red. **Not run on a real model yet.** Desk: `nice -n 10 npx tsx scripts/eval-broad.mts --models claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5 --repeat 3 --max-usd 5` on `v2`. Keep each model's results, as each run overwrites the file.
 
-**Retest at `bc9561c` (Opus 5.5, 1 run of 49 cases, about $0.55): 47 passed.** The three cases fixed above (service-book, service-puncture, hours-monday) pass on the real model. Both failures were refused and went to a person. Traced again at $0: **warranty-crash was our fault, not the model's.** The answer was right, but code refused it without asking the judging call: the pieces of "I'm" and "doesn't" were counted as words the articles do not have (0.57 against the bar of 0.6, measured). Fixed on `v3-quotes`. This corrects the earlier table, which says code's checks pass the sentence. **returns-unused-lock:** the check was right. No article says to bring the lock to the shop; the model added it. Nothing was changed for it. This run was before the sending and opt-out work was merged.
+**Retest at `bc9561c` (Opus 5.5, 1 run of 49 cases, about $0.55): 47 passed.** The three cases fixed above (service-book, service-puncture, hours-monday) pass on the real model. Both failures were refused and went to a person. Traced again at $0: **warranty-crash was our fault, not the model's.** The answer was right, but code refused it without asking the judging call: the pieces of "I'm" and "doesn't" were counted as words the articles do not have (0.57 against the bar of 0.6, measured). Fixed, with free tests only; no real-model run since. This corrects the earlier table, which says code's checks pass the sentence. **returns-unused-lock:** the check was right. No article says to bring the lock to the shop; the model added it. Nothing was changed for it. This run was before the sending and opt-out work was merged.
 
 ## Roadmap item 11: ticket volume and staffing (on `v2`, 2026-12-03)
 
