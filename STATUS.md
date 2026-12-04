@@ -18,7 +18,7 @@
 
 **Open for the owner:** the V1 owner list below; merging `fix-f24`; the A4 rulings ("never say", search above 8,000 characters); the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** (1) `analytics.ts` still finds a closing thank-you by a phrase list: store the model's reading in migration step 12 and backfill; (2) the next V3 break-the-code batches: actions and privacy. The desk's Haiku and Sonnet results are still to come.
+**Next:** (1) the next V3 break-the-code batches: channels, the public API and roles; (2) waiting for a decision: `analytics.ts` finds a closing thank-you by a phrase list. Storing the model's reading instead needs one more small model call per customer message in chats a person has taken over, which are not read today. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -132,6 +132,12 @@ Also changed: the model reads which order a customer names; an address is marked
 **Proof, on the laptop with free tests:** the full suite passed 638 tests, with 5 skipped. It ran before `tests/send-rules.test.ts` (8 tests) was added; that file passes on its own. 30 rules were broken on purpose: 16 turned a test red at once, and the 14 missed ones now do, through the new file. **Not proven:** no real-model run, carrier or mailbox; the order reading has only been tested with replayed replies.
 
 **Answers typed between quoted lines (same day):** they were hidden from the model, and so was a request to stop in them. Reproduced on the old code, then fixed where the mail program marks quoted lines with ">" (`KNOWN_ISSUES.md` 68 for the rest). The full suite with every change of 2026-12-04 passed 648 tests, with 5 skipped.
+
+## Actions and privacy (on `v2`, 2026-12-04)
+
+Two faults found by reading the code and fixed: changing a customer's email or phone made the old address contactable again after an opt-out (and carried an old bounce to the new one); and the purge of an erased person removed the send-once records of replies sent after they wrote in again. Each has a test that goes red when its fix is taken out.
+
+26 rules were broken on purpose. 25 turn a test red, 8 of them only through new tests or the new fix. The one left, two approvals at the same instant, cannot show on the built-in database, which runs one transaction at a time; the double-click test covers it on Postgres in CI, but it was not broken there. The full suite passed 653 tests, with 5 skipped.
 
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 
