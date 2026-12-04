@@ -9,6 +9,7 @@
 | `main` | `ea55f99` | The hand-test build. Not changed since 2026-11-27. Its own `STATUS.md` is older; **this file on `v2` is current** |
 | `v2` | this commit | All newer work: V2 verification, model-read routing and gaps, search no longer deciding by words, staffing (item 11) |
 | `fix-f24` | `17192ac` | `main` plus only the security fix F24 and its test. Not merged; waiting for the owner |
+| `fix-security` | see GitHub | `fix-f24` plus security fixes F25 and F26. Replaces `fix-f24` as the branch to merge into `main`. 608 tests passed, 5 skipped. `HAND-TEST.md` not walked on it. Not merged; waiting for the owner |
 
 **Done and proven** (laptop tests, browser walks, real-model runs named below): V1 built and audited; 15 of 15 on Haiku at `dae56e2`; `HAND-TEST.md` walked on `main` and on `fix-f24`; V2: 56 rules broken on purpose, 11 test gaps closed; F24 fixed; item 11 staffing with 10 tests.
 
@@ -16,9 +17,9 @@
 
 **Running:** the desk is running Inbox on Haiku, Sonnet and Opus (2026-12-03). The results are to come to this lane.
 
-**Open for the owner:** the V1 owner list below; merging `fix-f24`; the A4 rulings ("never say", search above 8,000 characters); the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
+**Owner:** (1) merge `fix-security` into `main`, the hand-test build: until then a person with a lower role on it can read the staff list and customer exports, and two-step sign-in can be switched off with no code; (2) the V1 owner list below; (3) the A4 rulings ("never say", search above 8,000 characters); (4) whether to pay for one more small model call per customer message in chats a person has taken over, so reports need no thank-you phrase list; (5) the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** (1) the next V3 break-the-code batches: channels, the public API and roles; (2) waiting for a decision: `analytics.ts` finds a closing thank-you by a phrase list. Storing the model's reading instead needs one more small model call per customer message in chats a person has taken over, which are not read today. The desk's Haiku and Sonnet results are still to come.
+**Next:** the next V3 break-the-code batches: routing, hours and reply targets; then forms and imports. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -138,6 +139,18 @@ Also changed: the model reads which order a customer names; an address is marked
 Two faults found by reading the code and fixed: changing a customer's email or phone made the old address contactable again after an opt-out (and carried an old bounce to the new one); and the purge of an erased person removed the send-once records of replies sent after they wrote in again. Each has a test that goes red when its fix is taken out.
 
 26 rules were broken on purpose. 25 turn a test red, 8 of them only through new tests or the new fix. The one left, two approvals at the same instant, cannot show on the built-in database, which runs one transaction at a time; the double-click test covers it on Postgres in CI, but it was not broken there. The full suite passed 653 tests, with 5 skipped.
+
+## Roles, the public API and channels (on `v2`, 2026-12-04)
+
+Three faults, each reproduced on the running app first, then fixed with a test that goes red without the fix:
+
+1. **F25.** A read-only person could read the staff list, audit trail, API key list and a full customer export by writing the address in another letter case. Writing the customer's number another way did the same.
+2. **F26.** Starting the two-step sign-in setup again switched it off with no code.
+3. A request to stop that came through the public API was not recorded as an opt-out.
+
+F25 and F26 are also in `main`; the fix for it waits on `fix-security`. 25 rules were broken on purpose and all 25 turn a test red, 9 of them only through the new `tests/access-rules.test.ts`. The full suite passed 661 tests, with 5 skipped.
+
+Known and left: "please stop emailing me" typed into the website enquiry form is not recorded as an opt-out, because anyone can type any address there. A person reads the message before any reply goes.
 
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 
