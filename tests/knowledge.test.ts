@@ -90,6 +90,13 @@ describe("import from files (task 44)", () => {
     expect(a.body).toBe("We take used bikes in part exchange. See the form.\n\nWhat we need\n\n- The original receipt\n- A photo of the frame number");
   });
 
+  it("Markdown: marks are dropped, but an email address, a file name and a sum keep every character", async () => {
+    const { readFile } = await import("../src/server/imports");
+    const body = async (md: string) => (await readFile("a.md", Buffer.from(md))).body;
+    expect(await body("# T\nWrite to front_desk@shop.example or repair_desk@shop.example about order_form_2.pdf. 2 * 3 * 4 is 24.")).toBe("Write to front_desk@shop.example or repair_desk@shop.example about order_form_2.pdf. 2 * 3 * 4 is 24.");
+    expect(await body("# T\n**Bold**, __bold__, *slanted*, _slanted_ and ***both***.")).toBe("Bold, bold, slanted, slanted and both.");
+  });
+
   it("plain text: the file name is the title", async () => {
     const out = (await t.call(t.cookieA, "/api/desk/articles/import", { name: "winter_opening-hours.txt", contentBase64: b64("In January we close at 4pm.\r\n\r\n\r\n\r\nWe are closed on 1 January.") })).body;
     expect(out.title).toBe("winter opening hours");
@@ -137,6 +144,12 @@ describe("import from a web address (task 45)", () => {
     const { isPublicIp } = await import("../src/server/imports");
     for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "::", "fc00::1", "fd12:3456::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "not-an-ip"]) expect(isPublicIp(ip), ip).toBe(false);
     for (const ip of ["93.184.216.34", "8.8.8.8", "172.15.0.1", "172.32.0.1", "2606:2800:220:1:248:1893:25c8:1946", "::ffff:8.8.8.8"]) expect(isPublicIp(ip), ip).toBe(true);
+  });
+
+  it("knows a private address written in IPv6, and leaves public ones alone", async () => {
+    const { isPublicIp } = await import("../src/server/imports");
+    for (const ip of ["::7f00:1", "64:ff9b::7f00:1", "64:ff9b::a00:1", "fec0::1", "2002:7f00:1::", "2001:0:1::1", "2001::1"]) expect(isPublicIp(ip), ip).toBe(false);
+    for (const ip of ["2606:4700:4700::1111", "2001:4860:4860::8888", "64:ff9b::808:808"]) expect(isPublicIp(ip), ip).toBe(true);
   });
 
   it("refuses a private address, a name that resolves to one, a redirect, another scheme, a login in the address, a non-page and a page that is too large", async () => {

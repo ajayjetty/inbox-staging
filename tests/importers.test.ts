@@ -51,6 +51,13 @@ describe("importing history sends nothing and starts nothing", () => {
     expect(await quiet()).toEqual(before);
   });
 
+  it("a message with no date is left out and said, not dropped in silence", async () => {
+    const { parseZendesk } = await import("../src/server/importers");
+    const out = parseZendesk({ users: [{ id: 1, role: "end-user", email: "a@example.com" }], tickets: [{ id: 9, requester_id: 1, status: "open", comments: [{ author_id: 1, body: "first", created_at: "2027-01-01" }, { author_id: 1, body: "no date" }] }] });
+    expect(out.tickets[0].messages.length).toBe(1);
+    expect(out.problems).toEqual(["zendesk 9: 1 message has no date and was left out"]);
+  });
+
   it("running the same file again files nothing", async () => {
     const before = (await t.rowsA(`SELECT 1 FROM messages`)).length;
     expect(await run("zendesk", file("zendesk.json"))).toMatchObject({ ok: true, tickets: 0, messages: 0, alreadyThere: 4 });

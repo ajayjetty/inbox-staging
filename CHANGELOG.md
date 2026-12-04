@@ -24,6 +24,10 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: a person who had been switched off was still given tickets.
 - Fixed: a routing rule with a channel or email domain the desk did not recognise was saved without it, and so matched every ticket.
 - Fixed: after an alert about a ticket's first-reply target, staff were never told about its resolve target.
+- Fixed: importing a Markdown article removed underscores from email addresses and file names.
+- Fixed: imported messages with no date were left out without being listed.
+- Fixed: a customer date field accepted days that do not exist, such as 31 February.
+- Security: the private-network check missed some private addresses written in IPv6.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 

@@ -15,6 +15,9 @@ function titleFromName(name: string): string {
   return name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) || "Imported article";
 }
 
+/** A bold or italic mark: it touches the words it wraps and stands at their edge. front_desk@shop.example and 2 * 3 * 4 hold none. */
+const EMPHASIS = /(^|[^\p{L}\p{N}*_])(\*\*|__|\*|_)(?=\S)(.+?)(?<=\S)\2(?![\p{L}\p{N}])/gmu;
+
 /** Markdown to the plain paragraphs the search reads. The first heading becomes the title. */
 function fromMarkdown(name: string, text: string): Imported {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -25,7 +28,7 @@ function fromMarkdown(name: string, text: string): Imported {
     .replace(/```[\s\S]*?```/g, (m) => m.replace(/```[a-z]*\n?/gi, ""))
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/^#{1,6}\s+(.*)$/gm, "\n$1\n").replace(/^[ \t]*[-*+][ \t]+/gm, "- ").replace(/^[ \t]*>[ \t]?/gm, "")
-    .replace(/(\*\*|__)(.*?)\1/g, "$2").replace(/(\*|_)(.*?)\1/g, "$2").replace(/`([^`]+)`/g, "$1")
+    .replace(EMPHASIS, "$1$3").replace(EMPHASIS, "$1$3").replace(/`([^`]+)`/g, "$1")
     .replace(/\n{3,}/g, "\n\n").trim();
   return { title: title.slice(0, 200), body, source: `file: ${name}` };
 }
@@ -71,8 +74,11 @@ export function isPublicIp(ip: string): boolean {
     if (v === "::1" || v === "::") return false;
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v);
     if (mapped) return isPublicIp(mapped[1]);
-    if (/^(fc|fd)/.test(v) || /^fe[89ab]/.test(v) || v.startsWith("ff") || v.startsWith("::ffff:")) return false;
-    return true;
+    // A network that turns IPv6 into IPv4 puts the real address at the end: it is that one that counts.
+    const through = /^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v);
+    if (through) { const [a, b] = [parseInt(through[1], 16), parseInt(through[2], 16)]; return isPublicIp(`${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`); }
+    // The public internet is 2000::/3. Inside it, 2002: and 2001:0: carry an IPv4 address that could be private.
+    return /^[23][0-9a-f]{3}:/.test(v) && !/^(2002:|2001:(0{1,4})?:)/.test(v);
   }
   return false;
 }

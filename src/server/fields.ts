@@ -27,12 +27,15 @@ export async function saveField(staff: Staff, input: Record<string, unknown>): P
   return { ok: true };
 }
 
+/** A real calendar day. JavaScript reads 2027-02-31 as 3 March, so it is written back and compared. */
+const isDay = (text: string): boolean => { const d = new Date(`${text}T00:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(text); };
+
 /** Check one value against its field. Returns the tidy value, null to clear it, or a reason it is not acceptable. */
 function checkValue(def: FieldDef, raw: unknown): { value: string | number | null } | { why: string } {
   const text = String(raw ?? "").trim();
   if (!text) return { value: null };
   if (def.kind === "number") { const n = Number(text); return Number.isFinite(n) ? { value: n } : { why: `${def.label} must be a number.` }; }
-  if (def.kind === "date") return /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(new Date(text).getTime()) ? { value: text } : { why: `${def.label} must be a date like 2027-03-31.` };
+  if (def.kind === "date") return isDay(text) ? { value: text } : { why: `${def.label} must be a date like 2027-03-31.` };
   if (def.kind === "choice") return (def.choices ?? []).includes(text) ? { value: text } : { why: `${def.label} must be one of: ${(def.choices ?? []).join(", ")}.` };
   return { value: text.slice(0, 500) };
 }

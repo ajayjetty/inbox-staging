@@ -276,6 +276,7 @@ describe("customer fields and custom fields (task 119)", () => {
     expect((await post("/api/desk/fields", { key: "tier", kind: "choice", choices: [] })).why).toMatch(/needs its choices/);
     await t.mailIn({ from: "Fia Field <fields1@example.com>", text: "Hello" });
     const cid = (await t.rowsA(`SELECT id FROM customers WHERE email = 'fields1@example.com'`))[0].id;
+    expect((await post(`/api/desk/customers/${cid}/fields`, { values: { member_since: "2027-02-31" } })).why).toMatch(/must be a date/);
     expect((await post(`/api/desk/customers/${cid}/fields`, { values: { plan: "Plus", last_order: "5512", bikes_owned: "3", member_since: "2026-05-01" } })).fields).toEqual({ plan: "Plus", last_order: "5512", bikes_owned: 3, member_since: "2026-05-01" });
     expect((await post(`/api/desk/customers/${cid}/fields`, { values: { plan: "Gold" } })).why).toBe("Plan must be one of: Basic, Plus.");
     expect((await post(`/api/desk/customers/${cid}/fields`, { values: { bikes_owned: "many" } })).why).toBe("Bikes owned must be a number.");

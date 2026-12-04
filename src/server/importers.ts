@@ -32,6 +32,8 @@ const tagsOf = (v: unknown): string[] => [...new Set(arr(v).map((t) => String(ty
 const finish = (source: string, t: Partial<ImportedTicket> & { externalId: string }, problems: string[]): ImportedTicket | null => {
   const messages = (t.messages ?? []).filter((m) => m.body && m.at).sort((a, b) => a.at.getTime() - b.at.getTime());
   if (!messages.length) { problems.push(`${source} ${t.externalId}: no messages with text and a date, left out`); return null; }
+  const undated = (t.messages ?? []).filter((m) => m.body && !m.at).length;
+  if (undated) problems.push(`${source} ${t.externalId}: ${undated} message${undated === 1 ? " has" : "s have"} no date and ${undated === 1 ? "was" : "were"} left out`);
   if (!t.customer?.email && !t.customer?.phone) problems.push(`${source} ${t.externalId}: no email or phone for the customer, filed without a customer record`);
   return { externalId: t.externalId, subject: t.subject ?? null, status: t.status ?? "closed", createdAt: t.createdAt ?? messages[0].at, customer: t.customer ?? {}, tags: t.tags ?? [], messages };
 };

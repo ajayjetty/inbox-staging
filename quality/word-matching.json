@@ -146,7 +146,7 @@
  {
   "file": "imports.ts",
   "class": "format",
-  "hits": 9,
+  "hits": 10,
   "why": "Shapes only: addresses, ids, file types, routes, keys, enum membership, error codes. No customer words are interpreted here."
  },
  {
