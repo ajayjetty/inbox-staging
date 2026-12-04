@@ -7,7 +7,7 @@
  * answered, so "Thanks!" can be said again after the customer writes again, but never twice in answer to the same one.
  */
 import { createHash } from "node:crypto";
-import { withAccount } from "./db";
+import { withAccount, type Q } from "./db";
 
 /** "email", "text" and "web" are built in. A channel plug-in adds its own name. */
 export type Channel = string;
@@ -29,7 +29,7 @@ function refusalsOf(providerId: string | null | undefined): number {
 
 export type Claim =
   | { ok: true; id: number; key: string }
-  | { ok: false; reason: "already-sent"; went: boolean; inFlight: boolean; refusedOut: boolean; failedBefore: boolean }
+  | { ok: false; reason: "already-sent"; went: boolean; providerId: string | null; inFlight: boolean; refusedOut: boolean; failedBefore: boolean }
   | { ok: false; reason: "no-ledger" };
 
 export async function claimSend(accountId: number, channel: Channel, to: string, body: string, inReplyTo: number | null, userId: number | null): Promise<Claim> {
@@ -52,6 +52,7 @@ export async function claimSend(accountId: number, channel: Channel, to: string,
       return {
         ok: false as const, reason: "already-sent" as const,
         went: held.status === "sent",
+        providerId: held.provider_id,
         inFlight: held.status === "claimed" && Math.abs(age) < IN_FLIGHT_MS,
         refusedOut: held.status === REFUSED,
         failedBefore: held.status === "failed",
@@ -76,6 +77,11 @@ export async function settleSend(accountId: number, id: number, outcome: { sent:
     console.error(`[send-ledger] send #${id} could not be settled: ${(e as Error)?.message ?? e}`);
     return false;
   }
+}
+
+/** Was this exact message handed to a carrier already, with any outcome but a refusal? Then it keeps its key. */
+export async function triedBefore(q: Q, key: string): Promise<boolean> {
+  return (await q.query(`SELECT 1 FROM sent_messages WHERE send_key = $1 AND status <> 'refused'`, [key])).rows.length > 0;
 }
 
 /** What to tell the person when a claim was not given. */

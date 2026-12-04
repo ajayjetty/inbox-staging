@@ -12,6 +12,7 @@ import { auditIn } from "./audit";
 import { addMessage, conversationById, lastCustomerMessageId, messagesOf } from "./conversations";
 import { replySubject } from "./emailAddress";
 import { sendToCustomer, type DoorResult } from "./sendDoor";
+import { sendKeyOf, triedBefore } from "./sendLedger";
 import { redact } from "./privacy";
 import type { Staff } from "./auth";
 
@@ -100,14 +101,16 @@ export async function approveAndSend(staff: Staff, draftId: number, editedBody?:
       if (opts.cc) cc = [...new Set(opts.cc.map((a) => String(a).trim().toLowerCase()).filter(Boolean))];
       else if (d.made_by !== "system") cc = ((await q.query<{ cc: string[] | null }>(`SELECT cc FROM messages WHERE conversation_id = $1 AND sender = 'customer' ORDER BY id DESC LIMIT 1`, [c.id])).rows[0]?.cc ?? []);
     }
-    await q.query(`UPDATE drafts SET body = $2, cc = $3, approved_by = $4 WHERE id = $1`, [draftId, body, cc.length ? cc : null, staff.userId]);
+    // A reply answers the newest customer message at the moment of the yes, and that stays part of its send-once key:
+    // if the customer writes again while a try is under way, or after one that may have gone, the key is still the same.
+    const inReplyTo = await lastCustomerMessageId(q, c.id);
+    const keeps = d.approved_by != null || await triedBefore(q, sendKeyOf(staff.accountId, c.channel, addressOf(c), d.body, d.in_reply_to));
+    await q.query(`UPDATE drafts SET body = $2, cc = $3, approved_by = $4, in_reply_to = $5 WHERE id = $1`, [draftId, body, cc.length ? cc : null, staff.userId, keeps ? d.in_reply_to : inReplyTo]);
     if (files.length) {
       await q.query(`DELETE FROM attachments WHERE draft_id = $1 AND message_id IS NULL`, [draftId]);
       for (const f of files) await q.query(`INSERT INTO attachments (account_id, conversation_id, draft_id, filename, mime, size, content) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [staff.accountId, c.id, draftId, f.filename, f.mime, f.bytes.length, f.bytes]);
     }
     await auditIn(q, staff.accountId, { kind: "person", userId: staff.userId }, "yes_given", c.id, { draftId, madeBy: d.made_by, ...(files.length ? { files: files.length } : {}), ...(cc.length ? { cc } : {}) });
-    // A reply answers the newest customer message at the moment of the yes.
-    const inReplyTo = await lastCustomerMessageId(q, c.id);
     // Two people answering the same customer message: the first to say yes holds the claim. The second is told who
     // is replying and nothing is sent, unless they say "send anyway" after seeing that.
     const claim = await q.query(`INSERT INTO reply_claims (account_id, conversation_id, in_reply_to, user_id, user_name) VALUES ($1,$2,$3,$4,$5)
@@ -144,7 +147,7 @@ async function deliver(account: { id: number; name: string; text_line?: string |
     const d = (await q.query(`SELECT * FROM drafts WHERE id = $1`, [draftId])).rows[0];
     if (!d || d.approved_by == null || (d.status !== "waiting" && d.status !== "scheduled")) return null;
     const c = await conversationById(q, d.conversation_id);
-    return c ? { d, c, inReplyTo: await lastCustomerMessageId(q, c.id) } : null;
+    return c ? { d, c } : null;
   });
   if (!ctx) return { sent: false, refused: "Nothing was sent: this draft has no yes on record, or is no longer waiting." };
   const { d, c } = ctx;
@@ -153,15 +156,18 @@ async function deliver(account: { id: number; name: string; text_line?: string |
   const fromLine = c.channel === "email" || c.channel === "web" ? null : await lineFor(account.id, c.channel);
   const res = await sendToCustomer({
     account: { ...account, text_line: fromLine ?? account.text_line }, approval: { by: "pressed", userId, draftId },
-    channel: c.channel, to: addressOf(c), body: d.body, conversationId: c.id, inReplyTo: ctx.inReplyTo,
+    channel: c.channel, to: addressOf(c), body: d.body, conversationId: c.id, inReplyTo: d.in_reply_to,
     subject: c.channel === "email" ? replySubject(c.subject, account.name) : undefined,
     ...(d.cc?.length ? { cc: d.cc as string[] } : {}),
   });
-  if (res.sent) {
-    await withAccount(account.id, async (q) => {
-      // Only the request that really sent writes the message into the thread.
-      const done = await q.query(`UPDATE drafts SET status = 'sent', settled_at = now() WHERE id = $1 AND status IN ('waiting','scheduled') RETURNING id`, [draftId]);
-      if (!done.rows.length) return;
+  // Sent now, or on record as sent by a try that stopped before it could write the thread.
+  if (res.sent || res.went) {
+    const written = await withAccount(account.id, async (q) => {
+      // One request at a time writes the message into the thread, and only the first does.
+      await q.query(`SELECT id FROM conversations WHERE id = $1 FOR UPDATE`, [c.id]);
+      const twin = !res.sent && (await q.query(`SELECT 1 FROM drafts WHERE conversation_id = $1 AND id <> $2 AND status = 'sent' AND in_reply_to IS NOT DISTINCT FROM $3 AND lower(regexp_replace(trim(body), '\\s+', ' ', 'g')) = lower(regexp_replace(trim($4), '\\s+', ' ', 'g'))`, [c.id, draftId, d.in_reply_to, d.body])).rows.length > 0;
+      const done = await q.query(`UPDATE drafts SET status = $2, settled_at = now() WHERE id = $1 AND status IN ('waiting','scheduled') RETURNING id`, [draftId, twin ? "superseded" : "sent"]);
+      if (!done.rows.length || twin) return false;
       const mid = await addMessage(q, c, "person", d.body);
       if (mid != null) {
         // The carrier's own id for the message, so its later delivery reports find it.
@@ -173,12 +179,13 @@ async function deliver(account: { id: number; name: string; text_line?: string |
         // The satisfaction question: the ticket stays solved, and the asking is recorded.
         await q.query(`UPDATE conversations SET csat_asked_at = now(), status = 'solved' WHERE id = $1`, [c.id]);
         await auditIn(q, account.id, { kind: "person", userId }, "satisfaction_asked", c.id, { draftId });
-        return;
+        return true;
       }
       await q.query(`UPDATE conversations SET needs_person = false, status = 'waiting_customer' WHERE id = $1`, [c.id]);
       await q.query(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting'`, [c.id]);
+      return true;
     });
-    emitLater(account.id, "reply.sent", { ticket: c.id, channel: c.channel, by: userId, body: d.body });
+    if (written) emitLater(account.id, "reply.sent", { ticket: c.id, channel: c.channel, by: userId, body: d.body });
   }
   return res;
 }

@@ -116,6 +116,16 @@ describe("connect a mailbox by IMAP and SMTP (task 77), against local mail serve
     const out = await post(`/api/desk/conversations/${id}/reply`, { body: "Yes we do." });
     expect(out.sent).toBe(false); expect(out.refused).toMatch(/refused/);
     expect((await t.rowsA(`SELECT 1 FROM messages WHERE conversation_id = $1 AND sender = 'person'`, [id])).length).toBe(0);
+    // The server takes a copy but refuses the customer: that is not a reply to the customer, and the copy is not sent twice.
+    const part = await mail({ from: "reject-two@example.com", cc: "friend@example.com", text: "Do you ship parts?" });
+    const before = delivered.length;
+    const half = await post(`/api/desk/conversations/${part}/reply`, { body: "Yes we do." });
+    expect(half.sent).toBe(false); expect(half.refused).toMatch(/reject-two@example\.com/);
+    await post(`/api/desk/conversations/${part}/reply`, { body: "Yes we do." });
+    expect(delivered.slice(before).map((m) => m.to)).toEqual([["friend@example.com"]]);
+    // The other way round it did reach the customer, and the person is told which copy did not go.
+    const copy = await mail({ from: "fine@example.com", cc: "reject-copy@example.com", text: "Do you ship parts?" });
+    expect(await post(`/api/desk/conversations/${copy}/reply`, { body: "Yes we do." })).toMatchObject({ sent: true, droppedCopies: ["reject-copy@example.com"] });
     delete process.env.INBOX_LIVE_SEND;
     await post("/api/desk/mailboxes", { address: "desk@harborbikes.example", imapHost: "127.0.0.1", imapPort, imapSecure: false, smtpHost: "127.0.0.1", smtpPort, smtpSecure: false, username: "testuser", password: "wrong" });
     const bad = await post(`/api/desk/mailboxes/${boxId}/check`, {});
