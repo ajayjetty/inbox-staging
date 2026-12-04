@@ -145,6 +145,8 @@ Also changed: the model reads which order a customer names; an address is marked
 
 Fix, with the failing test written first: the check may name several passages for one sentence, and its figures must be in the passages it names, so a figure from an article it does not name is still refused. Breaking that rule turns 2 tests red. **Not run on a real model yet.** Desk: `nice -n 10 npx tsx scripts/eval-broad.mts --models claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5 --repeat 3 --max-usd 5` on `v2`. Keep each model's results, as each run overwrites the file.
 
+**Retest at `bc9561c` (Opus 5.5, 1 run of 49 cases, about $0.55): 47 passed.** The three cases fixed above (service-book, service-puncture, hours-monday) pass on the real model. The two failures are the two already traced to the model: returns-unused-lock and warranty-crash. Both were refused and went to a person. This run was before the sending and opt-out work was merged.
+
 ## Roadmap item 11: ticket volume and staffing (on `v2`, 2026-12-03)
 
 Built on the owner's go of 2026-12-03. The Reports tab forecasts customer messages for each hour of the week from the last full weeks, and works out the people needed with Erlang C, from the business's own minutes per reply and reply target. Messages that arrive while the desk is closed are added to the first open hour. The forecast is checked on the last full week, and the miss is shown. Guide: `docs/staffing.md`. Code: `src/server/staffing.ts`, at `GET /api/desk/reports/staffing`.
