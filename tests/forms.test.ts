@@ -133,6 +133,17 @@ describe("a missing value is asked for, never guessed (task 116)", () => {
     await post(`/api/desk/forms/${formId}/links`, { links });
   });
 
+  it("a blank a person should type stays blank when nothing is typed, whatever else is on file; a choice the form does not offer is said", async () => {
+    const conv = (await t.mailIn({ from: "Ada Blank <blank@example.com>", text: "Return please." })).body.conversationId;
+    const links = ((await t.call(t.cookieA, "/api/desk/forms")).body.forms as Array<any>)[0].links;
+    await post(`/api/desk/forms/${formId}/links`, { links: { ...links, "Refund to": "ask" } });
+    const out = await post(`/api/desk/forms/${formId}/preview`, { conversationId: conv, typed: { "Refund to": "Gold bars" } });
+    await post(`/api/desk/forms/${formId}/links`, { links });
+    expect(out.missing).toContainEqual({ blank: "Reason for return", why: "nothing was typed for it" });
+    expect((await read(new Uint8Array(Buffer.from(out.pdfBase64, "base64")))).text("Reason for return")).toBeNull();
+    expect(out.missing).toContainEqual({ blank: "Refund to", why: '"Gold bars" is not one of the form\'s choices (Card, Store credit)' });
+  });
+
   it("an order is only a fact after a person approved looking it up: one named by the customer but not looked up is not used", async () => {
     const conv = (await t.mailIn({ from: "notlooked@example.com", text: "Please refund order 5512." })).body.conversationId;
     await new Promise((r) => setTimeout(r, 150));
