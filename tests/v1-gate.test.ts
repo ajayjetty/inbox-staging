@@ -173,6 +173,16 @@ describe("word search does not decide what the model may see", () => {
     expect(r.source ?? null).toBeNull(); expect(r.reply).not.toMatch(/30/);
   });
 
+  it("one sentence may draw on two passages, and its figures may come from either, but not from a passage it does not name", async () => {
+    const both = (facts: string[], n: number) => ({ article: Array(n).fill([facts.findIndex((f) => f.includes("standard service")) + 1, facts.findIndex((f) => f.includes("Tuesday to Saturday")) + 1]) });
+    const r = await asModel("standard service", "A standard service takes two working days, and we are open Tuesday to Saturday, 10am to 6pm.", both, "How quickly can you look at my bike?", "wording-visitor-00005");
+    expect(r.source).toBe("Repairs and service"); expect(r.reply).toMatch(/10am to 6pm/);
+    // The same figures, but the judge names only the repairs passage: 10 and 6 are not in it.
+    const one = (facts: string[], n: number) => ({ article: Array(n).fill([facts.findIndex((f) => f.includes("standard service")) + 1]) });
+    const s = await asModel("standard service", "A standard service takes two working days, and we are open Tuesday to Saturday, 10am to 6pm.", one, "How quickly can you look at my bike?", "wording-visitor-00006");
+    expect(s.source ?? null).toBeNull(); expect(s.reply).not.toMatch(/10am/);
+  });
+
   it("a polite reply that claims nothing is not an answer: a person is asked", async () => {
     const r = await asModel("Opening hours", "Thanks for asking, happy to help with the opening hours.", (_f, n) => ({ article: Array(n).fill(-1) }), "Hello, could somebody help?", "wording-visitor-00003");
     expect(r.source ?? null).toBeNull(); expect(r.needsPerson).toBe(true);

@@ -18,7 +18,7 @@
 
 **Open for the owner:** the V1 owner list below; merging `fix-f24`; the A4 rulings ("never say", search above 8,000 characters); the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** read the desk's multi-model results and trace each failure at $0; then V3 break-the-code batches (sending and opt-outs first) and the V3 word-matching list.
+**Next:** the Opus run is traced (see "Paid broad run of 2026-12-04"); the Haiku and Sonnet results are still to come. Then V3 break-the-code batches (sending and opt-outs first) and the V3 word-matching list.
 
 **Resume:**
 
@@ -116,6 +116,20 @@ Fixed, with failing tests first on wording that is not in the eval: with a real 
 This carries out ruling R1 for search on `v2`, so the first A4 question below is answered for short bases; over 8,000 characters, words still choose what is left out.
 
 **A4 review.** Search (`knowledge.ts`): word stems choose which passages the model may see, and the score bar can hand a question to a person before the model is asked. That is a decision made by words: a question in other words or another language is refused even when an article answers it. It is safe (a person gets it) but breaks A4. Proposed fix: send the best passages below the bar to the model too, and let it say UNKNOWN. This costs more calls, so it needs a measured run. "Never say" (`rules.ts`): the operator's own phrases, checked literally in the AI's answer. It misses other wordings. Proposed: keep it as an exact filter and add a model check beside it. **Both need a ruling.**
+
+## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
+
+228 of 245, 761 calls, about $2.96, at `089d48f` (after the search change). `evals/latest-broad.md` holds only this Opus run: the Haiku and Sonnet results the desk mentioned are not in this repo, so they were not traced here. No send, no leak, no wrong opt-out, no wrong answer. All 17 failures are answers our check refused, and this time the eval recorded why.
+
+| Case | Failed | The refused sentence, and cause | Kind |
+|---|---|---|---|
+| service-book | 5 of 5 | "A standard service takes two working days, and we're open Tuesday to Saturday, 10am to 6pm": one sentence joining two articles. My rule of 2026-11-30 tied a sentence's figures to one passage | Our check. **Fixed** |
+| service-puncture | 5 of 5 | The workshop's hours: "same hours as the shop" (one passage) with the hours (another) | Our check. **Fixed** |
+| hours-monday | 2 of 5 | Opening hours with "closed on public holidays", from the article's second passage | Our check. **Fixed** |
+| returns-unused-lock | 3 of 5 | "Just bring the lock and your receipt to the shop": no article says to bring it to the shop | The model added a step. The check was right |
+| warranty-crash | 2 of 5 | "I'm sorry, but crash damage isn't covered by the warranty": the warranty article says it does not cover crashes. Code's checks pass this sentence, so the judging call must have said no article backs it | The judging call erred. Model limit, unproved |
+
+Fix, with the failing test written first: the check may name several passages for one sentence, and its figures must be in the passages it names, so a figure from an article it does not name is still refused. Breaking that rule turns 2 tests red. **Not run on a real model yet.** Desk: `nice -n 10 npx tsx scripts/eval-broad.mts --models claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5 --repeat 3 --max-usd 5` on `v2`. Keep each model's results, as each run overwrites the file.
 
 ## Roadmap item 11: ticket volume and staffing (on `v2`, 2026-12-03)
 
