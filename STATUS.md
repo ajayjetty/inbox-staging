@@ -19,7 +19,7 @@
 
 **Owner:** (1) merge `fix-security` into `main`, the hand-test build: until then a person with a lower role on it can read the staff list and customer exports, and two-step sign-in can be switched off with no code; (2) the V1 owner list below; (3) the A4 rulings ("never say", search above 8,000 characters); (4) whether to pay for one more small model call per customer message in chats a person has taken over, so reports need no thank-you phrase list; (5) the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** the next V3 break-the-code batches: forms and imports; then backups, jobs and webhooks. The desk's Haiku and Sonnet results are still to come.
+**Next:** the next V3 break-the-code batches: backups, jobs and webhooks; then customers, merging and tickets. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -163,6 +163,14 @@ Three faults, each with a test that goes red without the fix. 1 and 2 were repro
 23 rules were broken on purpose and all turn a test red. The full suite passed 665 tests, with 5 skipped.
 
 Known and left: a closing "Thanks!" from a customer reopens the ticket and can be escalated as unanswered. It needs the same owner decision as the thank-you phrase list.
+
+## Forms and imports (on `v2`, 2026-12-04)
+
+Four faults, each reproduced first, then fixed with a test that goes red without the fix: importing a Markdown article removed underscores from email addresses and file names; imported messages with no date were left out without being listed; a customer date field accepted days that do not exist; and the private-network check missed some private addresses written in IPv6 (F27).
+
+24 rules were broken on purpose: 23 turn a test red, 2 of them only through a new test. The last (an order nobody approved looking up) changes nothing when broken, because such a row holds no order. The full suite passed 669 tests, with 5 skipped.
+
+Known and left: importing an article keeps a link's words but not its address.
 
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 
