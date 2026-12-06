@@ -303,3 +303,30 @@ describe("junk (task 39)", () => {
     expect((await t.call(t.cookieB, `/api/desk/conversations/${id}/junk`, {})).body.ok).toBe(false);
   });
 });
+
+describe("merging into a finished ticket, and tags in any language", () => {
+  const post = (path: string, body: unknown) => t.call(t.cookieA, path, body).then((r) => r.body);
+  it("a ticket still waiting, merged into a solved one, brings it back to the team; undo puts it back to solved", async () => {
+    const solved = (await t.mailIn({ from: "merge-done@example.com", text: "Old question" })).body.conversationId;
+    await post(`/api/desk/conversations/${solved}/status`, { status: "solved" });
+    await t.textIn({ From: "+12025550127", Body: "New question, still waiting" });
+    const open = (await t.rowsA(`SELECT id FROM conversations WHERE visitor_key = '+12025550127'`))[0].id;
+    const merged = await post(`/api/desk/conversations/${open}/merge`, { into: solved });
+    expect((await t.rowsA(`SELECT status, solved_at FROM conversations WHERE id = $1`, [solved]))[0]).toEqual({ status: "waiting_us", solved_at: null });
+    expect(((await t.call(t.cookieA, "/api/desk/conversations?status=active")).body.conversations as any[]).some((c) => c.id === solved)).toBe(true);
+    expect((await post(`/api/desk/merges/${merged.mergeId}/undo`, {})).ok).toBe(true);
+    expect((await t.rowsA(`SELECT status FROM conversations WHERE id = $1`, [solved]))[0].status).toBe("solved");
+    // Two finished tickets merged stay finished.
+    const a = (await t.mailIn({ from: "merge-a@example.com", text: "A" })).body.conversationId, b = (await t.mailIn({ from: "merge-b@example.com", text: "B" })).body.conversationId;
+    for (const id of [a, b]) await post(`/api/desk/conversations/${id}/status`, { status: "solved" });
+    await post(`/api/desk/conversations/${a}/merge`, { into: b });
+    expect((await t.rowsA(`SELECT status FROM conversations WHERE id = $1`, [b]))[0].status).toBe("solved");
+  });
+
+  it("a tag keeps its letters in any language", async () => {
+    const id = (await t.mailIn({ from: "tags@example.com", text: "Hello" })).body.conversationId;
+    for (const tag of ["Café", "返品", "Größe", "إرجاع"]) expect((await post(`/api/desk/conversations/${id}/tags`, { tag })).ok, tag).toBe(true);
+    expect((await post(`/api/desk/conversations/${id}/tags`, { tag: "!!!" })).ok).toBe(false);
+    expect((await t.rowsA(`SELECT tag FROM conversation_tags WHERE conversation_id = $1 ORDER BY tag`, [id])).map((r) => r.tag).sort()).toEqual(["café", "größe", "إرجاع", "返品"].sort());
+  });
+});

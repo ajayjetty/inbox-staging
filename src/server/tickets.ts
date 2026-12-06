@@ -77,7 +77,8 @@ export async function setPriority(staff: Staff, conversationId: number, priority
 }
 
 export function cleanTag(raw: unknown): string {
-  return String(raw ?? "").toLowerCase().replace(/[^a-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-").slice(0, 40);
+  // Letters of any language: a tag in German, Japanese or Arabic keeps its letters.
+  return String(raw ?? "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N} _-]+/gu, "").trim().replace(/\s+/g, "-").slice(0, 40);
 }
 
 export async function tag(staff: Staff, conversationId: number, raw: unknown, add: boolean): Promise<{ ok: boolean; why?: string; tags?: string[] }> {

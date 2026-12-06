@@ -66,7 +66,7 @@ export async function mergeCustomers(staff: Staff, fromId: number, intoId: numbe
 export async function mergeTickets(staff: Staff, fromId: number, intoId: number): Promise<Result> {
   if (fromId === intoId) return { ok: false, why: "Pick two different tickets." };
   return withAccount(staff.accountId, async (q) => {
-    const rows = (await q.query(`SELECT id, status, channel, merged_into, visitor_name, visitor_email, visitor_phone FROM conversations WHERE id IN ($1,$2)`, [fromId, intoId])).rows;
+    const rows = (await q.query(`SELECT id, status, solved_at, channel, merged_into, visitor_name, visitor_email, visitor_phone FROM conversations WHERE id IN ($1,$2)`, [fromId, intoId])).rows;
     const from = rows.find((r) => r.id === fromId), into = rows.find((r) => r.id === intoId);
     if (!from || !into) return { ok: false, why: "One of those tickets does not exist." };
     if (from.merged_into || into.merged_into) return { ok: false, why: "One of those tickets is already merged into another." };
@@ -80,9 +80,13 @@ export async function mergeTickets(staff: Staff, fromId: number, intoId: number)
     // A draft written for the old ticket would go to the old ticket's address; it is set aside, never moved.
     const drafts = (await q.query<{ id: number }>(`UPDATE drafts SET status = 'superseded', settled_at = now() WHERE conversation_id = $1 AND status = 'waiting' RETURNING id`, [fromId])).rows.map((r) => r.id);
     await q.query(`UPDATE conversations SET merged_into = $2, status = 'closed', needs_person = false WHERE id = $1`, [fromId, intoId]);
+    // A ticket still waiting for an answer, merged into one that was done, brings that one back to the team: its
+    // question would otherwise sit unseen in a solved ticket.
+    const done = (s: string) => s === "solved" || s === "closed", reopened = !done(from.status) && done(into.status);
+    if (reopened) await q.query(`UPDATE conversations SET status = 'waiting_us', solved_at = NULL WHERE id = $1`, [intoId]);
     await q.query(`UPDATE conversations SET last_message_at = greatest(last_message_at, (SELECT max(created_at) FROM messages WHERE conversation_id = $1)) WHERE id = $1`, [intoId]);
     const mergeId = (await q.query<{ id: number }>(`INSERT INTO merges (account_id, kind, from_id, into_id, detail, user_id) VALUES ($1,'ticket',$2,$3,$4,$5) RETURNING id`,
-      [staff.accountId, fromId, intoId, JSON.stringify({ messages: messages.map((m) => ({ id: m.id, note: m.note })), notes, addedTags, drafts, status: from.status }), staff.userId])).rows[0].id;
+      [staff.accountId, fromId, intoId, JSON.stringify({ messages: messages.map((m) => ({ id: m.id, note: m.note })), notes, addedTags, drafts, status: from.status, ...(reopened ? { intoStatus: into.status, intoSolvedAt: into.solved_at } : {}) }), staff.userId])).rows[0].id;
     await auditIn(q, staff.accountId, person(staff), "tickets_merged", intoId, { from: fromId, into: intoId, mergeId, messages: messages.length });
     return { ok: true, mergeId };
   });
@@ -119,4 +123,7 @@ async function undoTicket(q: Q, fromId: number, intoId: number, d: Record<string
   if (d.drafts?.length) await q.query(`UPDATE drafts SET status = 'waiting', settled_at = NULL WHERE id = ANY($1::int[]) AND status = 'superseded'
     AND NOT EXISTS (SELECT 1 FROM drafts n WHERE n.conversation_id = $2 AND n.status = 'waiting')`, [d.drafts, fromId]);
   await q.query(`UPDATE conversations SET merged_into = NULL, status = $2 WHERE id = $1`, [fromId, d.status ?? "open"]);
+  // The kept ticket goes back to done, unless the customer has written to it since.
+  if (d.intoStatus) await q.query(`UPDATE conversations SET status = $2, solved_at = $3 WHERE id = $1 AND status = 'waiting_us'
+    AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = $1 AND m.sender = 'customer' AND m.created_at > (SELECT created_at FROM merges WHERE kind = 'ticket' AND from_id = $4 AND into_id = $1 ORDER BY id DESC LIMIT 1))`, [intoId, d.intoStatus, d.intoSolvedAt ?? null, fromId]);
 }

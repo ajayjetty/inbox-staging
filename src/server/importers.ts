@@ -28,7 +28,7 @@ export type Parsed = { tickets: ImportedTicket[]; problems: string[] };
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const date = (v: unknown): Date | null => { if (v == null || v === "") return null; const d = typeof v === "number" ? new Date(v < 1e11 ? v * 1000 : v) : new Date(String(v)); return Number.isNaN(d.getTime()) ? null : d; };
 const plain = (html: unknown, text?: unknown): string => (typeof text === "string" && text.trim() ? text : /<[a-z][^>]*>/i.test(String(html ?? "")) ? htmlToText(String(html)) : String(html ?? "")).trim();
-const tagsOf = (v: unknown): string[] => [...new Set(arr(v).map((t) => String(typeof t === "object" && t ? (t as any).name ?? (t as any).title ?? "" : t).toLowerCase().trim().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)).filter(Boolean))].slice(0, 20);
+const tagsOf = (v: unknown): string[] => [...new Set(arr(v).map((t) => String(typeof t === "object" && t ? (t as any).name ?? (t as any).title ?? "" : t).normalize("NFC").toLowerCase().trim().replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-").replace(/^-|-$/g, "").slice(0, 40)).filter(Boolean))].slice(0, 20);
 const finish = (source: string, t: Partial<ImportedTicket> & { externalId: string }, problems: string[]): ImportedTicket | null => {
   const messages = (t.messages ?? []).filter((m) => m.body && m.at).sort((a, b) => a.at.getTime() - b.at.getTime());
   if (!messages.length) { problems.push(`${source} ${t.externalId}: no messages with text and a date, left out`); return null; }
