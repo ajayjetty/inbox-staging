@@ -17,9 +17,9 @@
 
 **Running:** the desk is running Inbox on Haiku, Sonnet and Opus (2026-12-03). The results are to come to this lane.
 
-**Owner:** (1) merge `fix-security` into `main`, the hand-test build: until then a person with a lower role on it can read the staff list and customer exports, and two-step sign-in can be switched off with no code; (2) the V1 owner list below; (3) the A4 rulings ("never say", search above 8,000 characters); (4) whether to pay for one more small model call per customer message in chats a person has taken over, so reports need no thank-you phrase list; (5) the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
+**Owner:** (1) merge `fix-security` into `main`, the hand-test build: until then a person with a lower role on it can read the staff list and customer exports, and two-step sign-in can be switched off with no code. `main` also sends card numbers to webhooks in full (F28); that fix is not on `fix-security` yet; (2) the V1 owner list below; (3) the A4 rulings ("never say", search above 8,000 characters); (4) whether to pay for one more small model call per customer message in chats a person has taken over, so reports need no thank-you phrase list; (5) the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** the next V3 break-the-code batches: backups, jobs and webhooks; then customers, merging and tickets. The desk's Haiku and Sonnet results are still to come.
+**Next:** the next V3 break-the-code batches: customers, merging and tickets; then the chat widget and the knowledge base. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -171,6 +171,17 @@ Four faults, each reproduced first, then fixed with a test that goes red without
 24 rules were broken on purpose: 23 turn a test red, 2 of them only through a new test. The last (an order nobody approved looking up) changes nothing when broken, because such a row holds no order. The full suite passed 669 tests, with 5 skipped.
 
 Known and left: importing an article keeps a link's words but not its address.
+
+## Background jobs, backups and webhooks (on `v2`, 2026-12-04)
+
+Four faults, fixed with a test each that goes red without the fix. 1 to 3 were reproduced first; 4 was found by reading the code.
+
+1. **F28.** Card, bank and ID numbers were removed from a stored message but kept in full in alerts, ticket subjects, staff notes, the audit trail and other places, and sent in full to webhooks. They are now taken out once, where each message comes in, and again before a webhook is called. Rows stored before the fix keep theirs.
+2. A webhook could not be switched off: saving it again added a second one. The Setup tab now has a switch for each. **The switch was not walked in a browser** (the in-app browser timed out starting the demo).
+3. A background job that stopped the server was tried again for ever. It is now given up after its allowed tries, with its contents emptied.
+4. Restoring a backup made before a later migration step skipped that step's changes to existing rows. Steps 2 and 12 now carry those changes separately, and a restore runs them.
+
+22 rules were broken on purpose and all 22 turn a test red. The full suite passed 673 tests, with 5 skipped, before the last test was added; `tests/jobs.test.ts` with it passes 11 of 11.
 
 ## Paid broad run of 2026-12-04 (Opus 5.5, 5 runs), traced at $0
 

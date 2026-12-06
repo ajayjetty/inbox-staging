@@ -90,6 +90,17 @@ describe("the job queue (task 174)", () => {
 });
 
 describe("a job that takes the server down", () => {
+  it("a slow worker that comes back after another took its job changes nothing", async () => {
+    let finishFirst = () => {}, runs = 0;
+    jobs.defineJob("comes_back", { lockSeconds: 1 }, async () => { if (++runs === 1) { await new Promise<void>((r) => { finishFirst = r; }); return "late"; } return "in time"; });
+    const id = (await jobs.enqueue("comes_back", {}))!;
+    const first = jobs.runDueJobs("slow", at(0), 1);
+    for (let i = 0; i < 50 && runs === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    await jobs.runDueJobs("quick", at(5000), 1);
+    finishFirst(); await first;
+    expect((await all(`id = ${id}`))[0]).toMatchObject({ state: "done", result: "in time" });
+  });
+
   it("is given up after the tries it was allowed, and its payload is emptied; a repeating job is never given up", async () => {
     let runs = 0;
     jobs.defineJob("crasher", { lockSeconds: 1 }, async () => { runs++; await new Promise(() => {}); });
