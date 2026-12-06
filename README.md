@@ -108,11 +108,13 @@ npm run typecheck
 npm run quality     # build checks: rules, claims, settings, links, licences, scan
 ```
 
+Current count, 2026-12-04 on the `v2` branch: 673 passed, 5 skipped, 0 failed. Every measured result, test counts and real-model runs included, is in [METRICS.md](METRICS.md).
+
 CI runs these on both databases, plus a dependency audit, a secret scan over the whole history, the quick start and an accessibility check.
 
 ## Project
 
-[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md) · [Upgrading](UPGRADING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md) · [Metrics](METRICS.md) · [Status](STATUS.md) · [Upgrading](UPGRADING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Licence
 

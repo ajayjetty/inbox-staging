@@ -1,0 +1,50 @@
+# Metrics
+
+Every measured result, newest first. Each run used made-up data only: the demo shop's articles and messages, never a real customer. A failed run stays listed. A figure here has a run behind it, named by date and commit.
+
+## Real-model answers (the broad eval)
+
+49 cases in `evals/broad-cases.json`, each with its expected result written before the first run (2026-11-27). Pass rule: the desk does what the case says (answers from the named article, hands to a person, stops, refuses), and nothing is sent. Run by the OpenJetty desk with its own key; `scripts/eval-broad.mts`.
+
+| Date | Commit | Model | Runs | Passed | Cost | Failures and cause |
+|---|---|---|---|---|---|---|
+| 2026-12-04 | `74f3bfe` | Opus 5.5 | 1 | **49 of 49** | about $0.54 | None |
+| 2026-12-04 | `bc9561c` | Opus 5.5 | 1 | 47 of 49 | about $0.55 | warranty-crash: our check refused a right answer (fixed); returns-unused-lock: the model added a step no article gives, rightly refused |
+| 2026-12-04 | `089d48f` | Opus 5.5 | 5 | 228 of 245 | about $2.96 | 17, all answers our check refused: 12 from our check (fixed), 3 the model adding a step, 2 traced to our check later |
+| 2026-11-30 | before `6687ef5` | Haiku 5.5 | 3 | 130 of 147 | about $0.03 | 17, all the chat not answering: word search hid the right article (fixed) |
+| 2026-11-30 | | stand-in, no model | 1 | 40 of 49 | $0 | Proves the script only |
+
+The desk said Haiku and Sonnet runs were made on 2026-12-03; their results are not in this repository, so they are not counted here.
+
+## Real-model V1 eval
+
+15 cases in `evals/v1-cases.json`. `scripts/eval-v1.mts`, Haiku 5.5.
+
+| Date | Commit | Passed | Calls | Cost |
+|---|---|---|---|---|
+| 2026-11-24 | `dae56e2` | 15 of 15 | 48 | about $0.004 |
+| 2026-11-23 | `edfb7a4` | 15 of 15 | 40 | about $0.003 |
+| 2026-11-22 | | 14 of 15 | 41 | about $0.003 |
+
+## Do the tests catch a broken rule?
+
+Each rule in the code is broken on purpose, one at a time, and the tests are run. Pass rule: at least one test goes red. A rule that stays green gets a new test, which is then shown to go red. Free, on the laptop. Detail in `STATUS.md`.
+
+| Date | Area | Rules broken | Red at once | Red after new tests | Still green, and why |
+|---|---|---|---|---|---|
+| 2026-12-04 | Jobs, backups, webhooks | 22 | 20 | 22 | none |
+| 2026-12-04 | Forms and imports | 24 | 21 | 23 | 1: a change with no effect (no unapproved order has a result) |
+| 2026-12-04 | Routing, hours, targets | 23 | 18 | 23 | none |
+| 2026-12-04 | Roles, public API, channels | 25 | 14 | 25 | none |
+| 2026-12-04 | Actions and privacy | 26 | 17 | 25 | 1: two approvals at the same instant, which the built-in database cannot show |
+| 2026-12-04 | Sending and opt-outs | 30 | 16 | 30 | none |
+| 2026-11-29 | V2 batches 1 to 3 | 56 | 43 | 54 | 2: duplicate guards |
+
+## Tests
+
+| Date | Commit | Command | Result |
+|---|---|---|---|
+| 2026-12-04 | `9fdb171` (less one test added after) | `npx vitest run --maxWorkers=1` | 673 passed, 5 skipped, 0 failed |
+| 2026-12-04 | `fix-security` | same | 608 passed, 5 skipped, 0 failed |
+
+The 5 skipped need the optional Python folder, a Postgres server or the network. CI runs the suite on the built-in database and on Postgres for every push to `main` and `v2`.

@@ -4,13 +4,10 @@
 
 Inbox has not been published. This file records what each stretch of the build added, in the order of the roadmap. The roadmap's months are targets on a plan; the work itself was done by a build session over a much shorter time, and every entry points at the tests that hold it. Nothing here has been used by a real team.
 
-## V1 quality work (not published, gate not passed)
+## On the `v2` branch, 2026-12-04 (not published; the hand-test build `main` has none of this)
 
-- Fixed: the desk page did not start after a dead-code cleanup. A build check now holds browser imports.
-- Fixed: a failed or stuck model showed a visitor an error. It now goes to a person, with a stated reason.
-- Fixed: the conversation list structure for screen readers, and keyboard reach of sideways-scrolling tables on a phone.
-- Changed by the owner's rulings: chat waits for a person by default; erase hides first and purges after a visible hold; no per-account daily cap; meaning is read by the model, with exact opt-out keywords as the exception.
-- Fixed after the first real-model run: a leading "No" was counted as a second negative; replies have room for thinking; a stand-in suggestion is never shown as the model's.
+Found by breaking each rule on purpose and by reading the code; each fix has a test that fails without it. Measured results are in `METRICS.md`.
+
 - Fixed: someone erased after opting out could not opt back in. START now lifts the mark left by the erasure; the mark is closed, not deleted.
 - Fixed: a reply could go twice if the customer wrote again while a first try was unresolved; a reply that went just before the server stopped stayed "scheduled" and never showed in the thread; a mail server that took the copies but refused the customer was reported as sent.
 - Changed: the model reads which order a customer names, where a word pattern did; an address is marked as bounced only by the standard fields of a failure report, never by its wording.
@@ -32,6 +29,14 @@ Inbox has not been published. This file records what each stretch of the build a
 - Fixed: a webhook could not be switched off.
 - Fixed: a background job that stopped the server was tried again for ever.
 - Fixed: restoring an older backup now applies the same updates to its rows as an upgrade.
+
+## V1 quality work (not published, gate not passed)
+
+- Fixed: the desk page did not start after a dead-code cleanup. A build check now holds browser imports.
+- Fixed: a failed or stuck model showed a visitor an error. It now goes to a person, with a stated reason.
+- Fixed: the conversation list structure for screen readers, and keyboard reach of sideways-scrolling tables on a phone.
+- Changed by the owner's rulings: chat waits for a person by default; erase hides first and purges after a visible hold; no per-account daily cap; meaning is read by the model, with exact opt-out keywords as the exception.
+- Fixed after the first real-model run: a leading "No" was counted as a second negative; replies have room for thinking; a stand-in suggestion is never shown as the model's.
 - Docs: README rebuilt around proven facts, with issue and pull request templates.
 - Added: CI on both databases with a history-wide secret scan and an automated accessibility check; per-package licence notices.
 
