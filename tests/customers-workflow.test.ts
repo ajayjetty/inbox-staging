@@ -323,6 +323,28 @@ describe("merging into a finished ticket, and tags in any language", () => {
     expect((await t.rowsA(`SELECT status FROM conversations WHERE id = $1`, [b]))[0].status).toBe("solved");
   });
 
+  it("undo leaves alone what has moved on since: a conversation now with someone else, a draft replaced by a newer one; closing keeps the solved time", async () => {
+    const cid = async (email: string) => (await t.rowsA<{ id: number }>(`SELECT id FROM customers WHERE email = $1`, [email]))[0].id;
+    for (const e of ["u-a@example.com", "u-b@example.com", "u-c@example.com"]) await t.mailIn({ from: e, text: "Hello" });
+    const [a, b, c] = [await cid("u-a@example.com"), await cid("u-b@example.com"), await cid("u-c@example.com")];
+    const first = await post(`/api/desk/customers/${a}/merge`, { into: b });
+    await post(`/api/desk/customers/${b}/merge`, { into: c });
+    expect((await post(`/api/desk/merges/${first.mergeId}/undo`, {})).ok).toBe(true);
+    expect((await t.rowsA(`SELECT customer_id FROM conversations WHERE visitor_email = 'u-a@example.com'`))[0].customer_id).toBe(c);
+    const from = (await t.mailIn({ from: "d-from@example.com", text: "Can I return an unused item?" })).body.conversationId, into = (await t.mailIn({ from: "d-into@example.com", text: "Hello" })).body.conversationId;
+    const old = (await t.waitingDraft(from)).id;
+    const merged = await post(`/api/desk/conversations/${from}/merge`, { into });
+    await t.mailIn({ from: "d-from@example.com", text: "Do you ship parts?" });
+    expect((await post(`/api/desk/merges/${merged.mergeId}/undo`, {})).ok).toBe(true);
+    expect((await t.rowsA(`SELECT status FROM drafts WHERE id = $1`, [old]))[0].status).toBe("superseded");
+    expect((await t.rowsA(`SELECT count(*)::int AS n FROM drafts WHERE conversation_id = $1 AND status = 'waiting'`, [from]))[0].n).toBe(1);
+    await post(`/api/desk/conversations/${into}/status`, { status: "solved" });
+    const solvedAt = (await t.rowsA(`SELECT solved_at FROM conversations WHERE id = $1`, [into]))[0].solved_at;
+    await new Promise((r) => setTimeout(r, 20));
+    await post(`/api/desk/conversations/${into}/status`, { status: "closed" });
+    expect((await t.rowsA(`SELECT solved_at FROM conversations WHERE id = $1`, [into]))[0].solved_at).toEqual(solvedAt);
+  });
+
   it("a tag keeps its letters in any language", async () => {
     const id = (await t.mailIn({ from: "tags@example.com", text: "Hello" })).body.conversationId;
     for (const tag of ["Café", "返品", "Größe", "إرجاع"]) expect((await post(`/api/desk/conversations/${id}/tags`, { tag })).ok, tag).toBe(true);
