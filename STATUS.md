@@ -19,7 +19,7 @@
 
 **Owner:** (1) merge `fix-security` into `main`, the hand-test build: until then a person with a lower role on it can read the staff list and customer exports, and two-step sign-in can be switched off with no code. `main` also sends card numbers to webhooks in full (F28); that fix is not on `fix-security` yet; (2) the V1 owner list below; (3) the A4 rulings ("never say", search above 8,000 characters); (4) whether to pay for one more small model call per customer message in chats a person has taken over, so reports need no thank-you phrase list; (5) a website chat visitor who types an email address is joined to the customer with that address (task 32, so one person's chat, email and enquiries show together). Anyone can type anyone's address, so a stranger's chat can land on a real customer's page. Keep it, or join only visitors the business's own site vouches for and leave typed addresses on the chat alone; (6) the `v2` line in `.github/workflows/ci.yml`, which costs Actions minutes.
 
-**Next:** the next V3 break-the-code batches: the chat widget and the knowledge base; then reports and staffing. The desk's Haiku and Sonnet results are still to come.
+**Next:** the next V3 break-the-code batch: reports and staffing; then the setup file, examples and the tool server. The desk's Haiku and Sonnet results are still to come.
 
 **Resume:**
 
@@ -182,6 +182,10 @@ Four faults, fixed with a test each that goes red without the fix. 1 to 3 were r
 4. Restoring a backup made before a later migration step skipped that step's changes to existing rows. Steps 2 and 12 now carry those changes separately, and a restore runs them.
 
 22 rules were broken on purpose and all 22 turn a test red. The full suite passed 673 tests, with 5 skipped, before the last test was added; `tests/jobs.test.ts` with it passes 11 of 11.
+
+## Website chat and the knowledge base (on `v2`, 2026-12-08)
+
+One fault, reproduced first and fixed with a test that goes red without the fix: an article longer than 200,000 characters lost its end without a word when saved or imported. 20 rules were broken on purpose: 18 turn a test red, 3 of them through tests in other files; the other 2 change nothing when broken. One finding is left for the owner, not changed: a chat visitor who types an email address is joined to the customer with that address (owner list, item 5).
 
 ## Customers, merging and tickets (on `v2`, 2026-12-05)
 

@@ -42,7 +42,7 @@ Each rule in the code is broken on purpose, one at a time, and the tests are run
 
 | Date | Area | Rules broken | Red at once | Red after new tests | Still green, and why |
 |---|---|---|---|---|---|
-| 2026-12-08 | Website chat, knowledge base | 20 | 15 | 15 | 5 not yet re-checked against the wider test set |
+| 2026-12-08 | Website chat, knowledge base | 20 | 15 | 18 (3 by tests in other files) | 2 changes with no effect: the help search already reads live articles only; an answer with no article is already turned into "I do not know" earlier |
 | 2026-12-05 | Customers, merging, tickets | 23 | 20 | 23 | none |
 | 2026-12-04 | Jobs, backups, webhooks | 22 | 20 | 22 | none |
 | 2026-12-04 | Forms and imports | 24 | 21 | 23 | 1: a change with no effect (no unapproved order has a result) |
