@@ -35,6 +35,7 @@ Each rule in the code is broken on purpose, one at a time, and the tests are run
 
 | Date | Area | Rules broken | Red at once | Red after new tests | Still green, and why |
 |---|---|---|---|---|---|
+| 2026-12-08 | Website chat, knowledge base | 20 | 15 | 15 | 5 not yet re-checked against the wider test set |
 | 2026-12-05 | Customers, merging, tickets | 23 | 20 | 23 | none |
 | 2026-12-04 | Jobs, backups, webhooks | 22 | 20 | 22 | none |
 | 2026-12-04 | Forms and imports | 24 | 21 | 23 | 1: a change with no effect (no unapproved order has a result) |
@@ -48,7 +49,8 @@ Each rule in the code is broken on purpose, one at a time, and the tests are run
 
 | Date | Commit | Command | Result |
 |---|---|---|---|
-| 2026-12-05 | `v3-customers` | `npx vitest run --maxWorkers=1` | 677 passed, 5 skipped, 0 failed |
+| 2026-12-08 | `v3-judge` | `npx vitest run --maxWorkers=1` | 679 passed, 5 skipped, 0 failed |
+| 2026-12-05 | `v3-customers` | same | 677 passed, 5 skipped, 0 failed |
 | 2026-12-04 | `9fdb171` (less one test added after) | same | 673 passed, 5 skipped, 0 failed |
 | 2026-12-04 | `fix-security` | same | 608 passed, 5 skipped, 0 failed |
 

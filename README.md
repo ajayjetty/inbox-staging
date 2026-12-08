@@ -108,7 +108,7 @@ npm run typecheck
 npm run quality     # build checks: rules, claims, settings, links, licences, scan
 ```
 
-Current count, 2026-12-05 on the `v2` branch: 677 passed, 5 skipped, 0 failed. Every measured result, test counts and real-model runs included, is in [METRICS.md](METRICS.md).
+Current count, 2026-12-08 on the `v2` branch: 679 passed, 5 skipped, 0 failed. Every measured result, test counts and real-model runs included, is in [METRICS.md](METRICS.md).
 
 CI runs these on both databases, plus a dependency audit, a secret scan over the whole history, the quick start and an accessibility check.
 
