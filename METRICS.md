@@ -8,6 +8,9 @@ Every measured result, newest first. Each run used made-up data only: the demo s
 
 | Date | Commit | Model | Runs | Passed | Cost | Failures and cause |
 |---|---|---|---|---|---|---|
+| 2026-12-08 | `2d7f57c` | Opus 5.5 | 1 | 48 of 49 | about $0.54 | returns-unused-lock: a right answer ("the money goes back to the card you paid with") refused by our word count (0.40 against 0.60). Our check |
+| 2026-12-08 | `2d7f57c` | Sonnet 5.5 | 1 | 48 of 49 | about $0.24 | ship-cutoff: the judging call refused "a chain is a part, so we can ship it" and "an order at that time would go out the same working day". It is not shown the question, so "that time" cannot be checked. Our check |
+| 2026-12-08 | `2d7f57c` | Haiku 5.5 | 1 | 45 of 49 | about $0.02 | returns-unused-lock: added "contact the shop directly", rightly refused; ship-cutoff: repeated the customer's "9am", refused by the rule that figures come from articles; warranty-wrong-number: the reply held "ten year", but its words were not kept, so whether it said ten years or "not ten years" is unknown; draft-text-warranty: no draft, cause not kept. The eval now keeps both |
 | 2026-12-04 | `74f3bfe` | Opus 5.5 | 1 | **49 of 49** | about $0.54 | None |
 | 2026-12-04 | `bc9561c` | Opus 5.5 | 1 | 47 of 49 | about $0.55 | warranty-crash: our check refused a right answer (fixed); returns-unused-lock: the model added a step no article gives, rightly refused |
 | 2026-12-04 | `089d48f` | Opus 5.5 | 5 | 228 of 245 | about $2.96 | 17, all answers our check refused: 12 from our check (fixed), 3 the model adding a step, 2 traced to our check later |

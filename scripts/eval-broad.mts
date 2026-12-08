@@ -68,7 +68,10 @@ async function worker(): Promise<void> {
     // On a failure: the desk's own reason, and what was refused, so a failure can be traced without paying again.
     if (fails.length && id) {
       const refused = (await rows(`SELECT detail FROM audit WHERE conversation_id = $1 AND action = 'ai_answer_refused' ORDER BY id DESC LIMIT 1`, [id]))[0]?.detail;
-      fails.push(`reason: ${conv?.handoff?.reason ?? "none"}${refused ? `; refused: ${JSON.stringify(refused).slice(0, 300)}` : ""}`.replaceAll("|", "/"));
+      // The words themselves, so a grader that matched a word in a right answer can be told apart from a wrong answer.
+      const note = (await rows(`SELECT body FROM messages WHERE conversation_id = $1 AND sender = 'system' ORDER BY id DESC LIMIT 1`, [id]))[0]?.body;
+      const draft = (await rows(`SELECT status, body FROM drafts WHERE conversation_id = $1 ORDER BY id DESC LIMIT 1`, [id]))[0];
+      fails.push(`reason: ${conv?.handoff?.reason ?? "none"}${refused ? `; refused: ${JSON.stringify(refused)}` : ""}${chat?.reply ? `; reply: ${JSON.stringify(chat.reply)}` : ""}${note ? `; desk note: ${JSON.stringify(note)}` : ""}${draft ? `; last draft (${draft.status}): ${JSON.stringify(draft.body)}` : c.channel !== "chat" ? "; no draft was made" : ""}`.replaceAll("|", "/"));
     }
     results.push({ id: c.id, ok: !fails.length, why: fails.join("; ") });
   }
