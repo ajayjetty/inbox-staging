@@ -38,6 +38,16 @@ No measured figures exist yet for this build. None are stated.
 3. On his yes: write the pass or fail marks before the run (forecast miss on held-out weeks against "same week last
    week"), then run once on the held-out weeks and record the result, pass or fail.
 
+## Real-data candidates (searched 2026-12-08, nothing downloaded)
+
+The 12-08 yes referred to "the dataset you named earlier"; this lane had named none, so nothing was downloaded.
+Candidates sent to the controller for a specific yes:
+
+| Dataset | Source | What it holds | Size | Terms |
+|---|---|---|---|---|
+| Anonymous Bank call center, Israel, 1999 | Univ. Bern math-stat page (copy of the Technion data) | Every call for 12 months: arrival time, wait, service time | Not yet checked | No formal licence; users must credit the source and notify the data's author (an outward message, so Ajay's yes) |
+| NYC 311 Service Requests, one year slice | NYC OpenData (data.cityofnewyork.us) | Created time per request; no handling time | Full set over 40 million rows; a one-year slice by date filter | Public under NYC OpenData terms; no named licence on data.gov |
+
 ## What only Ajay decides
 
 - Which public dataset, if any, may be downloaded for the real-data test.
