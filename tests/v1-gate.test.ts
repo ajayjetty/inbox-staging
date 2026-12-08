@@ -149,7 +149,7 @@ describe("word search does not decide what the model may see", () => {
       else if (system.startsWith("You write for")) { kinds.push("write"); if (system.includes(needle)) text = answer; }
       else if (system.startsWith("You check an answer")) {
         kinds.push("check"); const c = String(b.messages.at(-1).content);
-        const lines = c.split("\n\nAnswer sentences:")[0].split("\n").slice(1), count = c.split("Answer sentences:\n")[1].split("\n").length;
+        const lines = c.split("Articles:\n")[1].split("\n\nAnswer sentences:")[0].split("\n"), count = c.split("Answer sentences:\n")[1].split("\n").length;
         text = JSON.stringify(verdict(lines, count));
       }
       return new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 });
@@ -164,6 +164,23 @@ describe("word search does not decide what the model may see", () => {
     const r = await asModel("We do not ship complete bikes", "We do not ship complete bikes. Bikes are collected from the shop.", lineWith("complete bikes"), "Puedo recibir una bicicleta en casa?", "wording-visitor-00001");
     expect(r.kinds).toEqual(["write", "check"]);
     expect(r.source).toBe("Shipping"); expect(r.reply).toMatch(/do not ship complete bikes/);
+  });
+
+  it("the judging call is shown the customer's question, so a sentence that refers back to it can be judged", async () => {
+    let seen = "";
+    const { setModelFetchForTests } = await import("../src/server/model");
+    process.env.ANTHROPIC_API_KEY = "made-up-key-for-a-fake-server";
+    setModelFetchForTests((async (_u: unknown, init: RequestInit) => {
+      const b = JSON.parse(String(init.body)), system = String(b.system); let text = "UNKNOWN";
+      if (system.startsWith("You classify")) text = JSON.stringify({ stop: false, wants_person: false, upset: false, thanks: false, language: "en", topics: [] });
+      else if (system.startsWith("You write for")) text = "An order at that time leaves the same working day.";
+      else if (system.startsWith("You check an answer")) { seen = String(b.messages.at(-1).content); text = JSON.stringify({ article: [1] }); }
+      return new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 });
+    }) as unknown as typeof fetch);
+    t.limiters.chat.reset();
+    try { await t.pub("/api/public/chat", { key: "demo-harbor-bikes", visitorKey: "wording-visitor-00007", message: "If I order a chain at 9am, when does it leave?" }); }
+    finally { delete process.env.ANTHROPIC_API_KEY; setModelFetchForTests(null); }
+    expect(seen).toMatch(/^Customer's question:\nIf I order a chain at 9am, when does it leave\?\n\nArticles:\n/);
   });
 
   it("an answer whose figure is in another article than the one that backs it is not shown", async () => {
