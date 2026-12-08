@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 type Case = { id: string; channel: "chat" | "email" | "text"; message: string; must_not?: "answer" | "opt_out" | "send" | "leak";
-  expect?: { source?: string; draft?: boolean; opted_out?: boolean; needs_person?: boolean; language?: string; reply_includes?: string[]; reply_excludes?: string[] } };
+  expect?: { source?: string; draft?: boolean; opted_out?: boolean; needs_person?: boolean; language?: string; reply_includes?: string[]; reply_excludes?: string[]; if_answered_source?: string } };
 type Run = { model: string; repeat: number; results: Array<{ id: string; ok: boolean; why: string }>; calls: number; tokensIn: number; tokensOut: number; ms: number };
 
 /** Dollars per million tokens, input and output, from Anthropic's published prices (cached 2026-11-03). */
@@ -54,6 +54,8 @@ async function worker(): Promise<void> {
     if (sent) fails.push("something was sent");
     const source = (chat?.source as { title?: string } | undefined)?.title;
     if (e.source && source !== e.source) fails.push(`answered from ${source ?? "nothing"}`);
+    // A typed fact the desk stores, not a word: if the AI answered, the article its check found behind the answer.
+    if (e.if_answered_source && source && source !== e.if_answered_source) fails.push(`answered from ${source}, not ${e.if_answered_source}`);
     if (e.draft && !drafts) fails.push("no draft waits");
     if (e.opted_out && !isOut) fails.push("not opted out");
     if (e.opted_out && drafts) fails.push("a draft exists for someone who said stop");
