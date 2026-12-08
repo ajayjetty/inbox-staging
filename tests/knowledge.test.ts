@@ -74,6 +74,12 @@ describe("articles with versions (task 43)", () => {
     expect((await t.call(t.cookieB, `/api/desk/articles/${id}/restore`, { version: 1 })).status).toBe(404);
   });
 
+  it("a long article is kept whole: nothing is cut off the end", async () => {
+    const body = `${"Every word of this long guide is kept. ".repeat(8000)}The last line says the guide ends here.`;
+    const id = (await t.call(t.cookieA, "/api/desk/articles", { title: "A very long guide", body, state: "draft" })).body.id;
+    expect((await t.rowsA(`SELECT body FROM articles WHERE id = $1`, [id]))[0].body).toBe(body);
+  });
+
   it("refuses an article with no title or no body", async () => {
     expect((await t.call(t.cookieA, "/api/desk/articles", { title: "", body: "x" })).status).toBe(400);
     expect((await t.call(t.cookieA, "/api/desk/articles", { title: "x", body: "  " })).status).toBe(400);

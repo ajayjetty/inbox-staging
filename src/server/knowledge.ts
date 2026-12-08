@@ -178,7 +178,7 @@ export type ArticleInput = { id?: number; title: string; body: string; state?: "
 
 /** Save an article. Every save keeps the version before it, and rebuilds the passages the search reads. */
 export async function saveArticle(accountId: number, a: ArticleInput, savedBy = "system"): Promise<number> {
-  const title = String(a.title ?? "").trim().slice(0, 200), body = String(a.body ?? "").trim().slice(0, 200_000), state = a.state === "draft" ? "draft" : "live";
+  const title = String(a.title ?? "").trim().slice(0, 200), body = String(a.body ?? "").trim(), state = a.state === "draft" ? "draft" : "live";
   if (!title || !body) throw new Error("An article needs a title and a body.");
   return withAccount(accountId, async (q) => {
     let id: number, version: number;

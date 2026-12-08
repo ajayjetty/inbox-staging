@@ -31,6 +31,7 @@ Found by breaking each rule on purpose and by reading the code; each fix has a t
 - Fixed: restoring an older backup now applies the same updates to its rows as an upgrade.
 - Fixed: merging a ticket still waiting for an answer into a solved one left the question unseen in a solved ticket.
 - Fixed: a tag lost its letters outside the English alphabet ("Café" became "caf"), and a tag written only in such letters was refused.
+- Fixed: an article longer than 200,000 characters lost its end without a word when saved in the desk or imported.
 
 ## V1 quality work (not published, gate not passed)
 
