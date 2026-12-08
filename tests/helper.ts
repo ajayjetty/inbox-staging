@@ -96,20 +96,23 @@ export async function boot() {
 /**
  * A real-model answer is followed by a second call: the model judges whether each sentence agrees with the articles.
  * A fake model that returns one fixed text would fail that call's shape and every answer would be refused. So a fake
- * passes each request through this first: for the agreement call it returns a verdict, agreeing with every sentence
- * unless the test gives its own. The sentences arrive as the answerer splits them, without their closing stop.
+ * passes each request through this first: for the agreement call it returns a verdict, its own or the test's. The sentences arrive as the answerer splits them, without their closing stop.
  */
 export function agreementReply(body: any, verdict?: (sentences: string[]) => boolean[] | string): string | null {
   const system = String(body?.system ?? body?.messages?.[0]?.content ?? "");
   if (!system.startsWith("You check an answer")) return null;
   const content = String(body.messages.at(-1).content);
   const asked = content.split("Answer sentences:\n")[1].split("\n").map((l: string) => l.replace(/^\d+\. /, ""));
-  const lines = content.split("\n\nAnswer sentences:")[0].split("\n").slice(1);
-  const v = verdict ? verdict(asked) : asked.map(() => true);
-  // A string is sent as the model's raw reply, so a test can give a malformed one.
-  if (typeof v === "string") return v;
+  const lines = content.split("Articles:\n")[1].split("\n\nAnswer sentences:")[0].split("\n");
   // "Yes" names the passage that shares most words with the sentence, as a reader would point to it.
   const stems = (x: string) => new Set(x.toLowerCase().match(/[a-z0-9]{2,}/g) ?? []);
   const nearest = (x: string) => { const w = stems(x); let at = 0, best = -1; lines.forEach((l: string, i: number) => { const n = [...stems(l)].filter((y) => w.has(y)).length; if (n > best) { best = n; at = i; } }); return at + 1; };
-  return JSON.stringify({ article: asked.map((x: string, i: number) => (v[i] ? nearest(x) : 0)) });
+  // With no verdict given, the fake judges as a careful reader would: a sentence is backed when most of its words are
+  // in one passage. This is the test's stand-in for the model only; the product itself never counts words.
+  const share = (x: string) => { const w = [...stems(x)]; return w.length ? Math.max(...lines.map((l: string) => { const have = stems(l); return w.filter((y) => have.has(y)).length / w.length; })) : 1; };
+  const v = verdict ? verdict(asked) : asked.map((x: string) => share(x) >= 0.6);
+  // A string is sent as the model's raw reply, so a test can give a malformed one.
+  if (typeof v === "string") return v;
+  // A short line the passages do not back (a greeting, a sign-off with the business's name) is "no claim", as the model says of it.
+  return JSON.stringify({ article: asked.map((x: string, i: number) => (v[i] ? nearest(x) : !verdict && stems(x).size <= 3 ? -1 : 0)) });
 }

@@ -351,7 +351,7 @@ describe("an answer that says the opposite with the same words (task 216)", () =
     { title: "Warranty", passage: "Frames carry a five year warranty against manufacturing faults. Parts carry one year." },
     { title: "Warranty", passage: "The warranty does not cover wear, crashes or bikes serviced with non-standard parts." },
   ].map((p, i) => ({ ...p, articleId: i + 1, score: 1 }));
-  const unsupported = async (answer: string) => (await import("../src/server/answerer")).unsupportedSentences(t.accountA, answer, passages as any);
+  const unsupported = async (answer: string) => (await import("../src/server/answerer")).unsupportedSentences(t.accountA, answer, passages as any, "A customer's question");
   // Whether a sentence says what the articles say, or the opposite in the same words, is the model's judgment. These
   // check the plumbing around it: what the model is asked, and that its verdict, and only its verdict, decides.
   const judged = async (verdict: ((s: string[]) => boolean[] | string) | undefined, run: (seen: any[]) => Promise<void>) => {
@@ -379,13 +379,14 @@ describe("an answer that says the opposite with the same words (task 216)", () =
     }
   });
 
-  it("a right answer is not refused for its contractions: the model judges it, and a made-up one is still refused without asking", async () => {
+  it("a right answer is not refused for its contractions or its wording: the model judges it, and a sentence it says nothing backs is refused", async () => {
     for (const s of ["No, I'm sorry, the warranty doesn't cover crash damage", "I\u2019m sorry, but crash damage isn\u2019t covered by the warranty"]) {
       await judged((asked) => asked.map(() => true), async (seen) => { expect(await unsupported(`${s}.`)).toEqual([]); expect(seen).toHaveLength(1); });
       await judged((asked) => asked.map(() => false), async () => { expect(await unsupported(`${s}.`)).toEqual([s]); });
     }
     await judged((asked) => asked.map(() => false), async () => { expect(await unsupported("No, it isn't.")).toEqual(["No, it isn't"]); });
-    await judged((asked) => asked.map(() => true), async (seen) => { expect(await unsupported("We're giving everybody's grandmother a free helicopter.")).toHaveLength(1); expect(seen).toHaveLength(0); });
+    // A sentence nothing backs is refused because the model says so, not because of its words.
+    await judged((asked) => asked.map(() => false), async () => { expect(await unsupported("We're giving everybody's grandmother a free helicopter.")).toHaveLength(1); });
   });
 
   it("a reply that is not one true or false per sentence marks every sentence unsupported; it never passes unchecked", async () => {
