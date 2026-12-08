@@ -12,6 +12,7 @@ import { audit } from "./audit";
 import { startSession, type Staff } from "./auth";
 import { ENV } from "./env";
 import { assertPublicUrl } from "./imports";
+import { publicFetch } from "./publicFetch";
 import { decrypt, encrypt } from "./secrets";
 
 const b64url = (b: Buffer): string => b.toString("base64url");
@@ -21,7 +22,7 @@ const callbackUrl = (): string => `${ENV.publicUrl.replace(/\/$/, "")}/api/sso/c
 type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string };
 async function discover(issuer: string): Promise<Discovery> {
   const base = (await assertPublicUrl(issuer, { allowPrivateForTests: ENV.allowPrivateTargetsForTests })).toString().replace(/\/+$/, "");
-  const resp = await fetch(`${base}/.well-known/openid-configuration`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
+  const resp = await publicFetch(`${base}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(10_000) });
   if (!resp.ok) throw new Error(`the sign-in system answered ${resp.status} when asked how it works`);
   const d = (await resp.json()) as Discovery;
   // The document must speak for the issuer it was fetched from, and every address in it is checked before use.
@@ -69,7 +70,7 @@ async function verifyIdToken(token: string, d: Discovery, clientId: string, nonc
   const header = JSON.parse(Buffer.from(h, "base64url").toString("utf8")), claims = JSON.parse(Buffer.from(p, "base64url").toString("utf8"));
   // Only RS256. In particular "none" and the shared-secret kinds are refused, whatever the token says about itself.
   if (header.alg !== "RS256") throw new Error(`the identity token is signed in a way that is not accepted (${String(header.alg)})`);
-  const resp = await fetch(d.jwks_uri, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
+  const resp = await publicFetch(d.jwks_uri, { signal: AbortSignal.timeout(10_000) });
   if (!resp.ok) throw new Error("the sign-in system's keys could not be fetched");
   const keys = ((await resp.json()) as { keys?: Jwk[] }).keys ?? [];
   const jwk = keys.find((k) => k.kty === "RSA" && (!header.kid || k.kid === header.kid));
@@ -93,7 +94,7 @@ export async function ssoFinish(code: string, state: string, ip: string | null):
   if (!c) return { why: "Single sign-on is no longer set up for this account." };
   try {
     const d = await discover(c.issuer);
-    const resp = await fetch(d.token_endpoint, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/x-www-form-urlencoded" },
+    const resp = await publicFetch(d.token_endpoint, { method: "POST", signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "authorization_code", code: String(code), redirect_uri: callbackUrl(), client_id: c.client_id, client_secret: decrypt(c.client_secret_enc), code_verifier: st.verifier }).toString() });
     if (!resp.ok) return { why: "The sign-in system did not accept the sign-in." };
     const claims = await verifyIdToken(String(((await resp.json()) as { id_token?: string }).id_token ?? ""), d, c.client_id, st.nonce);

@@ -14,7 +14,8 @@ export const ROLE_LABEL: Record<Role, string> = { read_only: "Read-only", agent:
 const atLeast = (have: string, need: Role): boolean => ROLES.indexOf(have as Role) >= ROLES.indexOf(need);
 
 type Rule = [method: "GET" | "POST" | "*", path: RegExp, needs: Role, what: string];
-const ID = "\\d+";
+// Anything the server itself would read as an id: "1.0" and "%31" reach customer 1 too, so they need the same role.
+const ID = "[^/]+";
 /** Read in order; the first line that matches decides. Paths are relative to /api/desk. */
 export const RULES: Rule[] = [
   // Owner only: people and sign-in.
@@ -62,7 +63,8 @@ export const RULES: Rule[] = [
 ];
 
 export function ruleFor(method: string, path: string): Rule | null {
-  const clean = path.replace(/\/+$/, "") || "/";
+  // The server answers an address in any letter case, so the table is read the same way.
+  const clean = path.toLowerCase().replace(/\/+$/, "") || "/";
   return RULES.find(([m, re]) => (m === "*" || m === method) && re.test(clean)) ?? null;
 }
 /** Null when allowed; otherwise the words to tell the person. */

@@ -59,9 +59,11 @@ export async function signOutPerson(staff: Staff, userId: number): Promise<{ ok:
 }
 
 /** Two-step sign-in, step one: make a secret for the person's authenticator app. Nothing is switched on yet. */
-export async function twoStepStart(staff: Staff): Promise<{ ok: boolean; secret: string; url: string }> {
+export async function twoStepStart(staff: Staff): Promise<{ ok: boolean; why?: string; secret?: string; url?: string }> {
   const secret = newSecret();
-  await sys((q) => q.query(`UPDATE users SET totp_secret_enc = $2, totp_enabled = false WHERE id = $1`, [staff.userId, encrypt(secret)]));
+  // While it is on, starting again would switch it off with no code. Switching it off asks for one.
+  const set = await sys((q) => q.query(`UPDATE users SET totp_secret_enc = $2 WHERE id = $1 AND NOT totp_enabled RETURNING id`, [staff.userId, encrypt(secret)]));
+  if (!set.rows.length) return { ok: false, why: "Two-step sign-in is already on. Turn it off first, with a code from your app." };
   return { ok: true, secret, url: otpauthUrl(secret, staff.email) };
 }
 /** Step two: the person proves the app works by typing a code. Recovery codes are shown once, here, and stored only as hashes. */

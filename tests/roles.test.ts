@@ -85,6 +85,13 @@ describe("roles and the rule table (task 141)", () => {
     }
   });
 
+  it("an address written another way is the same address: letter case, a trailing slash or a number written differently does not get past the role", async () => {
+    const customer = (await t.rowsA(`SELECT id FROM customers LIMIT 1`))[0].id;
+    for (const path of ["/People", "/PEOPLE/", "/Audit", "/audit/Export", "/Export/events.csv", "/api-Keys", "/Mailboxes", "/Erasures", `/customers/${customer}/Export`, `/customers/${customer}.0/export`, `/customers/0x${customer.toString(16)}/export`, `/customers/%20${customer}/export`])
+      for (const role of ["read_only", "agent"] as const) expect((await t.call(cookies[role], `/api/desk${path}`)).status, `${role} ${path}`).toBe(403);
+    expect((await t.call(cookies.owner, "/api/desk/People")).status).toBe(200);
+  });
+
   it("a read-only person can make nothing leave: every address that sends, approves or changes is refused", async () => {
     const id = (await t.mailIn({ from: "ro@example.com", text: "Can I return an unused item?" })).body.conversationId;
     const d = await t.waitingDraft(id);
@@ -172,7 +179,13 @@ describe("two-step sign-in (task 143)", () => {
     expect((await login(email, pass, next)).status).toBe(401);                // replayed
     expect((await login(email, pass, on.recoveryCodes[0])).status).toBe(200);
     expect((await login(email, pass, on.recoveryCodes[0])).status).toBe(401);
-    expect((await t.call(cookies.owner, "/api/desk/people")).body.people.find((p: any) => p.id === ids.read_only).two_step).toBe(true);
+    const isOn = async () => (await t.call(cookies.owner, "/api/desk/people")).body.people.find((p: any) => p.id === ids.read_only).two_step;
+    expect(await isOn()).toBe(true);
+    // Setting it up again cannot switch it off: that takes a code.
+    const inside = (await login(email, pass, on.recoveryCodes[1])).cookie;
+    expect((await post("/api/desk/two-step/start", {}, inside)).why).toMatch(/already on/);
+    expect((await post("/api/desk/two-step/disable", { code: "000000" }, inside)).ok).toBe(false);
+    expect(await isOn()).toBe(true);
   });
 });
 
